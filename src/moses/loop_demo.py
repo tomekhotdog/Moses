@@ -9,10 +9,17 @@ without threads or sleeps).
 from __future__ import annotations
 
 import json
+import os
 import threading
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    """Write via a temp file + rename so a reader never sees a half-written file."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 # (number, name, baseline score)
 _RULES: list[tuple[int, str, float]] = [
@@ -138,9 +145,9 @@ class DemoDriver:
 
     def write_frame(self, frame: Frame) -> None:
         self.state_dir.mkdir(parents=True, exist_ok=True)
-        (self.state_dir / "campaign.json").write_text(json.dumps(frame.campaign), encoding="utf-8")
-        (self.state_dir / "status.json").write_text(json.dumps(frame.status), encoding="utf-8")
-        (self.state_dir / "verdict.json").write_text(json.dumps(frame.verdict), encoding="utf-8")
+        _atomic_write(self.state_dir / "campaign.json", json.dumps(frame.campaign))
+        _atomic_write(self.state_dir / "status.json", json.dumps(frame.status))
+        _atomic_write(self.state_dir / "verdict.json", json.dumps(frame.verdict))
         if frame.log:
             with (self.state_dir / "loop.log").open("a", encoding="utf-8") as fh:
                 for line in frame.log:
