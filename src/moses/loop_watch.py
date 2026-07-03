@@ -260,7 +260,10 @@ def read_state(state_dir: str | Path) -> CampaignState:
     rows = []
     for it in iterations:
         commit = it.get("commit")
-        subject = subjects.get(commit, "")
+        # Prefer the git commit subject; fall back to a subject stored on the
+        # record (keeps the ledger self-describing when git is unavailable — e.g.
+        # demo mode).
+        subject = subjects.get(commit) or it.get("subject") or ""
         m = _CMD_RE.search(subject or "")
         rows.append(IterationRow(
             iteration=it.get("iteration", 0),
@@ -286,6 +289,8 @@ def read_state(state_dir: str | Path) -> CampaignState:
     diffstat = ""
     if last_commit:
         diffstat = _git(["show", "--stat", "--format=", last_commit], worktree).strip()
+    if not diffstat and iterations:
+        diffstat = iterations[-1].get("diffstat") or ""  # ledger fallback (demo mode)
 
     baseline_rules = _coerce_rule_map(baseline.get("commandments"))
 
