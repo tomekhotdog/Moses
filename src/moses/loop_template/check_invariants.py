@@ -119,9 +119,11 @@ def cmd_record(args: argparse.Namespace) -> int:
         "grade_after": args.grade_after,
         "regression": score_after < score_before or viol_after > viol_before,
     }
-    # Only stamp the measured set when the harness supplied one; older
-    # campaigns/records without it stay shape-compatible.
-    if args.measured_after:
+    # Only stamp the measured set when the harness supplied the flag; older
+    # campaigns/records without it stay shape-compatible. An empty value is a
+    # real (empty) set, distinct from "legacy record" — validate must be able
+    # to flag a shrink-to-empty.
+    if args.measured_after is not None:
         record["measured_rules"] = [int(x) for x in args.measured_after.split(",") if x]
     campaign.setdefault("iterations", []).append(record)
 
@@ -195,6 +197,9 @@ def _problems(campaign: dict, repo: Path):
 
         # The measured set must never shrink; records without the key
         # (older campaigns) are tolerated and don't update the baseline set.
+        # Note the asymmetry with score continuity: the baseline snapshot has
+        # no measured set, so the baseline -> iteration-1 transition is only
+        # enforced live by `accept`, not by this post-hoc audit.
         if "measured_rules" in it:
             if prev_measured is not None and not set(it["measured_rules"]) >= prev_measured:
                 yield (
@@ -246,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--violations-before", required=True)
     rec.add_argument("--violations-after", required=True)
     rec.add_argument("--grade-after", default="?")
-    rec.add_argument("--measured-after", default="")
+    rec.add_argument("--measured-after", default=None)
     rec.set_defaults(func=cmd_record)
 
     acc = sub.add_parser(

@@ -406,7 +406,9 @@ def _validate_campaign(campaign: dict, paths: CampaignPaths):
             yield f"iteration {idx}: violations rose {vb}->{va} without regression flag"
         # The measured set must never shrink; records without the key
         # (older campaigns) are tolerated and don't update the baseline set.
-        # Mirrors the same check in loop_template/check_invariants.py.
+        # Mirrors the same check in loop_template/check_invariants.py. The
+        # baseline snapshot has no measured set, so baseline -> iteration 1 is
+        # only enforced live by `accept`, not by this post-hoc audit.
         if "measured_rules" in it:
             if prev_measured is not None and not set(it["measured_rules"]) >= prev_measured:
                 yield (

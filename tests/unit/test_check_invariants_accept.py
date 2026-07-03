@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
 from moses.loop_template.check_invariants import (
     _problems,
     accept_decision,
+    main,
     measured_rules_of,
     measured_violations_of,
 )
@@ -104,3 +106,47 @@ def test_validate_tolerates_missing_measured_rules(tmp_path):
     sha = _repo_with_commit(tmp_path)
     problems = list(_problems(_campaign(sha, with_measured=False), tmp_path))
     assert not any("measured" in p for p in problems)
+
+
+def test_validate_flags_shrink_to_empty(tmp_path):
+    # An explicit empty set is a real set, not a legacy record: losing every
+    # measured rule must be flagged, exactly like a partial shrink.
+    sha = _repo_with_commit(tmp_path)
+    campaign = _campaign(sha, with_measured=True)
+    campaign["iterations"][1]["measured_rules"] = []
+    problems = list(_problems(campaign, tmp_path))
+    assert any("measured" in p for p in problems)
+
+
+def test_accept_cli_contract(tmp_path, capsys):
+    # ralph.sh depends on this exact surface: `accept --before f --after f`,
+    # exit 0 + ACCEPT on stdout, exit 1 + REJECT reason on stderr.
+    before = tmp_path / "before.json"
+    after = tmp_path / "after.json"
+    before.write_text(json.dumps(_verdict(50.0, {3: 2, 5: 1})), encoding="utf-8")
+
+    after.write_text(json.dumps(_verdict(60.0, {3: 1})), encoding="utf-8")
+    assert main(["accept", "--before", str(before), "--after", str(after)]) == 1
+    assert "REJECT" in capsys.readouterr().err
+
+    after.write_text(json.dumps(_verdict(55.0, {3: 1, 5: 1})), encoding="utf-8")
+    assert main(["accept", "--before", str(before), "--after", str(after)]) == 0
+    assert "ACCEPT" in capsys.readouterr().out
+
+
+def test_record_cli_stamps_empty_measured_set(tmp_path):
+    # `--measured-after ""` (flag supplied, zero measured rules) must write an
+    # explicit [] — distinguishable from a legacy record with no key at all.
+    campaign_file = tmp_path / "campaign.json"
+    campaign_file.write_text(
+        json.dumps({"schema_version": 1, "baseline": {"score": 50.0}, "iterations": []}),
+        encoding="utf-8",
+    )
+    assert main([
+        "record", "--campaign", str(campaign_file), "--iteration", "1",
+        "--commit", "abc123", "--score-before", "50.0", "--score-after", "55.0",
+        "--violations-before", "1", "--violations-after", "1",
+        "--measured-after", "",
+    ]) == 0
+    recorded = json.loads(campaign_file.read_text(encoding="utf-8"))["iterations"][0]
+    assert recorded["measured_rules"] == []
