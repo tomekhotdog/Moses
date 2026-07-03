@@ -37,7 +37,10 @@ moses judge <path> [--json out.json] [--html out.html] [--deep]
 moses prompt <N>                    # curated brief for Commandment N
 moses loop init <repo> [--in-place] # start an improvement campaign
 moses loop run --worktree <wt>      # run autonomous improvements (headless)
-moses loop watch <repo> [--in-place] [--max-iterations N]  # launch + live TUI dashboard
+moses loop watch <repo> [--in-place] [--max-iterations N]  # launch + live TUI dashboard (detached)
+moses loop watch --worktree <wt> --attach                  # attach to a running campaign (view only)
+moses loop watch --demo                                     # dashboard against a fake campaign
+moses loop stop --worktree <wt>     # stop a detached campaign
 moses loop check --worktree <wt>    # validate campaign audit trail
 moses loop status --worktree <wt>   # progress summary
 ```
@@ -75,9 +78,15 @@ Honest, monotonic improvement only — regressions are reverted, never recorded.
 
 ### Live dashboard
 
-`moses loop watch` launches a campaign and renders it live (Textual). `moses loop
-run` remains the headless path; the dashboard is a read-only view over the same
-`campaign.json`/`loop.log`, so the two never diverge.
+`moses loop watch` launches a campaign and renders it live (Textual), in a soft
+pastel theme. `moses loop run` remains the headless path; the dashboard is a
+read-only view over the same `campaign.json`/`loop.log`, so the two never diverge.
+
+The harness runs **detached**: quitting the dashboard (`q`) leaves the campaign
+running. Re-run `moses loop watch` (or `--attach`) to reattach, and `moses loop
+stop` to end it. It shows the in-flight iteration (phase, spinner, elapsed,
+target), per-rule score movement vs baseline, and the live log. Try it with no
+setup via `moses loop watch --demo` (a scripted fake campaign — no engine/auth).
 
 ```
 ┌ Moses Loop ─────────────────────────────── 08:41 ┐

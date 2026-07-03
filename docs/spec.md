@@ -134,6 +134,13 @@ also records each rule's score (`baseline.commandments`) so the Dashboard can sh
 per-rule movement against it. Both are additive: campaigns without them render
 fine (the reader is tolerant of missing/partial state).
 
+The Dashboard runs the harness **detached** (`start_new_session`), recording its
+process-group pid in `<state-dir>/harness.pid`. Quitting the Dashboard leaves the
+campaign running; `moses loop watch` re-attaches (or `--attach` to view without
+spawning), and `moses loop stop` signals the group to end it. `moses loop watch
+--demo` runs the Dashboard against a scripted fake campaign (no harness, engine,
+git, or auth) for developing and demoing the UI.
+
 ## Calibration corpus (evals/)
 
 Moses' rule parameters are hand-set. The **calibration corpus** exists to ground
