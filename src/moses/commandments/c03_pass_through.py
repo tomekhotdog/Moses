@@ -33,6 +33,8 @@ def _is_pass_through(node) -> bool:
         call = stmt.value
     else:
         return False
+    if isinstance(call, ast.Await):
+        call = call.value
     if not isinstance(call, ast.Call):
         return False
 

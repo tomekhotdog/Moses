@@ -65,6 +65,8 @@ def _forwards_to(method, self_name: str | None) -> str | None:
         return None
     stmt = body[0]
     call = stmt.value if isinstance(stmt, (ast.Return, ast.Expr)) else None
+    if isinstance(call, ast.Await):
+        call = call.value
     if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
         return None
     if call.func.attr != method.name:  # same-name forwarding only
