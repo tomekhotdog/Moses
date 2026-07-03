@@ -33,7 +33,8 @@ def test_loop_spawn_builds_env_and_is_nonblocking(inited_repo, monkeypatch):
     captured = {}
 
     class FakePopen:
-        def __init__(self, args, cwd=None, env=None, stdin=None, stdout=None, stderr=None):
+        def __init__(self, args, cwd=None, env=None, stdin=None, stdout=None,
+                     stderr=None, start_new_session=False):
             captured["args"] = args
             captured["env"] = env
             captured["stdin"] = stdin
@@ -56,3 +57,39 @@ def test_loop_spawn_builds_env_and_is_nonblocking(inited_repo, monkeypatch):
     assert captured["stdin"] == subprocess.DEVNULL
     assert captured["stdout"] == subprocess.DEVNULL
     assert captured["stderr"] == subprocess.DEVNULL
+
+
+def test_loop_spawn_is_detached(inited_repo, monkeypatch):
+    captured = {}
+
+    class FakePopen:
+        def __init__(self, args, cwd=None, env=None, stdin=None, stdout=None,
+                     stderr=None, start_new_session=False):
+            captured["start_new_session"] = start_new_session
+
+        def poll(self):
+            return None
+
+    monkeypatch.setattr(loop_runner.subprocess, "Popen", FakePopen)
+    loop_spawn(worktree=inited_repo, state_dir_name=".moses", engine="none")
+    assert captured["start_new_session"] is True  # survives the dashboard exiting
+
+
+def test_pidfile_roundtrip_and_harness_running(inited_repo):
+    import os
+    from moses.loop_runner import (
+        _resolve_state, harness_running, read_pidfile, write_pidfile,
+    )
+    paths = _resolve_state(inited_repo, ".moses")
+    assert harness_running(paths) is False  # no pidfile yet
+    write_pidfile(paths, os.getpid())       # our own live pid
+    assert read_pidfile(paths) == os.getpid()
+    assert harness_running(paths) is True
+    # a pid that is (almost certainly) not alive
+    write_pidfile(paths, 999999)
+    assert harness_running(paths) is False
+
+
+def test_loop_stop_without_pidfile(inited_repo):
+    from moses.loop_runner import loop_stop
+    assert loop_stop(worktree=inited_repo, state_dir_name=".moses") == "no running campaign"

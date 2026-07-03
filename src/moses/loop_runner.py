@@ -265,12 +265,14 @@ def loop_spawn(
     max_hours: float = 0.0,
     cooldown: int = 5,
 ) -> subprocess.Popen[bytes]:
-    """Start the RALPH harness as a background process (non-blocking).
+    """Start the RALPH harness as a *detached* background process (non-blocking).
 
-    Returns the Popen handle; the caller owns its lifecycle and must, on exit,
-    call ``proc.terminate()`` and then ``proc.wait()`` (or ``proc.communicate()``)
-    to reap the child — even if the harness has already finished naturally, an
-    unreaped child lingers as a zombie for the caller's lifetime.
+    ``start_new_session=True`` puts the harness in its own session/process group,
+    detached from the controlling terminal: it survives the launcher (the
+    dashboard) exiting — quitting the UI detaches, it does not stop the campaign.
+    When the launcher exits, the harness is reparented to init and reaped there
+    (no zombie). Use ``loop_stop`` (which signals the whole process group) to end
+    a detached run. The returned pid is the group leader.
 
     stdin/stdout/stderr are all redirected to ``DEVNULL``: the harness writes its
     own loop.log, and detaching stdin keeps it from competing with the dashboard
@@ -287,7 +289,68 @@ def loop_spawn(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        start_new_session=True,
     )
+
+
+# --------------------------------------------------------------------------- #
+# detached-harness lifecycle: pidfile + stop
+# --------------------------------------------------------------------------- #
+
+PIDFILE = "harness.pid"
+
+
+def write_pidfile(paths: CampaignPaths, pid: int) -> None:
+    (paths.state_dir / PIDFILE).write_text(str(pid), encoding="utf-8")
+
+
+def read_pidfile(paths: CampaignPaths) -> int | None:
+    try:
+        return int((paths.state_dir / PIDFILE).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def harness_running(paths: CampaignPaths) -> bool:
+    """True if a detached harness recorded in the pidfile is still alive."""
+    pid = read_pidfile(paths)
+    return pid is not None and _pid_alive(pid)
+
+
+def loop_stop(*, worktree: str | Path, state_dir_name: str = ".moses") -> str:
+    """Terminate a detached harness (its whole process group) and clear the pidfile."""
+    import signal
+    import time
+
+    paths = _resolve_state(worktree, state_dir_name)
+    pidfile = paths.state_dir / PIDFILE
+    pid = read_pidfile(paths)
+    if pid is None or not _pid_alive(pid):
+        pidfile.unlink(missing_ok=True)
+        return "no running campaign"
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except OSError:
+        pass
+    for _ in range(20):  # up to ~2s for a graceful stop
+        if not _pid_alive(pid):
+            break
+        time.sleep(0.1)
+    if _pid_alive(pid):
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    pidfile.unlink(missing_ok=True)
+    return f"stopped campaign (pid {pid})"
 
 
 # --------------------------------------------------------------------------- #
