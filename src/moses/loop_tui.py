@@ -128,11 +128,10 @@ class MosesLoopApp(App):
         ("down", "scroll_log(1)", "Scroll log"),
     ]
 
-    def __init__(self, *, state_dir, max_iterations: int, process=None, poll: float = 0.7):
+    def __init__(self, *, state_dir, max_iterations: int, poll: float = 0.7):
         super().__init__()
         self._state_dir = Path(state_dir)
         self._max_iterations = max_iterations
-        self._process = process
         self._poll = poll
         self._log_seen = 0
         self._finished = False
@@ -173,7 +172,7 @@ class MosesLoopApp(App):
             last_subject = s.rows[-1].subject if s.rows else ""
             self.query_one("#diff", Static).update(diff_text(s.last_diffstat, last_subject))
             self._render_log()
-            if not self._finished and self._process is not None and self._process.poll() is not None:
+            if not self._finished and s.finished:
                 self._finished = True
                 self.push_screen(SummaryScreen(s))
         except Exception as exc:  # noqa: BLE001 — last-resort guard for the timer

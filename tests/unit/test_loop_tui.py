@@ -99,7 +99,7 @@ def test_diff_text_escapes_markup():
 
 async def test_app_mounts_and_renders(tmp_path):
     sd = _fixture(tmp_path)
-    app = MosesLoopApp(state_dir=sd, max_iterations=10, process=None)
+    app = MosesLoopApp(state_dir=sd, max_iterations=10)
     async with app.run_test() as pilot:
         await pilot.pause()
         from textual.widgets import Static

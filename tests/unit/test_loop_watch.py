@@ -186,3 +186,13 @@ def test_baseline_rules_tolerates_garbage_values(tmp_path):
     _write(sd, campaign)
     s = read_state(sd)  # must not raise
     assert s.baseline_rules == {12: 90.0}  # bad entry skipped, good one kept
+
+
+def test_finished_true_only_when_status_done(tmp_path):
+    sd = tmp_path / ".moses"
+    _write(sd, _campaign())
+    assert read_state(sd).finished is False  # no status.json
+    (sd / "status.json").write_text(json.dumps({"phase": "engine"}), encoding="utf-8")
+    assert read_state(sd).finished is False  # mid-run
+    (sd / "status.json").write_text(json.dumps({"phase": "done"}), encoding="utf-8")
+    assert read_state(sd).finished is True   # completed

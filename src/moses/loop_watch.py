@@ -91,6 +91,7 @@ class CampaignState:
     all_rules: tuple[RuleScore, ...]
     baseline_rules: dict[int, float]
     current: "CurrentIteration | None"
+    finished: bool
     log_tail: tuple[str, ...]
     last_diffstat: str
 
@@ -235,7 +236,9 @@ def read_state(state_dir: str | Path) -> CampaignState:
     log_tail = read_log(state_dir)[-200:]
     all_rules = _measured_rules(state_dir)
     weakest = all_rules[:6]
+    status = _read_json(state_dir / "status.json")
     current = _current_iteration(state_dir)
+    finished = bool(status) and status.get("phase") == "done"
     campaign = _read_json(state_dir / "campaign.json")
     if not campaign:
         return CampaignState(
@@ -244,7 +247,7 @@ def read_state(state_dir: str | Path) -> CampaignState:
             best_score=None, best_grade=None,
             rows=(), scores=(), weakest_rules=weakest,
             all_rules=all_rules, baseline_rules={}, current=current,
-            log_tail=log_tail, last_diffstat="",
+            finished=finished, log_tail=log_tail, last_diffstat="",
         )
 
     baseline = campaign.get("baseline") or {}
@@ -300,6 +303,7 @@ def read_state(state_dir: str | Path) -> CampaignState:
         all_rules=all_rules,
         baseline_rules=baseline_rules,
         current=current,
+        finished=finished,
         log_tail=log_tail,
         last_diffstat=diffstat,
     )

@@ -193,8 +193,7 @@ def loop_watch_cmd(target, worktree, target_path, in_place, state_dir, engine,
         max_iterations=max_iterations, max_hours=max_hours, cooldown=cooldown,
     )
     try:
-        MosesLoopApp(state_dir=paths.state_dir, max_iterations=max_iterations,
-                     process=proc).run()
+        MosesLoopApp(state_dir=paths.state_dir, max_iterations=max_iterations).run()
     finally:
         # Always reap the child to avoid a zombie — terminate first only if it is
         # still running; then wait() regardless of whether it already exited.
