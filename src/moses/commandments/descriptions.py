@@ -33,7 +33,7 @@ DESCRIPTIONS: dict[int, tuple[str, str]] = {
     23: ("Narrow variable scope", "McConnell, Code Complete ch.10"),
     24: ("Prefer immutability", "Effective Java; FP practice"),
     25: ("No magic numbers", "Martin; McConnell"),
-    26: ("Validate at boundaries", "Ousterhout; defensive programming"),
+    26: ("Test health", "testing canon; Beck"),
     27: ("Data over primitives", "Fowler, primitive obsession"),
     28: ("Program to interfaces", "GoF; DIP"),
     29: ("Composition over inheritance", "GoF, Design Patterns"),

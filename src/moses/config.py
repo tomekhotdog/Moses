@@ -63,7 +63,7 @@ def _default_rule_configs() -> dict:
 # C30 (pattern parsimony) was promoted after corpus validation showed it cleanly
 # flags class-based over-engineering with no false positives. C4/C8 stay out.
 MVP_COMMANDMENTS: set[int] = {
-    1, 2, 3, 5, 6, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 27, 29, 30, 31,
+    1, 2, 3, 5, 6, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31,
 }
 
 

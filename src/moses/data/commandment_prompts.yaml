@@ -280,6 +280,22 @@
   interactions: >
     Often co-occurs with DRY (#16).
 
+"26":
+  name: Test health
+  summary: >
+    A test-free codebase must never grade well. The score blends the
+    test/source LOC ratio with assertion density across test functions.
+  target_shape: >
+    Pytest tests beside every uncovered public function; one behaviour per
+    test; each test makes real assertions about outcomes.
+  violation_shape: >
+    Little or no test code relative to source, or test functions that execute
+    code without asserting anything.
+  anti_patterns:
+    - Assert-free smoke tests that only check nothing raised.
+  interactions: >
+    Strong assertions here raise the mutation kill rate (#20).
+
 "29":
   name: Composition over inheritance
   summary: >

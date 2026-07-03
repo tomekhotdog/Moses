@@ -26,6 +26,7 @@ from .c22_law_of_demeter import LawOfDemeter
 from .c23_narrow_scope import NarrowScope
 from .c24_immutability import Immutability
 from .c25_magic_numbers import NoMagicNumbers
+from .c26_test_health import TestHealth
 from .c27_data_over_primitives import DataOverPrimitives
 from .c29_composition import Composition
 from .c30_pattern_parsimony import PatternParsimony
@@ -52,6 +53,7 @@ ALL_COMMANDMENTS: list = [
     NarrowScope(),
     Immutability(),
     NoMagicNumbers(),
+    TestHealth(),
     DataOverPrimitives(),
     Composition(),
     PatternParsimony(),

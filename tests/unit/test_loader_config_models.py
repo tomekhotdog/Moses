@@ -64,3 +64,11 @@ def test_config_from_file(tmp_path: Path):
     assert "*.gen.py" in cfg.excludes
     assert cfg.deep
     assert len(cfg.commandments.configs) == len(ALL_COMMANDMENTS)
+
+
+def test_rule_tables_are_consistent():
+    from moses.commandments import ALL_COMMANDMENTS
+    from moses.commandments.descriptions import DESCRIPTIONS
+    assert set(WEIGHTS) == set(DESCRIPTIONS)
+    assert {c.number for c in ALL_COMMANDMENTS} <= set(DESCRIPTIONS)
+    assert MVP_COMMANDMENTS <= {c.number for c in ALL_COMMANDMENTS}
