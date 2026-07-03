@@ -32,6 +32,8 @@ _NESTING = (
     ast.With,
     ast.AsyncFor,
     ast.AsyncWith,
+    # match_case is intentionally absent: Match itself adds the level; counting
+    # cases too would double-charge match vs. the equivalent if/elif chain.
     ast.Match,
     ast.TryStar,
 )

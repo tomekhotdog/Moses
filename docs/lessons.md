@@ -42,6 +42,12 @@ non-obvious things worth remembering.
 - **Law of Demeter (#22) measures *call* chains, not attribute chains.** A long
   `a.b.c.d` access that never calls anything isn't what the rule detects; the
   violation shape is `a.b.c.d.method()`. Fixtures must use a trailing call.
+- **[decision] `match` counts as ONE flow-break in C12 (SonarSource semantics), not
+  one per case.** A 5-case `match` scores far below the equivalent `if/elif` chain.
+  Considered and accepted, not an oversight: mutually exclusive cases genuinely
+  reduce cognitive load, and SonarSource's own spec treats switch/match this way.
+  The residual incentive for the Loop to prefer `match` is deemed legitimate
+  refactoring, unlike the old zero-cost blind spot (fixed 2026-07-03).
 - **[decision] C5's population is every non-private function via `iter_functions` —
   methods AND nested functions.** Methods were the point (a classes-only codebase
   must not turn C5 `not_measured` and drop out of the Score denominator — a loop

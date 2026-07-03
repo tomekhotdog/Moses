@@ -127,7 +127,7 @@ Update imports (`iter_functions`, `is_dunder`; drop `parse_file`, `ast` if now u
 
 **Step 5: Commit** `fix(c05): measure methods via iter_functions, not just module-level defs`
 
-### Task 3: C12/C14 — match / except* complexity
+### Task 3: C12/C14 — match / except* complexity ✅ COMPLETE (478b280 + doc fixes; spec + quality review passed)
 **Depends on:** none (parallel with Tasks 1–2)
 
 **Files:**

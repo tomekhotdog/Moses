@@ -45,6 +45,9 @@ class _CognitiveVisitor(ast.NodeVisitor):
     visit_While = _structural
     visit_AsyncFor = _structural
     visit_ExceptHandler = _structural
+    # Per SonarSource, match is a single flow-break regardless of case count, so
+    # it scores lower than an equivalent if/elif chain — accepted: mutually
+    # exclusive cases are a real complexity reduction, not syntax laundering.
     visit_Match = _structural
 
     def visit_With(self, node: ast.With) -> None:
