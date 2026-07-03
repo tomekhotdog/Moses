@@ -89,3 +89,58 @@ def test_functional_code_not_measured():
 def test_abstraction_with_two_impls_not_lone():
     r = PatternParsimony().evaluate(_cb(JUSTIFIED_ABSTRACTION), RuleConfig())
     assert all(v["function"] != "Base" for v in r.violations)
+
+
+STRATEGY_IMPLEMENTERS = '''
+from abc import ABC, abstractmethod
+
+class Rule(ABC):
+    @abstractmethod
+    def run(self): ...
+
+class RuleA(Rule):
+    def run(self): return 1
+
+class RuleB(Rule):
+    def run(self): return 2
+'''
+
+
+def test_contract_implementers_are_not_tiny():
+    # One-method classes implementing an in-codebase ABC are the Strategy
+    # shape — the indirection is load-bearing, not YAGNI (TinyType/TinyClass
+    # treaty, extended 2026-07-03).
+    r = PatternParsimony().evaluate(_cb(STRATEGY_IMPLEMENTERS), RuleConfig())
+    assert r.violations == []
+    assert r.score_contribution == 100.0
+
+
+def test_used_abstraction_is_not_tiny():
+    # An ABC's job is to be method-light; it is judged by loneliness only.
+    r = PatternParsimony().evaluate(_cb(STRATEGY_IMPLEMENTERS), RuleConfig())
+    assert all(v["function"] != "Rule" for v in r.violations)
+
+
+PROTOCOL_IMPLEMENTER = '''
+from typing import Protocol
+
+class Renderer(Protocol):
+    def render(self) -> str: ...
+
+class HtmlRenderer(Renderer):
+    def render(self) -> str: return "<p>"
+
+class TextRenderer(Renderer):
+    def render(self) -> str: return "p"
+'''
+
+
+def test_protocol_implementers_are_not_tiny():
+    r = PatternParsimony().evaluate(_cb(PROTOCOL_IMPLEMENTER), RuleConfig())
+    assert r.violations == []
+
+
+def test_standalone_one_method_class_is_still_tiny():
+    snippet = "class Doer:\n    def do(self): return 1\n"
+    r = PatternParsimony().evaluate(_cb(snippet), RuleConfig())
+    assert [v["reason"] for v in r.violations] == ["tiny_class"]

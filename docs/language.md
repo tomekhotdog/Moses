@@ -34,7 +34,8 @@ use them consistently in code, docs, and reports.
 | **Calibration** | Tuning rule parameters (weights, curves, thresholds) until the Moses Score tracks the Judge score across the Corpus. (Phase 2.) |
 | **RuleConfig** | A single rule's configuration — the knobs that tweak *how* that heuristic scores (budgets, thresholds, curve slopes), as an explicit frozen dataclass passed into its `evaluate(codebase, config)`. Defaults live with the rule. |
 | **LoneAbstraction** | A nominal abstraction (ABC / `@abstractmethod` class) with ≤1 in-codebase subclass — YAGNI indirection. A C30 over-engineering signal. |
-| **TinyClass** | A class with ≤1 non-dunder method (excluding dataclasses/Enums/NamedTuples/Exceptions/Protocols). A C30 over-engineering signal. |
+| **TinyClass** | A class with ≤1 non-dunder method — excluding TinyTypes (dataclasses/Enums/NamedTuples/Exceptions/Protocols), implementers of an in-codebase ABC/Protocol (Strategy-shaped indirection is load-bearing), and abstractions themselves (judged by loneliness only). A C30 over-engineering signal. |
+| **TinyType** | A small domain data type — a Concept with little or no behavior (dataclass, NewType, Enum, NamedTuple, small value class). Rewarded by C27, exempt from C30's TinyClass signal: tiny *data* types are vocabulary, tiny *behavior* classes are indirection. |
 | **DelegationWrapper** | A class that stores an injected object and forwards ≥3 public methods to it by the same name — a layer adding no abstraction. The C4 signal. |
 | **CommandmentsConfig** | The master scoring config: every rule's RuleConfig plus the Weights. The single object calibration tunes and serializes; carried on `Config.commandments`. |
 | **Dashboard** | The live Textual view of a running campaign (`moses loop watch`); a read-only renderer of `campaign.json` / `loop.log`. Distinct from the headless `moses loop run`. |

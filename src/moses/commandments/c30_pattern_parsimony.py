@@ -4,7 +4,10 @@ Over-engineering detector: the fraction of (eligible) classes that are needless
 abstraction machinery — a *lone* abstraction (ABC / @abstractmethod with <=1
 in-codebase subclass) or a *tiny* class (<= tiny_method_max non-dunder methods).
 Data-ish types (dataclass / Enum / NamedTuple / Exception / Protocol) are excluded
-so this never fights C27 (which rewards small data types). Curve: 100 - slope*ratio.
+so this never fights C27 (which rewards small data types); implementers of an
+in-codebase ABC/Protocol are exempt from the tiny check (Strategy-shaped
+indirection is load-bearing), and abstractions themselves are judged by
+loneliness only. Curve: 100 - slope*ratio.
 """
 
 from __future__ import annotations
@@ -99,14 +102,30 @@ class PatternParsimony(Commandment):
                 if b in names_present:
                     subclass_count[b] += 1
 
+        # In-codebase contracts: nominal abstractions plus Protocol classes.
+        # Implementing one justifies a method-light class (the Strategy shape),
+        # so such implementers are exempt from the tiny check; the contract
+        # itself is judged by loneliness only (its job is to be method-light).
+        contract_names = {
+            cls.name
+            for _, cls in classes
+            if _is_abstraction(cls) or "Protocol" in _base_names(cls)
+        }
+
         eligible = 0
         violations = []
         for source, cls in classes:
             if _is_excluded(cls):
                 continue
             eligible += 1
-            tiny = _non_dunder_method_count(cls) <= config.tiny_method_max
-            lone = _is_abstraction(cls) and subclass_count[cls.name] <= 1
+            abstract = _is_abstraction(cls)
+            implements_contract = bool(set(_base_names(cls)) & contract_names)
+            tiny = (
+                not abstract
+                and not implements_contract
+                and _non_dunder_method_count(cls) <= config.tiny_method_max
+            )
+            lone = abstract and subclass_count[cls.name] <= 1
             if tiny or lone:
                 violations.append(
                     {

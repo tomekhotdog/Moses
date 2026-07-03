@@ -42,6 +42,14 @@ non-obvious things worth remembering.
 - **Law of Demeter (#22) measures *call* chains, not attribute chains.** A long
   `a.b.c.d` access that never calls anything isn't what the rule detects; the
   violation shape is `a.b.c.d.method()`. Fixtures must use a trailing call.
+- **[decision] C30's TinyClass exempts contract implementers and the contracts
+  themselves.** A one-method class implementing an in-codebase ABC/Protocol is the
+  Strategy shape — the indirection is load-bearing (polymorphic dispatch), not
+  YAGNI; and an abstraction's job is to be method-light, so it is judged only by
+  the lone-abstraction check. This extends the existing C27/C30 treaty (TinyTypes
+  — data — are great; tiny standalone behavior classes are suspect) and removes
+  the perverse incentive to pad interface implementations with junk methods.
+  Surfaced when the 2026-07-03 base-class refactor dropped Moses' self-score.
 - **[decision] `match` counts as ONE flow-break in C12 (SonarSource semantics), not
   one per case.** A 5-case `match` scores far below the equivalent `if/elif` chain.
   Considered and accepted, not an oversight: mutually exclusive cases genuinely
