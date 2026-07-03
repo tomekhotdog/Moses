@@ -4,11 +4,16 @@ Regression guard for the bug where a default ``--max-hours 0.0`` was passed to
 the harness as the string ``"0.0"`` — the old ``[ "$MAX_HOURS" = "0" ]`` check
 missed it, computed a zero budget, and the loop exited "time budget reached"
 before iteration 1. Uses ``engine=none`` so no coding engine is required.
+
+Also drives the harness end-to-end through its accept path (dirty tree ->
+judge-after -> ``accept`` -> commit -> ``record``) and its reject path (a fake
+``claude`` engine injects a regression -> ``accept`` fails -> revert).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -17,15 +22,29 @@ import pytest
 from moses.loop_runner import loop_init, loop_run
 
 
+def _git_out(args: list[str], repo: Path) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout
+
+
 @pytest.fixture
 def inited_repo(tmp_path):
     repo = tmp_path / "proj"
     (repo / "src").mkdir(parents=True)
     (repo / "src" / "m.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+    # Keep the untracked .moses state dir out of git's way: on the reject path
+    # ralph.sh runs `git clean -fd`, which would otherwise delete the state dir
+    # (known repo issue, worked around here only); and on the accept path
+    # `git add -A` would otherwise commit the state files. `git clean` without
+    # `-x` respects .gitignore, so this entry protects the state dir on both.
+    (repo / ".gitignore").write_text(".moses/\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    # Local identity so ralph.sh's own `git commit` works hermetically.
+    subprocess.run(["git", "config", "user.email", "t@t"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "t"], cwd=repo, check=True)
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t",
-                    "commit", "-qm", "init"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "init"], cwd=repo, check=True)
     loop_init(target=repo, target_path="src/", in_place=True)
     return repo
 
@@ -52,3 +71,56 @@ def test_harness_writes_status_and_baseline_per_rule(inited_repo):
     campaign = json.loads((state / "campaign.json").read_text())
     base_rules = campaign["baseline"]["commandments"]
     assert isinstance(base_rules, dict) and base_rules  # per-rule scores captured
+
+
+def test_accept_path_commits_and_records_iteration(inited_repo):
+    # engine=none makes run_engine a no-op, so a change staged *before* the run
+    # is what sends the harness down the accept path. The change must live
+    # outside the judged target_path (src/): the judge-before runs on the
+    # already-dirty tree, and the final `validate` enforces score continuity
+    # with the clean-tree baseline, so the edit must be score-neutral.
+    (inited_repo / "NOTES.md").write_text("campaign scratch notes\n", encoding="utf-8")
+    subprocess.run(["git", "add", "NOTES.md"], cwd=inited_repo, check=True)
+
+    code = loop_run(worktree=inited_repo, engine="none",
+                    max_iterations=1, max_hours=0.0, cooldown=0)
+
+    log = (inited_repo / ".moses" / "loop.log").read_text(encoding="utf-8")
+    assert code == 0, log
+    assert "ACCEPT" in log, log  # the accept subcommand's stdout lands in the log
+    campaign = json.loads((inited_repo / ".moses" / "campaign.json").read_text())
+    assert len(campaign["iterations"]) == 1
+    measured = campaign["iterations"][0]["measured_rules"]
+    assert measured and all(isinstance(n, int) for n in measured)
+    assert _git_out(["status", "--porcelain"], inited_repo) == ""  # harness committed
+
+
+def test_reject_path_reverts_and_records_nothing(inited_repo, tmp_path, monkeypatch):
+    # A fake `claude` on PATH plays the coding engine. It must swallow arbitrary
+    # args (ralph.sh invokes `claude -p "..." --permission-mode acceptEdits`);
+    # it injects magic-number assignments into the target, raising C25
+    # violations so the judge-after must reject and revert the iteration.
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    fake = bindir / "claude"
+    fake.write_text(
+        "#!/usr/bin/env bash\n"
+        "for i in $(seq 1 20); do\n"
+        "  printf 'x%s = 1234%s\\n' \"$i\" \"$i\" >> \"${MOSES_WORKTREE}/src/m.py\"\n"
+        "done\n",
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    head_before = _git_out(["rev-parse", "HEAD"], inited_repo).strip()
+
+    code = loop_run(worktree=inited_repo, engine="claude",
+                    max_iterations=1, max_hours=0.0, cooldown=0)
+
+    log = (inited_repo / ".moses" / "loop.log").read_text(encoding="utf-8")
+    assert code == 0, log
+    assert "REJECT" in log, log
+    campaign = json.loads((inited_repo / ".moses" / "campaign.json").read_text())
+    assert campaign["iterations"] == []  # regressions are never recorded
+    assert _git_out(["rev-parse", "HEAD"], inited_repo).strip() == head_before
+    assert _git_out(["status", "--porcelain"], inited_repo) == ""  # revert ran
