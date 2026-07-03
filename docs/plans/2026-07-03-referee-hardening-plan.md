@@ -314,7 +314,7 @@ Docs: in `spec.md`'s loop section, extend the acceptance sentence to "...reverts
 
 **Step 5: Commit** `feat(loop): accept subcommand enforces measured-set invariant`
 
-### Task 5: base.Commandment consolidation + engine weight stamping
+### Task 5: base.Commandment consolidation + engine weight stamping ✅ COMPLETE (cee0598 + __init_subclass__ contract enforcement; spec + quality review passed)
 **Depends on:** Tasks 1–3 (touches the same rule files; run after they land)
 
 **Files:**

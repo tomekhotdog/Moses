@@ -18,6 +18,16 @@ class Commandment(ABC):
     name: ClassVar[str]
     RuleConfig: ClassVar[type]
 
+    def __init_subclass__(cls, **kwargs) -> None:
+        # The ClassVar annotations above are hints only; enforce the contract
+        # at class-definition time so a malformed rule fails at import, not
+        # deep inside engine.run().
+        super().__init_subclass__(**kwargs)
+        for attr, kind in (("number", int), ("name", str), ("RuleConfig", type)):
+            value = getattr(cls, attr, None)
+            if not isinstance(value, kind):
+                raise TypeError(f"{cls.__name__} must define {attr!r} as a {kind.__name__}")
+
     @abstractmethod
     def evaluate(self, codebase, config) -> CommandmentResult: ...
 
