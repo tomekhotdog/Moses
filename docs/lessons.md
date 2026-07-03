@@ -42,6 +42,12 @@ non-obvious things worth remembering.
 - **Law of Demeter (#22) measures *call* chains, not attribute chains.** A long
   `a.b.c.d` access that never calls anything isn't what the rule detects; the
   violation shape is `a.b.c.d.method()`. Fixtures must use a trailing call.
+- **[decision] C5's population is every non-private function via `iter_functions` —
+  methods AND nested functions.** Methods were the point (a classes-only codebase
+  must not turn C5 `not_measured` and drop out of the Score denominator — a loop
+  gaming vector). Nested functions ride along deliberately for consistency with the
+  shared walker used by C6/C13/C24; known limitation: `is_private` is name-based,
+  so a public-named function nested inside a `_private` one still counts.
 - **Memoise parsed ASTs on the SourceFile, not on `id()`.** Object ids get
   recycled, which caused cross-run cache collisions. Store the tree as an
   attribute on the SourceFile instead.

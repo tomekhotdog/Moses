@@ -77,7 +77,7 @@ if isinstance(call, ast.Await):
 
 **Step 5: Commit** `fix(rules): async delegation no longer invisible to C3/C4`
 
-### Task 2: C5 — population via iter_functions
+### Task 2: C5 — population via iter_functions ✅ COMPLETE (8f6f70c; spec + quality review passed)
 **Depends on:** none (parallel with Task 1)
 
 **Files:**
