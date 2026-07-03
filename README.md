@@ -113,13 +113,17 @@ diffs to explore via `↵`/`d`).
 │ 08:41:19 improved: 84.0 -> 84.9, viol 61 -> 58       │
 │ 08:41:20 committed @ 9a3f1c2                          │
 ╰─────────────────────────────────────────────────────╯
-  q Quit   d Full diff   ↑↓ Scroll log
+  q Quit   d Full diff   c Commandments   ↑↓ Scroll log
 ```
 
 Keys: `q` quit (detaches — the harness keeps running), `↑/↓` select an iteration,
 `↵`/`d` open its **full colourised diff** in a scrollable overlay, `↑/↓` scroll
 the log. Selecting a row updates the inline **Change** card (subject + diffstat);
-`d` opens the complete patch. On completion a bordered summary card shows the
+`d` opens the complete patch. Press `c` for the **Commandments explorer** — an
+arrow-navigable list of the measured rules beside a detail card showing each
+rule's live score/Δ, heuristic, description, ideal/smell shapes, anti-patterns,
+and interactions (all drawn from the packaged briefs, the same content
+`moses prompt <N>` serves). On completion a bordered summary card shows the
 grade transition, headline score/gain/best, improved vs reverted counts, the
 trajectory sparkline, and the biggest per-rule movers vs baseline — and you can
 **toggle** between it and the detailed view with `s` (`esc` returns to the
@@ -185,7 +189,7 @@ moses judge src/moses
 
 ```bash
 uv run pytest
-# 193 passed, 1 skipped
+# 253 passed, 1 skipped
 ```
 
 Unit tests cover cheap rules, heavier structural rules, engine, config, models, and the dashboard reader/render helpers. Integration tests cover CLI (judge, prompt, JSON/HTML output) and the loop (init, run, spawn, watch, harness, status, check, invariant validation).

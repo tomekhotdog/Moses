@@ -54,6 +54,16 @@ def hint_for(number: int) -> str:
     return HINTS.get(number, DESCRIPTIONS.get(number, ("", ""))[0])
 
 
+def brief_for(number: int) -> dict:
+    """The structured curated brief for a Commandment (``summary``,
+    ``target_shape``, ``violation_shape``, ``anti_patterns``, ``interactions``),
+    or ``{}`` when none is curated. Deep accessor over the packaged YAML so
+    callers never touch the file or its key encoding."""
+    data = _load_yaml()
+    entry = data.get(str(number)) or data.get(number)
+    return entry if isinstance(entry, dict) else {}
+
+
 def prompt_for(number: int) -> str:
     """Return the full curated refactoring brief for a Commandment."""
     data = _load_yaml()

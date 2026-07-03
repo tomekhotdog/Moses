@@ -211,6 +211,15 @@ On completion the summary is *pushed over* the still-live detailed view rather
 than replacing it, so `s`/`esc` toggle between the summary card and the full
 dashboard (the "Summary" key is only offered once the campaign has finished).
 
+Pressing `c` opens the **Commandments explorer** — an arrow-navigable list of the
+measured rules beside a detail card that follows the selection: the rule's live
+Score and Δ-vs-baseline over its curated brief (heuristic, description,
+ideal/smell shapes, anti-patterns, and interactions). Every word is assembled
+from the packaged content (`commandments/descriptions.py`, `WEIGHTS`, and
+`data/commandment_prompts.yaml`) — the same source `moses prompt <N>` serves — so
+the explorer never diverges from the briefs and no prose lives in the UI. Rules
+without a curated brief fall back to their name, live score, and source.
+
 ## Calibration corpus (evals/)
 
 Moses' rule parameters are hand-set until calibrated. The **calibration

@@ -10,6 +10,7 @@ from moses.loop_tui import (
     _diff_stat,
     bar,
     breakdown_text,
+    commandment_detail,
     current_text,
     diff_markup,
     diff_text,
@@ -121,6 +122,88 @@ def test_diff_markup_colours_and_escapes():
     assert "[#89b4ff]" in out          # periwinkle hunk header
     assert "\\[x]" in out              # markup in the diff is escaped
     assert "no diff" in diff_markup("")
+
+
+def test_commandment_detail_includes_score_heuristic_and_theory():
+    # C12 has a curated YAML brief and a book/source attribution — the card must
+    # surface the live score+Δ, the heuristic, the description, both shapes,
+    # anti-patterns, and interactions, all from existing content.
+    out = commandment_detail(12, "Low cognitive complexity", 70.0, 62.0)
+    assert "C12" in out and "Low cognitive complexity" in out
+    assert "70.0" in out and "+8.0" in out          # live score + Δ vs baseline
+    assert "base 62.0" in out
+    assert "SonarSource" in out                       # theory / source attribution
+    assert "weight" in out                            # weight from config
+    assert "Rule of thumb" in out                     # the terse heuristic
+    assert "cognitive complexity" in out.lower()      # description (YAML summary)
+    assert "Ideal shape" in out and "Smell" in out    # target/violation shapes
+    assert "Anti-patterns" in out
+    assert "Interactions" in out
+
+
+def test_commandment_detail_without_baseline_omits_delta():
+    out = commandment_detail(16, "DRY", 40.0, None)
+    assert "40.0" in out
+    # no baseline → no "base …" label or Δ in the score header
+    header = out.split("Rule of thumb")[0]
+    assert "base" not in header
+
+
+def test_commandment_detail_falls_back_without_curated_brief():
+    # C4 has no YAML brief and no terse hint — the card must still render its
+    # name, live score, and source without inventing sections or raising.
+    out = commandment_detail(4, "Layers add abstraction", 50.0, None)
+    assert "C4" in out and "Layers add abstraction" in out
+    assert "50.0" in out
+    assert "Ousterhout" in out
+    assert "Ideal shape" not in out and "Anti-patterns" not in out
+    # the hint falls back to the name, so no redundant "Rule of thumb" echo
+    assert "Rule of thumb" not in out
+
+
+def _cmd_fixture(tmp_path: Path) -> Path:
+    """A live (unfinished) campaign with two measured rules and a baseline map,
+    so the Commandments explorer has rows to navigate and Δs to show."""
+    sd = tmp_path / ".moses"
+    sd.mkdir()
+    (sd / "campaign.json").write_text(json.dumps({
+        "target_path": "src/", "branch": "moses/loop-x",
+        "baseline": {"score": 78.0, "grade": "B",
+                     "commandments": {"16": 20.0, "12": 60.0}},
+        "best": {"score": 80.0, "grade": "A"},
+        "iterations": [
+            {"iteration": 1, "score_before": 78.0, "score_after": 80.0,
+             "commit": "a", "subject": "moses: C16 DRY"},
+        ],
+    }), encoding="utf-8")
+    (sd / "verdict.json").write_text(json.dumps({"commandments": [
+        {"number": 16, "name": "DRY", "score_contribution": 40.0, "status": "measured"},
+        {"number": 12, "name": "Low cognitive complexity",
+         "score_contribution": 70.0, "status": "measured"},
+    ]}), encoding="utf-8")
+    return sd
+
+
+async def test_commandments_explorer_navigates_and_shows_detail(tmp_path):
+    from moses.loop_tui import CommandmentsScreen
+    from textual.widgets import Static
+    sd = _cmd_fixture(tmp_path)
+    app = MosesLoopApp(state_dir=sd, max_iterations=10)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await pilot.press("c")
+        await pilot.pause()
+        assert isinstance(app.screen, CommandmentsScreen)
+        # weakest-first → C16 (40) highlighted before C12 (70)
+        first = str(app.screen.query_one("#cmd-body", Static).content)
+        assert "C16" in first and "DRY" in first
+        await pilot.press("down")
+        await pilot.pause()
+        second = str(app.screen.query_one("#cmd-body", Static).content)
+        assert "C12" in second and second != first
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, CommandmentsScreen)
 
 
 def _summary_fixture(tmp_path: Path) -> Path:
