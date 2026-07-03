@@ -19,10 +19,17 @@ from rich.markup import escape
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.screen import Screen
+from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Footer, Header, Log, Static
 
-from .loop_watch import CampaignState, CurrentIteration, read_log, read_state
+from .loop_watch import (
+    CampaignState,
+    CurrentIteration,
+    IterationRow,
+    read_diff,
+    read_log,
+    read_state,
+)
 from .models import grade_for
 
 _SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
@@ -97,13 +104,47 @@ def breakdown_text(s: CampaignState) -> str:
 
 
 def diff_text(diffstat: str, subject: str = "") -> str:
-    """Render the last change: the commit subject (its intent) over the diffstat.
-    Escapes git output so file paths containing Rich-markup characters (e.g.
-    ``foo[bar].py``) can never break rendering."""
+    """Render the selected iteration's change: the commit subject (its intent)
+    over the diffstat, with a hint for the full-diff viewer. Escapes git output
+    so file paths containing Rich-markup characters (e.g. ``foo[bar].py``) can
+    never break rendering."""
     if not diffstat:
         return ""
     head = f"[b]{escape(subject)}[/b]\n" if subject else "[b]Last change[/b]\n"
-    return head + escape(diffstat)
+    return head + escape(diffstat) + f"\n[{_MUTED}]↵ / d  full diff[/]"
+
+
+def _diff_stat(full: str) -> str:
+    """Just the file-change summary lines from a full diff (the ``a | 4 ++--``
+    block), or a plain diffstat returned as-is. Stops before the first patch."""
+    lines = []
+    for line in full.splitlines():
+        if line.startswith("diff "):
+            break
+        if "|" in line or "changed" in line:
+            lines.append(line.strip())
+    return "\n".join(lines).strip()
+
+
+def diff_markup(raw: str) -> str:
+    """Escape a unified diff and colour it for the full-diff viewer: additions
+    green, removals rose, hunk headers periwinkle, file/index lines muted."""
+    if not raw:
+        return f"[{_MUTED}]no diff available[/]"
+    out = []
+    for line in raw.splitlines():
+        e = escape(line)
+        if line.startswith("+") and not line.startswith("+++"):
+            out.append(f"[{_GREEN}]{e}[/]")
+        elif line.startswith("-") and not line.startswith("---"):
+            out.append(f"[{_ROSE}]{e}[/]")
+        elif line.startswith("@@"):
+            out.append(f"[{_PERIWINKLE}]{e}[/]")
+        elif line.startswith(("diff ", "index ", "+++", "---")):
+            out.append(f"[{_MUTED}]{e}[/]")
+        else:
+            out.append(e)
+    return "\n".join(out)
 
 
 def _rule_movement(s: CampaignState) -> list[tuple[int | None, str, float, float]]:
@@ -182,22 +223,62 @@ class SummaryScreen(Screen):
         yield Footer()
 
 
+class DiffScreen(ModalScreen):
+    """A full-screen, scrollable, colourised diff for one iteration's commit.
+    Overlays the dashboard; ``esc``/``q`` returns to it."""
+
+    BINDINGS = [
+        ("escape", "dismiss", "Close"),
+        ("q", "dismiss", "Close"),
+        ("up", "scroll_up", "Scroll"),
+        ("down", "scroll_down", "Scroll"),
+    ]
+    CSS = """
+    DiffScreen { align: center middle; }
+    #diff-card {
+        width: 90%; height: 90%; padding: 0 1;
+        border: round #89b4ff; background: #16161f;
+    }
+    """
+
+    def __init__(self, title: str, diff: str) -> None:
+        super().__init__()
+        self._title = title
+        self._body = diff_markup(diff)
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with VerticalScroll(id="diff-card") as card:
+            card.border_title = self._title
+            yield Static(self._body)
+        yield Footer()
+
+    def action_scroll_up(self) -> None:
+        self.query_one("#diff-card", VerticalScroll).scroll_relative(y=-3)
+
+    def action_scroll_down(self) -> None:
+        self.query_one("#diff-card", VerticalScroll).scroll_relative(y=3)
+
+
 class MosesLoopApp(App):
     CSS = """
-    #stats { height: 4; padding: 0 1; border-bottom: solid #5ee8bf; }
-    #current { height: 3; padding: 0 1; border-bottom: solid #ffc078; }
+    Screen { background: #16161f; }
+    #stats { height: 4; padding: 0 1; border: round #5ee8bf; border-title-color: #5ee8bf; }
+    #current { height: 4; padding: 0 1; border: round #ffc078; border-title-color: #ffc078; }
     #middle { height: 1fr; }
     #left { width: 2fr; }
-    #right { width: 1fr; border-left: solid #c8a2ff; }
-    #iterations { height: 2fr; }
-    #diff { height: 1fr; padding: 0 1; }
-    #breakdown { padding: 0 1; }
-    #log { height: 10; border-top: solid #89b4ff; }
+    #right { width: 1fr; padding: 0 1; border: round #ff8fa3; border-title-color: #ff8fa3; }
+    #iterations { height: 2fr; border: round #c8a2ff; border-title-color: #c8a2ff; }
+    #diff { height: 1fr; padding: 0 1; border: round #7fe882; border-title-color: #7fe882; }
+    #breakdown { padding: 0; }
+    #log { height: 9; border: round #89b4ff; border-title-color: #89b4ff; }
+    DataTable > .datatable--cursor { background: #c8a2ff; color: #16161f; }
     Header { background: #2b2b3c; color: #c8a2ff; }
     Footer { background: #2b2b3c; color: #c8a2ff; }
     """
     BINDINGS = [
         ("q", "quit", "Quit"),
+        ("d", "view_diff", "Full diff"),
         ("up", "scroll_log(-1)", "Scroll log"),
         ("down", "scroll_log(1)", "Scroll log"),
     ]
@@ -210,6 +291,9 @@ class MosesLoopApp(App):
         self._log_seen = 0
         self._finished = False
         self._frame = 0
+        self._rows: tuple[IterationRow, ...] = ()
+        self._sel: int | None = None
+        self._diff_cache: dict[str, str] = {}
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -225,7 +309,15 @@ class MosesLoopApp(App):
         yield Footer()
 
     def on_mount(self) -> None:
+        self.query_one("#stats").border_title = "Campaign"
+        self.query_one("#current").border_title = "In flight"
+        self.query_one("#right").border_title = "Commandments"
+        self.query_one("#diff").border_title = "Change"
+        self.query_one("#log").border_title = "Log"
         table = self.query_one("#iterations", DataTable)
+        table.border_title = "Iterations  (↑↓ select · ↵/d full diff)"
+        table.cursor_type = "row"
+        table.zebra_stripes = True
         table.add_columns("#", "Cmd", "Before", "After", "ΔViol", "")
         self.refresh_state()
         self.set_interval(self._poll, self.refresh_state)
@@ -243,8 +335,7 @@ class MosesLoopApp(App):
             self.query_one("#current", Static).update(current_text(s.current, target, elapsed, self._frame))
             self._render_table(s)
             self.query_one("#breakdown", Static).update(breakdown_text(s))
-            last_subject = s.rows[-1].subject if s.rows else ""
-            self.query_one("#diff", Static).update(diff_text(s.last_diffstat, last_subject))
+            self._render_diff_pane()
             self._render_log()
             if not self._finished and s.finished:
                 self._finished = True
@@ -267,6 +358,53 @@ class MosesLoopApp(App):
                 dv = f"{r.violations_after - r.violations_before:+d}"
             table.add_row(str(r.iteration), r.commandment,
                           str(r.score_before), str(r.score_after), dv, mark)
+        self._rows = s.rows
+        # Keep the cursor stable across polls; default to the latest iteration.
+        if not s.rows:
+            self._sel = None
+            return
+        if self._sel is None or self._sel >= len(s.rows):
+            self._sel = len(s.rows) - 1
+        table.move_cursor(row=self._sel)
+
+    def _full_diff(self, row: IterationRow) -> str:
+        """The full diff for a row's commit (git), cached; falls back to the
+        ledger's stored diffstat when there is no git (demo mode)."""
+        key = row.commit or ""
+        if key and key in self._diff_cache:
+            return self._diff_cache[key]
+        diff = read_diff(self._state_dir, row.commit) or row.diffstat
+        if key:
+            self._diff_cache[key] = diff
+        return diff
+
+    def _render_diff_pane(self) -> None:
+        """The inline 'Change' pane follows the selected iteration: its subject
+        over just the file-change stat, with a hint to open the full diff."""
+        pane = self.query_one("#diff", Static)
+        if self._sel is None or not (0 <= self._sel < len(self._rows)):
+            pane.update("")
+            return
+        row = self._rows[self._sel]
+        pane.update(diff_text(_diff_stat(self._full_diff(row)), row.subject))
+
+    def on_data_table_row_highlighted(self, event) -> None:
+        self._sel = event.cursor_row
+        self._render_diff_pane()
+
+    def on_data_table_row_selected(self, event) -> None:
+        self._open_diff(event.cursor_row)
+
+    def action_view_diff(self) -> None:
+        table = self.query_one("#iterations", DataTable)
+        self._open_diff(table.cursor_row)
+
+    def _open_diff(self, index: int) -> None:
+        if not (0 <= index < len(self._rows)):
+            return
+        row = self._rows[index]
+        title = f"Iteration {row.iteration} · {row.commandment} · {row.subject}".strip(" ·")
+        self.push_screen(DiffScreen(title, self._full_diff(row)))
 
     def _render_log(self) -> None:
         lines = read_log(self._state_dir)

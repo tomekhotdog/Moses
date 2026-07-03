@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
-from moses.loop_watch import read_state, read_log, sparkline
+from moses.loop_watch import read_diff, read_state, read_log, sparkline
 
 
 def _write(state_dir: Path, campaign: dict, log: str = "", verdict: dict | None = None):
@@ -196,3 +197,32 @@ def test_finished_true_only_when_status_done(tmp_path):
     assert read_state(sd).finished is False  # mid-run
     (sd / "status.json").write_text(json.dumps({"phase": "done"}), encoding="utf-8")
     assert read_state(sd).finished is True   # completed
+
+
+def _git_repo(tmp_path: Path) -> tuple[Path, str]:
+    """A worktree with one commit; returns (state_dir, commit sha)."""
+    wt = tmp_path / "wt"
+    (wt / ".moses").mkdir(parents=True)
+
+    def run(*args):
+        subprocess.run(["git", *args], cwd=wt, check=True, capture_output=True)
+
+    run("init", "-q")
+    run("config", "user.email", "t@example.com")
+    run("config", "user.name", "Tester")
+    (wt / "f.py").write_text("a = 1\n", encoding="utf-8")
+    run("add", "f.py")
+    run("commit", "-qm", "moses: C25 add f")
+    sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=wt, capture_output=True, text=True
+    ).stdout.strip()
+    return wt / ".moses", sha
+
+
+def test_read_diff_returns_patch_and_is_tolerant(tmp_path):
+    sd, sha = _git_repo(tmp_path)
+    out = read_diff(sd, sha)
+    assert "f.py" in out and "+a = 1" in out       # the patch is present
+    assert "moses: C25 add f" in out               # subject header
+    assert read_diff(sd, None) == ""               # no commit
+    assert read_diff(sd, "deadbeef") == ""         # unknown commit → no raise

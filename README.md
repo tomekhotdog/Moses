@@ -84,37 +84,43 @@ read-only view over the same `campaign.json`/`loop.log`, so the two never diverg
 
 The harness runs **detached**: quitting the dashboard (`q`) leaves the campaign
 running. Re-run `moses loop watch` (or `--attach`) to reattach, and `moses loop
-stop` to end it. It shows the in-flight iteration (phase, spinner, elapsed,
-target), per-rule score movement vs baseline, and the live log. Try it with no
-setup via `moses loop watch --demo` (a scripted fake campaign — no engine/auth).
+stop` to end it. Every panel is a rounded, titled card in the pastel theme: the
+in-flight iteration (phase, spinner, elapsed, target), per-rule score movement vs
+baseline, and the live log. Try it with no setup via `moses loop watch --demo` (a
+scripted fake campaign — no engine/auth).
 
 ```
-┌ Moses Loop ─────────────────────────────── 08:41 ┐
-│ baseline 82.3 A     best 84.9 A     iter 4/10     │
-│ Score ▁▃▄▆▇   82.3 → 84.9  (+2.6)                 │
-├────────────────────────────┬─────────────────────┤
-│ #  Cmd  Before After ΔViol  │ Weakest commandments │
-│ 1  C25  82.3   83.1   -6  ✓ │ C16 ██········  0.0   │
-│ 2  C16  83.1   83.1    0  ⟲ │ C25 ████······ 22.4  │
-│ 3  C18  83.1   84.0   -3  ✓ │ C18 ██████···· 55.0  │
-│ 4  C14  84.0 … running ⠋     │ C14 ███████··· 72.5  │
-│                             │ C21 ████████·· 80.1  │
-│ Last change                 │ C27 █████████· 90.0  │
-│ c14 flatten guard clauses   │                      │
-│  engine.py | 8 +---         │                      │
-├─────────────────────────────┴─────────────────────┤
-│ 08:41:02 before: score=84.0 violations=61          │
-│ 08:41:19 improved: 84.0 -> 84.9, viol 61 -> 58     │
-│ 08:41:20 committed @ 9a3f1c2                        │
-├────────────────────────────────────────────────────┤
-│  q Quit    ↑↓ Scroll log                            │
-└────────────────────────────────────────────────────┘
+╭─ Campaign ─────────────────────────────────── 08:41 ╮
+│ baseline 82.3 A     best 84.9 A     iter 4/10        │
+│ Score ▁▃▄▆▇   82.3 → 84.9  (+2.6)                    │
+╰─────────────────────────────────────────────────────╯
+╭─ In flight ─────────────────────────────────────────╮
+│ Iteration 4/10  ⠋ engine   00:23   target: C14       │
+╰─────────────────────────────────────────────────────╯
+╭─ Iterations (↑↓ select · ↵/d full diff) ╮╭ Commandments ╮
+│ #  Cmd  Before After ΔViol              ││ C16 ██···  0.0│
+│ 1  C25  82.3   83.1   -6  ✓             ││ C25 ████·· 22 │
+│ 2  C16  83.1   83.1    0  revert        ││ C18 █████· 55 │
+│ 3  C18  83.1   84.0   -3  ✓  ◀ selected ││ C14 ██████ 72 │
+╰─────────────────────────────────────────╯╰──────────────╯
+╭─ Change ────────────────────────────────╮
+│ moses: C18 define errors out of existence│
+│  src/loader.py | 7 ++--                  │
+│ ↵ / d  full diff                         │
+╰─────────────────────────────────────────╯
+╭─ Log ───────────────────────────────────────────────╮
+│ 08:41:19 improved: 84.0 -> 84.9, viol 61 -> 58       │
+│ 08:41:20 committed @ 9a3f1c2                          │
+╰─────────────────────────────────────────────────────╯
+  q Quit   d Full diff   ↑↓ Scroll log
 ```
 
-Keys: `q` quit (detaches — the harness keeps running), `↑/↓` scroll the log. On
-completion a bordered summary card shows the grade transition, headline
-score/gain/best, improved vs reverted counts, the trajectory sparkline, and the
-biggest per-rule movers vs baseline.
+Keys: `q` quit (detaches — the harness keeps running), `↑/↓` select an iteration,
+`↵`/`d` open its **full colourised diff** in a scrollable overlay, `↑/↓` scroll
+the log. Selecting a row updates the inline **Change** card (subject + diffstat);
+`d` opens the complete patch. On completion a bordered summary card shows the
+grade transition, headline score/gain/best, improved vs reverted counts, the
+trajectory sparkline, and the biggest per-rule movers vs baseline.
 
 ## Architecture
 

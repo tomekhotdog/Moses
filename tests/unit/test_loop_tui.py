@@ -7,9 +7,11 @@ from pathlib import Path
 
 from moses.loop_tui import (
     MosesLoopApp,
+    _diff_stat,
     bar,
     breakdown_text,
     current_text,
+    diff_markup,
     diff_text,
     stats_text,
     summary_text,
@@ -95,7 +97,30 @@ def test_diff_text_escapes_markup():
     out = diff_text("foo[bar].py | 2 +-")
     assert "[b]Last change[/b]" in out
     assert "\\[bar]" in out  # the path's bracket is escaped, not parsed
+    assert "full diff" in out  # hint to the detail viewer
     assert diff_text("") == ""
+
+
+def test_diff_stat_extracts_summary_before_patch():
+    full = ("moses: C25 name magic numbers\n\n"
+            " src/foo.py | 4 ++--\n"
+            " 1 file changed, 2 insertions(+), 2 deletions(-)\n\n"
+            "diff --git a/src/foo.py b/src/foo.py\n@@ -1 +1 @@\n-old\n+new\n")
+    stat = _diff_stat(full)
+    assert "src/foo.py | 4 ++--" in stat
+    assert "1 file changed" in stat
+    assert "diff --git" not in stat and "@@" not in stat
+    # a plain diffstat (demo mode) survives unchanged
+    assert _diff_stat("src/e.py | 4 ++--") == "src/e.py | 4 ++--"
+
+
+def test_diff_markup_colours_and_escapes():
+    out = diff_markup("@@ -1 +1 @@\n-old\n+new[x]\n")
+    assert "[#7fe882]" in out          # green add line
+    assert "[#ff8fa3]" in out          # rose remove line
+    assert "[#89b4ff]" in out          # periwinkle hunk header
+    assert "\\[x]" in out              # markup in the diff is escaped
+    assert "no diff" in diff_markup("")
 
 
 def _summary_fixture(tmp_path: Path) -> Path:
@@ -159,6 +184,32 @@ async def test_summary_screen_mounts(tmp_path):
         from textual.widgets import Static
         card = screen.query_one("#summary-card", Static)
         assert "COMPLETE" in str(card.content)
+
+
+async def test_selection_follows_pane_and_opens_diff(tmp_path):
+    sd = tmp_path / ".moses"
+    sd.mkdir()
+    (sd / "campaign.json").write_text(json.dumps({
+        "target_path": "src/", "branch": "moses/loop-x",
+        "baseline": {"score": 80.0, "grade": "B"},
+        "best": {"score": 84.0, "grade": "A"},
+        "iterations": [
+            {"iteration": 1, "score_before": 80.0, "score_after": 84.0,
+             "commit": "c1", "subject": "moses: C16 DRY",
+             "diffstat": "src/e.py | 4 ++--"},
+        ],
+    }), encoding="utf-8")
+    app = MosesLoopApp(state_dir=sd, max_iterations=10)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        from textual.widgets import Static
+        # inline Change pane follows the selected iteration (demo diffstat fallback)
+        assert "src/e.py" in str(app.query_one("#diff", Static).content)
+        # 'd' opens the full-diff modal for the selected row
+        await pilot.press("d")
+        await pilot.pause()
+        from moses.loop_tui import DiffScreen
+        assert isinstance(app.screen, DiffScreen)
 
 
 async def test_app_mounts_and_renders(tmp_path):

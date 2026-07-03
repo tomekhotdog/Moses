@@ -141,6 +141,11 @@ spawning), and `moses loop stop` signals the group to end it. `moses loop watch
 --demo` runs the Dashboard against a scripted fake campaign (no harness, engine,
 git, or auth) for developing and demoing the UI.
 
+Selecting an iteration in the table (`↑/↓`) updates the inline Change card; `↵`/`d`
+opens that iteration's **full colourised diff** (`read_diff` → `git show`, cached)
+in a scrollable overlay. In demo mode — where there is no git — it falls back to
+the diffstat stored on the ledger record.
+
 ## Calibration corpus (evals/)
 
 Moses' rule parameters are hand-set. The **calibration corpus** exists to ground

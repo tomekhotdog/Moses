@@ -63,6 +63,7 @@ class IterationRow:
     commit: str | None
     subject: str
     commandment: str  # "C25" or "—"
+    diffstat: str = ""  # ledger-stored stat, used as a no-git fallback (demo mode)
 
 
 @dataclass(frozen=True)
@@ -180,6 +181,16 @@ def read_log(state_dir: str | Path) -> tuple[str, ...]:
     return tuple(text.splitlines())
 
 
+def read_diff(state_dir: str | Path, commit: str | None) -> str:
+    """The full unified diff for one iteration's ``commit`` (subject, diffstat,
+    then patch, via ``git show``). Returns '' when unavailable — no commit, no
+    repo, or demo mode. Never raises; callers fall back to a stored diffstat."""
+    if not commit:
+        return ""
+    worktree = Path(state_dir).parent
+    return _git(["show", "--stat", "--patch", "--format=%s%n", commit], worktree).strip()
+
+
 def _coerce_rule_map(raw: object) -> dict[int, float]:
     """Best-effort ``{rule_number: score}`` from a stored map. Never raises:
     entries with non-numeric keys or values are skipped (upholds the reader's
@@ -276,6 +287,7 @@ def read_state(state_dir: str | Path) -> CampaignState:
             commit=commit,
             subject=subject,
             commandment=f"C{m.group(1)}" if m else "—",
+            diffstat=it.get("diffstat") or "",
         ))
 
     scores: list[float] = []
