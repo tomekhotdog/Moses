@@ -27,18 +27,6 @@ class RuleConfig:
     cyc_weight: float = 0.3
     violation_threshold: int = 10
 
-_NESTING_STATEMENTS = (
-    ast.If,
-    ast.For,
-    ast.While,
-    ast.Try,
-    ast.ExceptHandler,
-    ast.With,
-    ast.AsyncFor,
-    ast.AsyncWith,
-)
-
-
 class _CognitiveVisitor(ast.NodeVisitor):
     """SonarSource cognitive complexity: +1 per break in flow, +nesting penalty."""
 
@@ -57,6 +45,7 @@ class _CognitiveVisitor(ast.NodeVisitor):
     visit_While = _structural
     visit_AsyncFor = _structural
     visit_ExceptHandler = _structural
+    visit_Match = _structural
 
     def visit_With(self, node: ast.With) -> None:
         # With/AsyncWith add nesting but no flow-break increment.

@@ -1,7 +1,7 @@
 """Commandment 14 — Shallow nesting.
 
 Metric: p95 of max nesting depth across functions.
-Counts If/For/While/Try/With/AsyncFor/AsyncWith.
+Counts If/For/While/Try/TryStar/With/AsyncFor/AsyncWith/Match.
 Curve:  100 − 25·max(0, p95 − 2).
 """
 
@@ -32,6 +32,8 @@ _NESTING = (
     ast.With,
     ast.AsyncFor,
     ast.AsyncWith,
+    ast.Match,
+    ast.TryStar,
 )
 
 
