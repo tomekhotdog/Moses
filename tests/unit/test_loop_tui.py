@@ -12,6 +12,7 @@ from moses.loop_tui import (
     current_text,
     diff_text,
     stats_text,
+    summary_text,
 )
 from moses.loop_watch import CurrentIteration, read_state
 
@@ -95,6 +96,69 @@ def test_diff_text_escapes_markup():
     assert "[b]Last change[/b]" in out
     assert "\\[bar]" in out  # the path's bracket is escaped, not parsed
     assert diff_text("") == ""
+
+
+def _summary_fixture(tmp_path: Path) -> Path:
+    sd = tmp_path / ".moses"
+    sd.mkdir()
+    (sd / "campaign.json").write_text(json.dumps({
+        "target_path": "src/", "branch": "moses/loop-x",
+        "baseline": {"score": 78.0, "grade": "B",
+                     "commandments": {"16": 0.0, "25": 22.4}},
+        "best": {"score": 84.9, "grade": "A"},
+        "iterations": [
+            {"iteration": 1, "score_before": 78.0, "score_after": 81.0,
+             "grade_after": "A", "commit": "a", "subject": "moses: C16 DRY"},
+            {"iteration": 2, "score_before": 81.0, "score_after": 81.0,
+             "grade_after": "A", "regression": True, "commit": "b"},
+            {"iteration": 3, "score_before": 81.0, "score_after": 84.9,
+             "grade_after": "A", "commit": "c", "subject": "moses: C25"},
+        ],
+    }), encoding="utf-8")
+    (sd / "verdict.json").write_text(json.dumps({"commandments": [
+        {"number": 16, "name": "DRY", "score_contribution": 40.0, "status": "measured"},
+        {"number": 25, "name": "No magic numbers", "score_contribution": 55.0,
+         "status": "measured"},
+    ]}), encoding="utf-8")
+    (sd / "status.json").write_text(json.dumps({"phase": "done"}), encoding="utf-8")
+    return sd
+
+
+def test_summary_text_reports_transition_counts_and_movers(tmp_path):
+    s = read_state(_summary_fixture(tmp_path))
+    out = summary_text(s)
+    assert "COMPLETE" in out
+    assert "78.0" in out and "84.9" in out          # baseline → final
+    assert "+6.9" in out                             # total gain
+    assert "B" in out and "A" in out                 # grade transition
+    assert "2 improved" in out and "1 reverted" in out
+    assert "C16" in out and "+40.0" in out           # biggest mover vs baseline
+
+
+def test_summary_text_handles_empty_campaign():
+    # Defensive: a finished-but-empty state must not raise.
+    from moses.loop_watch import CampaignState
+    empty = CampaignState(
+        exists=True, target_path="src/", branch=None,
+        baseline_score=None, baseline_grade=None, best_score=None, best_grade=None,
+        rows=(), scores=(), weakest_rules=(), all_rules=(), baseline_rules={},
+        current=None, finished=True, log_tail=(), last_diffstat="",
+    )
+    out = summary_text(empty)
+    assert "COMPLETE" in out
+
+
+async def test_summary_screen_mounts(tmp_path):
+    from moses.loop_tui import SummaryScreen
+    s = read_state(_summary_fixture(tmp_path))
+    app = MosesLoopApp(state_dir=tmp_path / ".moses", max_iterations=10)
+    async with app.run_test() as pilot:
+        screen = SummaryScreen(s)
+        await app.push_screen(screen)
+        await pilot.pause()
+        from textual.widgets import Static
+        card = screen.query_one("#summary-card", Static)
+        assert "COMPLETE" in str(card.content)
 
 
 async def test_app_mounts_and_renders(tmp_path):

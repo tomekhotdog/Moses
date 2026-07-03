@@ -23,17 +23,18 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Header, Log, Static
 
 from .loop_watch import CampaignState, CurrentIteration, read_log, read_state
+from .models import grade_for
 
 _SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
-# A soft pastel palette, legible on dark terminals.
-_MINT = "#a8e6cf"
-_PERIWINKLE = "#aec6ff"
-_LAVENDER = "#d5c6ff"
-_PEACH = "#ffd8a8"
-_ROSE = "#ffb3ba"
-_GREEN = "#b5e8b0"
-_MUTED = "#8a8a99"
+# A vivid pastel palette — saturated but still soft, legible on dark terminals.
+_MINT = "#5ee8bf"
+_PERIWINKLE = "#89b4ff"
+_LAVENDER = "#c8a2ff"
+_PEACH = "#ffc078"
+_ROSE = "#ff8fa3"
+_GREEN = "#7fe882"
+_MUTED = "#9a9ab2"
 
 
 def _delta_colour(d: float) -> str:
@@ -105,44 +106,95 @@ def diff_text(diffstat: str, subject: str = "") -> str:
     return head + escape(diffstat)
 
 
+def _rule_movement(s: CampaignState) -> list[tuple[int | None, str, float, float]]:
+    """Rules that changed vs baseline as ``(number, name, base, now)`` tuples,
+    largest absolute movement first. Rules without a baseline are skipped."""
+    moved = []
+    for r in s.all_rules:
+        base = s.baseline_rules.get(r.number)
+        if base is None or abs(r.score - base) < 0.05:
+            continue
+        moved.append((r.number, r.name, base, r.score))
+    moved.sort(key=lambda t: abs(t[3] - t[2]), reverse=True)
+    return moved
+
+
+def summary_text(s: CampaignState) -> str:
+    """A professional campaign wrap-up: grade transition, headline metrics,
+    improved/reverted counts, trajectory, and the biggest per-rule movers.
+    Pure (markup string) so it is testable without an event loop."""
+    summ = s.summary
+    base_g = grade_for(summ.baseline_score)
+    final_g = grade_for(summ.final_score)
+    gain = summ.total_gain
+    sign = "+" if gain >= 0 else ""
+    gain_col = _GREEN if gain > 0 else (_ROSE if gain < 0 else _MUTED)
+    grade = (f"[{_MUTED}]{base_g}[/] [{_MUTED}]→[/] [b {_MINT}]{final_g}[/]"
+             if final_g != base_g else f"[b {_MINT}]{final_g}[/]")
+    best = summ.best_score if summ.best_score is not None else summ.final_score
+    # Count from the ledger flags: a committed step is an improvement; a reverted
+    # attempt is one the harness rolled back (score-delta counts hide these).
+    improved = sum(1 for r in s.rows if not r.regression)
+    reverted = sum(1 for r in s.rows if r.regression)
+
+    lines = [
+        f"[b {_LAVENDER}]MOSES · CAMPAIGN COMPLETE[/]",
+        f"[{_MUTED}]{'─' * 44}[/]",
+        "",
+        f"  [{_MUTED}]Grade[/]        {grade}",
+        f"  [{_MUTED}]Score[/]        [{_MUTED}]{summ.baseline_score}[/] "
+        f"[{_MUTED}]→[/] [b]{summ.final_score}[/]   ([{gain_col}]{sign}{gain}[/])",
+        f"  [{_MUTED}]Best[/]         [{_MINT}]{best}[/]",
+        f"  [{_MUTED}]Iterations[/]   [b]{summ.iterations}[/]   "
+        f"[{_GREEN}]↑ {improved} improved[/]   [{_ROSE}]↻ {reverted} reverted[/]",
+        f"  [{_MUTED}]Trajectory[/]   [{_PERIWINKLE}]{s.sparkline or '—'}[/]",
+    ]
+    moved = _rule_movement(s)
+    if moved:
+        lines += ["", f"  [b {_LAVENDER}]Biggest movers[/]"]
+        for number, name, base, now in moved[:5]:
+            d = now - base
+            lines.append(
+                f"    [{_PEACH}]C{number:<2}[/] {name[:20]:<20} "
+                f"[{_MUTED}]{base:5.1f}[/] → {now:5.1f}  [{_delta_colour(d)}]{d:+5.1f}[/]"
+            )
+    lines += ["", f"  [{_MUTED}]press q to quit[/]"]
+    return "\n".join(lines)
+
+
 class SummaryScreen(Screen):
     BINDINGS = [("q", "app.quit", "Quit")]
+    CSS = """
+    SummaryScreen { align: center middle; }
+    #summary-card {
+        width: 60; height: auto; padding: 1 3;
+        border: round #c8a2ff; background: #1e1e2c;
+    }
+    """
 
     def __init__(self, state: CampaignState) -> None:
         super().__init__()
-        self._summary = state.summary
-        self._spark = state.sparkline
+        self._body = summary_text(state)
 
     def compose(self) -> ComposeResult:
-        s = self._summary
-        body = (
-            "[b]Campaign complete[/b]\n\n"
-            f"baseline   {s.baseline_score}\n"
-            f"final      {s.final_score}\n"
-            f"best       {s.best_score}\n"
-            f"total gain {s.total_gain:+}\n"
-            f"iterations {s.iterations} ({s.improving} up, {s.regressing} down)\n"
-            f"trajectory {self._spark}\n\n"
-            "[dim]press q to quit[/dim]"
-        )
         yield Header()
-        yield Static(body, id="summary")
+        yield Static(self._body, id="summary-card")
         yield Footer()
 
 
 class MosesLoopApp(App):
     CSS = """
-    #stats { height: 4; padding: 0 1; border-bottom: solid #a8e6cf; }
-    #current { height: 3; padding: 0 1; border-bottom: solid #ffd8a8; }
+    #stats { height: 4; padding: 0 1; border-bottom: solid #5ee8bf; }
+    #current { height: 3; padding: 0 1; border-bottom: solid #ffc078; }
     #middle { height: 1fr; }
     #left { width: 2fr; }
-    #right { width: 1fr; border-left: solid #d5c6ff; }
+    #right { width: 1fr; border-left: solid #c8a2ff; }
     #iterations { height: 2fr; }
     #diff { height: 1fr; padding: 0 1; }
     #breakdown { padding: 0 1; }
-    #log { height: 10; border-top: solid #aec6ff; }
-    Header { background: #2b2b3c; color: #d5c6ff; }
-    Footer { background: #2b2b3c; }
+    #log { height: 10; border-top: solid #89b4ff; }
+    Header { background: #2b2b3c; color: #c8a2ff; }
+    Footer { background: #2b2b3c; color: #c8a2ff; }
     """
     BINDINGS = [
         ("q", "quit", "Quit"),

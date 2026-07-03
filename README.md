@@ -78,7 +78,7 @@ Honest, monotonic improvement only — regressions are reverted, never recorded.
 
 ### Live dashboard
 
-`moses loop watch` launches a campaign and renders it live (Textual), in a soft
+`moses loop watch` launches a campaign and renders it live (Textual), in a vivid
 pastel theme. `moses loop run` remains the headless path; the dashboard is a
 read-only view over the same `campaign.json`/`loop.log`, so the two never diverge.
 
@@ -111,8 +111,10 @@ setup via `moses loop watch --demo` (a scripted fake campaign — no engine/auth
 └────────────────────────────────────────────────────┘
 ```
 
-Keys: `q` quit (terminates the harness), `↑/↓` scroll the log. On completion a
-summary screen shows total gain, improved/reverted counts, and the trajectory.
+Keys: `q` quit (detaches — the harness keeps running), `↑/↓` scroll the log. On
+completion a bordered summary card shows the grade transition, headline
+score/gain/best, improved vs reverted counts, the trajectory sparkline, and the
+biggest per-rule movers vs baseline.
 
 ## Architecture
 
