@@ -1,7 +1,7 @@
 """Commandment 3 — No pass-through methods.
 
 A pass-through: a function whose body is a single return/expression delegating
-to another callable with the same args. Metric: pass_through / total.
+to another callable with the same args (optionally via ``await``). Metric: pass_through / total.
 Curve: 100 − 1000·M (0 at ≥ 10%).
 """
 

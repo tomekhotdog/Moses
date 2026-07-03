@@ -1,7 +1,8 @@
 """Commandment 4 — Layers add abstraction.
 
 Detects delegation-wrapper classes: a class that stores an injected object and
-forwards >= min_forwarders public methods to it BY THE SAME NAME (>= forward_fraction
+forwards >= min_forwarders public methods to it BY THE SAME NAME, directly or
+via ``await`` (>= forward_fraction
 of its public methods) — a layer that adds no abstraction over the wrapped object.
 Same-name requirement spares genuine Adapters/Facades that transform the interface.
 Metric: wrapper classes / total classes. Curve: 100 - slope*ratio.

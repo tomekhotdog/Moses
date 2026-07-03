@@ -14,7 +14,7 @@
 
 ---
 
-### Task 1: C3/C4 — async delegation unwrap
+### Task 1: C3/C4 — async delegation unwrap ✅ COMPLETE (10143af; spec + quality review passed)
 **Depends on:** none
 
 **Files:**
