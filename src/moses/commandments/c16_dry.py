@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp
+from .base import Commandment
 
 NUMBER = 16
 NAME = "DRY"
@@ -110,16 +111,10 @@ def _duplicate_fraction(per_file_tokens: dict[str, list[tuple[str, str, int]]], 
     return fraction, duplicated_lines
 
 
-class DRY:
+class DRY(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         per_file = {}
@@ -129,7 +124,7 @@ class DRY:
                 per_file[source.relpath] = toks
 
         if not per_file:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         fraction, dup_lines = _duplicate_fraction(per_file, config.min_block_tokens)
         score = clamp(100 - config.slope * fraction)
@@ -148,7 +143,6 @@ class DRY:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(fraction, 4),
             score_contribution=score,
             status="measured",

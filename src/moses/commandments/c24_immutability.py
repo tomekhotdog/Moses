@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_functions
+from .base import Commandment
 
 NUMBER = 24
 NAME = "Prefer immutability"
@@ -54,16 +55,10 @@ def _names_in_target(tgt: ast.AST) -> list[str]:
     return names
 
 
-class Immutability:
+class Immutability(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         total_locals = 0
@@ -85,7 +80,7 @@ class Immutability:
                 )
 
         if total_locals == 0:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = total_reassigned / total_locals
         score = clamp(100 - config.slope * m)
@@ -94,7 +89,6 @@ class Immutability:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 3),
             score_contribution=score,
             status="measured",

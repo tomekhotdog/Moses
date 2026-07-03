@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, is_dunder, iter_functions, mean, param_names
+from .base import Commandment
 
 NUMBER = 13
 NAME = "Few parameters"
@@ -22,16 +23,10 @@ class RuleConfig:
     violation_threshold: int = 4
 
 
-class FewParameters:
+class FewParameters(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         counts = []
@@ -52,7 +47,7 @@ class FewParameters:
                 )
 
         if not counts:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = mean(counts)
         score = clamp(100 - config.slope * max(0, m - config.param_budget))
@@ -61,7 +56,6 @@ class FewParameters:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 2),
             score_contribution=score,
             status="measured",

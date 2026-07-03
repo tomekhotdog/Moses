@@ -1,12 +1,10 @@
-"""Static metadata for all 31 Commandments: names, weights, source links.
+"""Static metadata for all 31 Commandments: names and source links.
 
 Used by reports and to construct ``not_measured`` placeholders for rules that
 have no implementation yet.
 """
 
 from __future__ import annotations
-
-from ..config import WEIGHTS
 
 # number -> (name, source attribution)
 DESCRIPTIONS: dict[int, tuple[str, str]] = {
@@ -50,10 +48,6 @@ def name_for(number: int) -> str:
 
 def source_for(number: int) -> str:
     return DESCRIPTIONS[number][1]
-
-
-def weight_for(number: int) -> int:
-    return WEIGHTS[number]
 
 
 ALL_NUMBERS: list[int] = sorted(DESCRIPTIONS.keys())

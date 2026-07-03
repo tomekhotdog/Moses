@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, is_dunder, iter_classes, mean, methods_of
+from .base import Commandment
 
 NUMBER = 21
 NAME = "Cohesive classes"
@@ -89,16 +90,10 @@ def lcom4(cls: ast.ClassDef) -> int:
     return len(components)
 
 
-class CohesiveClasses:
+class CohesiveClasses(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         values = []
@@ -119,7 +114,7 @@ class CohesiveClasses:
                 )
 
         if not values:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = mean(values)
         score = clamp(100 - config.slope * max(0, m - config.budget))
@@ -128,7 +123,6 @@ class CohesiveClasses:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 2),
             score_contribution=score,
             status="measured",

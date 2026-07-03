@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_functions, mean
+from .base import Commandment
 
 NUMBER = 23
 NAME = "Narrow variable scope"
@@ -46,16 +47,10 @@ def _local_live_ranges(node) -> dict[str, tuple[int, int]]:
     }
 
 
-class NarrowScope:
+class NarrowScope(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         ratios = []
@@ -78,7 +73,7 @@ class NarrowScope:
                     )
 
         if not ratios:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = mean(ratios)
         score = clamp(100 - config.slope * max(0, m - config.scope_budget))
@@ -87,7 +82,6 @@ class NarrowScope:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 3),
             score_contribution=score,
             status="measured",

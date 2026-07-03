@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_classes, mean, parse_file
+from .base import Commandment
 
 NUMBER = 2
 NAME = "Loose coupling"
@@ -45,16 +46,10 @@ def _referenced_imports(cls: ast.ClassDef, imports: set[str]) -> set[str]:
     return used
 
 
-class LooseCoupling:
+class LooseCoupling(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         cbos = []
@@ -81,7 +76,7 @@ class LooseCoupling:
                 )
 
         if not cbos:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = mean(cbos)
         if m <= config.floor:
@@ -96,7 +91,6 @@ class LooseCoupling:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 2),
             score_contribution=score,
             status="measured",

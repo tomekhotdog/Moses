@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, is_dunder, is_private, iter_functions, mean, required_param_count
+from .base import Commandment
 
 NUMBER = 5
 NAME = "Pull complexity downward"
@@ -21,16 +22,10 @@ class RuleConfig:
     slope: float = 20.0
 
 
-class PullComplexityDown:
+class PullComplexityDown(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         counts = []
@@ -51,7 +46,7 @@ class PullComplexityDown:
                 )
 
         if not counts:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = mean(counts)
         score = clamp(100 - config.slope * max(0, m - config.budget))
@@ -60,7 +55,6 @@ class PullComplexityDown:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 2),
             score_contribution=score,
             status="measured",

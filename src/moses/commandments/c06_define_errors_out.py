@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, is_private, iter_functions, mean
+from .base import Commandment
 
 NUMBER = 6
 NAME = "Define errors out of existence"
@@ -48,16 +49,10 @@ def _has_nullable_return_mix(node) -> bool:
     return returns_value and returns_none
 
 
-class DefineErrorsOut:
+class DefineErrorsOut(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         scores = []
@@ -80,7 +75,7 @@ class DefineErrorsOut:
                 )
 
         if not scores:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = mean(scores)
         score = clamp(100 - config.slope * m)
@@ -89,7 +84,6 @@ class DefineErrorsOut:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 2),
             score_contribution=score,
             status="measured",

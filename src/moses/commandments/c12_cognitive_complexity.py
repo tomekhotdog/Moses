@@ -14,6 +14,7 @@ from radon.complexity import cc_visit
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_functions, mean
+from .base import Commandment
 
 NUMBER = 12
 NAME = "Low cognitive complexity"
@@ -26,6 +27,7 @@ class RuleConfig:
     cog_weight: float = 0.7
     cyc_weight: float = 0.3
     violation_threshold: int = 10
+
 
 class _CognitiveVisitor(ast.NodeVisitor):
     """SonarSource cognitive complexity: +1 per break in flow, +nesting penalty."""
@@ -99,16 +101,10 @@ def _cyclomatic_by_name(source_text: str) -> dict[str, int]:
     return result
 
 
-class LowCognitiveComplexity:
+class LowCognitiveComplexity(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         cog_values: list[int] = []
@@ -138,7 +134,7 @@ class LowCognitiveComplexity:
                 )
 
         if not cog_values:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         mean_cog = mean(cog_values)
         mean_cyc = mean(cyc_values)
@@ -151,7 +147,6 @@ class LowCognitiveComplexity:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(mean_cog, 2),
             score_contribution=score,
             status="measured",

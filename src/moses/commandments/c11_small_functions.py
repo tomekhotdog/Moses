@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_functions, percentile
+from .base import Commandment
 
 NUMBER = 11
 NAME = "Small functions"
@@ -22,21 +23,15 @@ class RuleConfig:
     violation_threshold: int = 50
 
 
-class SmallFunctions:
+class SmallFunctions(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
 
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
-
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         funcs = list(iter_functions(codebase))
         if not funcs:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         locs = [f.non_blank_loc for f in funcs]
         p95 = percentile(locs, 95)
@@ -60,7 +55,6 @@ class SmallFunctions:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(p95, 2),
             score_contribution=score,
             status="measured",

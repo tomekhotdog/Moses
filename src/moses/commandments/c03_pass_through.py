@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_functions, param_names
+from .base import Commandment
 
 NUMBER = 3
 NAME = "No pass-through methods"
@@ -68,16 +69,10 @@ def _is_pass_through(node) -> bool:
     return forwarded == data_params
 
 
-class PassThrough:
+class PassThrough(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         total = 0
@@ -94,7 +89,7 @@ class PassThrough:
                 )
 
         if total == 0:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = len(violations) / total
         score = clamp(100 - config.slope * m)
@@ -102,7 +97,6 @@ class PassThrough:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 3),
             score_contribution=score,
             status="measured",

@@ -13,6 +13,7 @@ from radon.complexity import cc_visit
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_classes, mean, methods_of
+from .base import Commandment
 
 NUMBER = 31
 NAME = "Contain class complexity"
@@ -39,16 +40,10 @@ def _cc_by_class(source_text: str) -> dict[str, dict[str, int]]:
     return out
 
 
-class ClassComplexity:
+class ClassComplexity(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         values = []
@@ -71,7 +66,7 @@ class ClassComplexity:
                 )
 
         if not values:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = mean(values)
         if m <= config.floor:
@@ -86,7 +81,6 @@ class ClassComplexity:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 2),
             score_contribution=score,
             status="measured",

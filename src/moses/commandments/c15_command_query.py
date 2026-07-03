@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_functions
+from .base import Commandment
 
 NUMBER = 15
 NAME = "Command-query separation"
@@ -44,16 +45,10 @@ def _mutates_nonlocal_state(node) -> bool:
     return False
 
 
-class CommandQuery:
+class CommandQuery(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         total = 0
@@ -70,7 +65,7 @@ class CommandQuery:
                 )
 
         if total == 0:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = len(violations) / total
         score = clamp(100 - config.slope * m)
@@ -78,7 +73,6 @@ class CommandQuery:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 3),
             score_contribution=score,
             status="measured",

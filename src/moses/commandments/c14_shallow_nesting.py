@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_functions, percentile
+from .base import Commandment
 
 NUMBER = 14
 NAME = "Shallow nesting"
@@ -49,16 +50,10 @@ def _max_depth(node: ast.AST, depth: int = 0) -> int:
     return best
 
 
-class ShallowNesting:
+class ShallowNesting(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         depths = []
@@ -77,7 +72,7 @@ class ShallowNesting:
                 )
 
         if not depths:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         p95 = percentile([float(d) for d in depths], 95)
         score = clamp(100 - config.slope * max(0, p95 - config.depth_budget))
@@ -86,7 +81,6 @@ class ShallowNesting:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(p95, 2),
             score_contribution=score,
             status="measured",

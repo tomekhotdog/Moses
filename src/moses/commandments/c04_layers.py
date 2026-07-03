@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, is_dunder, is_private, iter_classes, methods_of
+from .base import Commandment
 
 NUMBER = 4
 NAME = "Layers add abstraction"
@@ -96,16 +97,10 @@ def _is_delegation_wrapper(cls: ast.ClassDef, config: RuleConfig) -> bool:
     return best >= config.min_forwarders and best / len(public) >= config.forward_fraction
 
 
-class Layers:
+class Layers(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         total = 0
@@ -118,14 +113,13 @@ class Layers:
                 )
 
         if total == 0:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = len(violations) / total
         score = clamp(100 - config.slope * m)
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 3),
             score_contribution=score,
             status="measured",

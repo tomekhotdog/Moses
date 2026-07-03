@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, is_dunder, iter_classes, methods_of
+from .base import Commandment
 
 NUMBER = 30
 NAME = "Pattern parsimony"
@@ -84,16 +85,10 @@ def _non_dunder_method_count(cls: ast.ClassDef) -> int:
     return sum(1 for m in methods_of(cls) if not is_dunder(m.name))
 
 
-class PatternParsimony:
+class PatternParsimony(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         classes = list(iter_classes(codebase))
@@ -123,14 +118,13 @@ class PatternParsimony:
                 )
 
         if eligible == 0:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = len(violations) / eligible
         score = clamp(100 - config.slope * m)
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 3),
             score_contribution=score,
             status="measured",

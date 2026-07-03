@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, iter_classes, mean
+from .base import Commandment
 
 NUMBER = 29
 NAME = "Composition over inheritance"
@@ -32,16 +33,10 @@ def _base_names(cls: ast.ClassDef) -> list[str]:
     return names
 
 
-class Composition:
+class Composition(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         classes: dict[str, ast.ClassDef] = {}
@@ -51,7 +46,7 @@ class Composition:
             located[cls.name] = source.relpath
 
         if not classes:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         depth_cache: dict[str, int] = {}
 
@@ -91,7 +86,6 @@ class Composition:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 2),
             score_contribution=score,
             status="measured",

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, parse_file
+from .base import Commandment
 
 NUMBER = 18
 NAME = "No empty catch blocks"
@@ -33,16 +34,10 @@ def _is_empty_handler(handler: ast.ExceptHandler) -> bool:
     return False
 
 
-class NoEmptyCatch:
+class NoEmptyCatch(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         total_loc = 0
@@ -63,7 +58,7 @@ class NoEmptyCatch:
                     )
 
         if total_loc == 0:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         per_kloc = len(violations) / (total_loc / 1000.0)
         score = clamp(100 - config.slope * per_kloc)
@@ -71,7 +66,6 @@ class NoEmptyCatch:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(per_kloc, 3),
             score_contribution=score,
             status="measured",

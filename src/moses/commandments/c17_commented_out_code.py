@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp
+from .base import Commandment
 
 NUMBER = 17
 NAME = "No commented-out code"
@@ -83,16 +84,10 @@ def _parses_as_code(code: str) -> bool:
     return bool(tree.body)
 
 
-class NoCommentedOutCode:
+class NoCommentedOutCode(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         total_loc = 0
@@ -110,7 +105,7 @@ class NoCommentedOutCode:
                 )
 
         if total_loc == 0:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         per_kloc = len(violations) / (total_loc / 1000.0)
         score = clamp(100 - config.slope * per_kloc)
@@ -118,7 +113,6 @@ class NoCommentedOutCode:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(per_kloc, 2),
             score_contribution=score,
             status="measured",

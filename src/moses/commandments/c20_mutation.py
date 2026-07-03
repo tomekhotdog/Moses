@@ -12,6 +12,7 @@ import subprocess
 from dataclasses import dataclass
 
 from ..models import CommandmentResult
+from .base import Commandment
 
 NUMBER = 20
 NAME = "Mutation kill rate"
@@ -22,16 +23,10 @@ class RuleConfig:
     pass
 
 
-class MutationKillRate:
+class MutationKillRate(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         binary = shutil.which("mutmut")
@@ -39,7 +34,6 @@ class MutationKillRate:
             return CommandmentResult(
                 NUMBER,
                 NAME,
-                self.weight,
                 status="not_measured",
                 detail={"reason": "mutmut not installed"},
             )
@@ -63,7 +57,6 @@ class MutationKillRate:
             return CommandmentResult(
                 NUMBER,
                 NAME,
-                self.weight,
                 status="error",
                 detail={"error": str(exc)},
             )
@@ -73,7 +66,6 @@ class MutationKillRate:
             return CommandmentResult(
                 NUMBER,
                 NAME,
-                self.weight,
                 status="not_measured",
                 detail={"reason": "could not parse mutmut output"},
             )
@@ -82,7 +74,6 @@ class MutationKillRate:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(kill_rate, 3),
             score_contribution=score,
             status="measured",

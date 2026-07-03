@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, is_dunder, is_private, iter_classes, iter_functions, mean, parse_file
+from .base import Commandment
 
 NUMBER = 27
 NAME = "Data over primitives"
@@ -198,16 +199,10 @@ def _domain_vocab_density(codebase) -> float:
     return round(defs / (nbloc / 1000.0), 2) if nbloc else 0.0
 
 
-class DataOverPrimitives:
+class DataOverPrimitives(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         slot_scores: list[float] = []
@@ -271,7 +266,7 @@ class DataOverPrimitives:
                     slot_scores.append(classify_annotation(stmt.annotation))
 
         if not slot_scores:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         dsr = mean(slot_scores)
         score = clamp(100.0 * dsr / config.target_ratio)
@@ -283,7 +278,6 @@ class DataOverPrimitives:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(dsr, 3),
             score_contribution=score,
             status="measured",

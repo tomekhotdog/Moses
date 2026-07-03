@@ -63,9 +63,8 @@ class CommandmentResult:
 
     number: int
     name: str
-    # The rule's default weight, kept for display/reporting only. The
-    # authoritative scoring weight comes from CommandmentsConfig.weight_for.
-    weight: int
+    # Display value; stamped by the engine from CommandmentsConfig.weight_for — rules never set it.
+    weight: int = 0
     metric: float | None = None
     score_contribution: float = 100.0
     status: str = "not_measured"  # "measured" | "not_measured" | "error"

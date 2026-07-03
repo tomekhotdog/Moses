@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp, mean, parse_file
+from .base import Commandment
 
 NUMBER = 22
 NAME = "Law of Demeter"
@@ -74,16 +75,10 @@ def _collect_imports(tree: ast.Module) -> set[str]:
     return names
 
 
-class LawOfDemeter:
+class LawOfDemeter(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    @property
-    def weight(self) -> int:
-        from ..config import WEIGHTS
-
-        return WEIGHTS[NUMBER]
 
     def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
         depths = []
@@ -110,7 +105,7 @@ class LawOfDemeter:
                         )
 
         if not depths:
-            return CommandmentResult(NUMBER, NAME, self.weight, status="not_measured")
+            return self.not_measured()
 
         m = mean(depths)
         score = clamp(100 - config.slope * max(0, m - config.budget))
@@ -119,7 +114,6 @@ class LawOfDemeter:
         return CommandmentResult(
             number=NUMBER,
             name=NAME,
-            weight=self.weight,
             metric=round(m, 2),
             score_contribution=score,
             status="measured",

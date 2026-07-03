@@ -112,31 +112,30 @@ def run(root, config: Config | None = None) -> Verdict:
 
     for number in sorted(DESCRIPTIONS.keys()):
         name = DESCRIPTIONS[number][0]
-        if not config.is_enabled(number):
-            # Disabled rules still appear, but with not_measured status so they
-            # never count toward the Score.
-            results.append(not_measured(number, name))
-            continue
         cmd = implemented.get(number)
-        if cmd is None:
-            results.append(not_measured(number, name))
-            continue
-        rule_config = config.commandments.config_for(number)
-        if rule_config is None:
-            rule_config = cmd.RuleConfig()
-        try:
-            result = cmd.evaluate(codebase, rule_config)
-        except Exception as exc:  # noqa: BLE001 - deliberately broad; one bad rule must not crash the run
-            result = CommandmentResult(
-                number=number,
-                name=name,
-                weight=config.commandments.weight_for(number),
-                metric=None,
-                score_contribution=100.0,
-                status="error",
-                detail={"error": f"{type(exc).__name__}: {exc}"},
-                violations=[],
-            )
+        if not config.is_enabled(number) or cmd is None:
+            # Disabled/unimplemented rules still appear, but with not_measured
+            # status so they never count toward the Score.
+            result = not_measured(number, name)
+        else:
+            rule_config = config.commandments.config_for(number)
+            if rule_config is None:
+                rule_config = cmd.RuleConfig()
+            try:
+                result = cmd.evaluate(codebase, rule_config)
+            except Exception as exc:  # noqa: BLE001 - deliberately broad; one bad rule must not crash the run
+                result = CommandmentResult(
+                    number=number,
+                    name=name,
+                    metric=None,
+                    score_contribution=100.0,
+                    status="error",
+                    detail={"error": f"{type(exc).__name__}: {exc}"},
+                    violations=[],
+                )
+        # The one place Weight is written: reports can never show a different
+        # weight than scoring used.
+        result.weight = config.commandments.weight_for(number)
         results.append(result)
 
     score = _weighted_score(results, config)
