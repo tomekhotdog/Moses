@@ -126,7 +126,29 @@ iteration records the commit, Score before/after, and violation delta. Moses
 guarantees **honest, monotonic improvement** — the harness reverts any change
 that regresses the Score, increases violations, or shrinks the set of measured
 Commandments (dropping a rule from the Score's denominator must never count as
-an improvement) rather than recording it.
+an improvement) rather than recording it. The acceptance decision is made by
+`check_invariants.py accept` from the before/after Verdicts; `validate` audits
+the recorded trail post-hoc (the baseline snapshot carries no measured set, so
+the baseline → iteration-1 transition is enforced live only).
+
+### The iteration record shape
+
+```jsonc
+{
+  "iteration": 3,
+  "commit": "<sha>",
+  "timestamp": "...",
+  "score_before": 64.9,
+  "score_after": 66.2,
+  "violations_before": 41,
+  "violations_after": 38,
+  "grade_after": "B",
+  "regression": false,
+  "measured_rules": [1, 2, 3, 5]   // Commandments measured after the change;
+                                    // may never shrink vs the prior record.
+                                    // Absent only in pre-invariant campaigns.
+}
+```
 
 Alongside `campaign.json`, the harness writes `status.json` — the *live* phase of
 the in-flight iteration (`judging → engine → verifying → committing/reverting →

@@ -38,6 +38,7 @@ use them consistently in code, docs, and reports.
 | **DelegationWrapper** | A class that stores an injected object and forwards ≥3 public methods to it by the same name — a layer adding no abstraction. The C4 signal. |
 | **CommandmentsConfig** | The master scoring config: every rule's RuleConfig plus the Weights. The single object calibration tunes and serializes; carried on `Config.commandments`. |
 | **Dashboard** | The live Textual view of a running campaign (`moses loop watch`); a read-only renderer of `campaign.json` / `loop.log`. Distinct from the headless `moses loop run`. |
+| **MeasuredSet** | The set of Commandment numbers with status `measured` in a Verdict. An accepted Iteration requires `measured_after ⊇ measured_before` (recorded per-Iteration as `measured_rules`); dropping a rule from the Score's denominator must never count as an improvement. Enforced by `check_invariants.py accept`. |
 
 ## Status vocabulary
 
