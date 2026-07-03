@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import click
@@ -148,21 +149,44 @@ def loop_run_cmd(worktree, state_dir, engine, max_iterations, max_hours, cooldow
               help="Existing campaign worktree (skip auto-init).")
 @click.option("--target-path", default="src/", help="Path within the repo to judge.")
 @click.option("--in-place", is_flag=True, help="Auto-init onto the current branch.")
+@click.option("--attach", is_flag=True, help="View only: never spawn, never stop the harness.")
+@click.option("--demo", is_flag=True, help="Run the dashboard against a fake scripted campaign.")
 @click.option("--state-dir", "state_dir", default=".moses", help="State dir name.")
 @click.option("--engine", default="auto", type=click.Choice(["auto", "claude", "codex"]),
               help="Coding engine for each iteration.")
 @click.option("--max-iterations", default=10, type=int, help="Max iterations to run.")
 @click.option("--max-hours", default=0.0, type=float, help="Wall-clock budget (0 = unlimited).")
 @click.option("--cooldown", default=5, type=int, help="Seconds to sleep between iterations.")
-def loop_watch_cmd(target, worktree, target_path, in_place, state_dir, engine,
-                   max_iterations, max_hours, cooldown):
+def loop_watch_cmd(target, worktree, target_path, in_place, attach, demo, state_dir,
+                   engine, max_iterations, max_hours, cooldown):
     """Launch a campaign and watch it live in a terminal dashboard.
 
     Pass TARGET to auto-init a campaign (worktree mode unless --in-place), or
-    --worktree to attach to an existing one.
+    --worktree to attach to an existing one. The harness runs detached: quitting
+    the dashboard leaves the campaign running (use `moses loop stop` to end it, or
+    re-run `moses loop watch` to re-attach). --attach never spawns and never stops
+    the harness. --demo runs against a fake scripted campaign (no harness/engine).
     """
     from . import loop_runner
     from .loop_runner import LoopError, default_worktree_path, loop_init, _resolve_state
+
+    try:
+        from .loop_tui import MosesLoopApp
+    except ImportError:
+        raise SystemExit("The loop dashboard needs Textual:\n  uv pip install 'moses[tui]'")
+
+    if demo:
+        from .loop_demo import DemoDriver
+
+        demo_dir = Path(tempfile.mkdtemp(prefix="moses-demo-")) / ".moses"
+        demo_dir.mkdir(parents=True)
+        driver = DemoDriver(demo_dir)
+        driver.start()
+        try:
+            MosesLoopApp(state_dir=demo_dir, max_iterations=driver.max_iterations).run()
+        finally:
+            driver.stop()
+        return
 
     if worktree is None:
         if target is None:
@@ -170,6 +194,8 @@ def loop_watch_cmd(target, worktree, target_path, in_place, state_dir, engine,
         wt = target if in_place else default_worktree_path(target)
         paths = _resolve_state(wt, state_dir)
         if not paths.campaign.exists():
+            if attach:
+                raise SystemExit(f"no campaign at {paths.campaign}; nothing to attach to")
             try:
                 click.echo(loop_init(
                     target=target, target_path=target_path,
@@ -183,29 +209,34 @@ def loop_watch_cmd(target, worktree, target_path, in_place, state_dir, engine,
     if not paths.campaign.exists():
         raise SystemExit(f"no campaign at {paths.campaign}; run `moses loop init` first")
 
-    try:
-        from .loop_tui import MosesLoopApp
-    except ImportError:
-        raise SystemExit("The loop dashboard needs Textual:\n  uv pip install 'moses[tui]'")
+    # Spawn a detached harness only when we're not attaching and none is running.
+    running = loop_runner.harness_running(paths)
+    if not attach and not running:
+        proc = loop_runner.loop_spawn(
+            worktree=worktree, state_dir_name=state_dir, engine=engine,
+            max_iterations=max_iterations, max_hours=max_hours, cooldown=cooldown,
+        )
+        loop_runner.write_pidfile(paths, proc.pid)
+        click.echo(
+            f"campaign running detached (pid {proc.pid}); quit the dashboard to "
+            f"detach, or `moses loop stop --worktree {worktree}` to end it."
+        )
+    elif running:
+        click.echo("attaching to the running campaign; quitting will not stop it.")
 
-    proc = loop_runner.loop_spawn(
-        worktree=worktree, state_dir_name=state_dir, engine=engine,
-        max_iterations=max_iterations, max_hours=max_hours, cooldown=cooldown,
-    )
-    try:
-        MosesLoopApp(state_dir=paths.state_dir, max_iterations=max_iterations).run()
-    finally:
-        # Always reap the child to avoid a zombie — terminate first only if it is
-        # still running; then wait() regardless of whether it already exited.
-        if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-        else:
-            proc.wait()
+    # The harness is detached (reparented to init); the dashboard is a pure viewer
+    # and never terminates it — quitting simply detaches.
+    MosesLoopApp(state_dir=paths.state_dir, max_iterations=max_iterations).run()
+
+
+@loop.command("stop")
+@click.option("--worktree", "worktree", required=True, type=click.Path(exists=True))
+@click.option("--state-dir", "state_dir", default=".moses")
+def loop_stop_cmd(worktree, state_dir):
+    """Stop a detached campaign started by `moses loop watch`."""
+    from .loop_runner import loop_stop
+
+    click.echo(loop_stop(worktree=worktree, state_dir_name=state_dir))
 
 
 @loop.command("check")
