@@ -186,6 +186,24 @@ async def test_summary_screen_mounts(tmp_path):
         assert "COMPLETE" in str(card.content)
 
 
+async def test_summary_toggles_with_detailed_view_after_finish(tmp_path):
+    from moses.loop_tui import SummaryScreen
+    sd = _summary_fixture(tmp_path)  # status.json phase == "done"
+    app = MosesLoopApp(state_dir=sd, max_iterations=10)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert isinstance(app.screen, SummaryScreen)   # auto-shown on completion
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, SummaryScreen)  # back to the detailed view
+        # the detailed view is intact underneath (its rich widgets still render)
+        from textual.widgets import Static
+        assert "baseline" in str(app.query_one("#stats", Static).content)
+        await pilot.press("s")
+        await pilot.pause()
+        assert isinstance(app.screen, SummaryScreen)   # reopened on demand
+
+
 async def test_selection_follows_pane_and_opens_diff(tmp_path):
     sd = tmp_path / ".moses"
     sd.mkdir()

@@ -121,7 +121,9 @@ Keys: `q` quit (detaches — the harness keeps running), `↑/↓` select an ite
 the log. Selecting a row updates the inline **Change** card (subject + diffstat);
 `d` opens the complete patch. On completion a bordered summary card shows the
 grade transition, headline score/gain/best, improved vs reverted counts, the
-trajectory sparkline, and the biggest per-rule movers vs baseline.
+trajectory sparkline, and the biggest per-rule movers vs baseline — and you can
+**toggle** between it and the detailed view with `s` (`esc` returns to the
+detail; `s` reopens the summary), so no detail is lost once the campaign ends.
 
 ## Architecture
 

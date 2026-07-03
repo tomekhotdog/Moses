@@ -199,12 +199,17 @@ def summary_text(s: CampaignState) -> str:
                 f"    [{_PEACH}]C{number:<2}[/] {name[:20]:<20} "
                 f"[{_MUTED}]{base:5.1f}[/] → {now:5.1f}  [{_delta_colour(d)}]{d:+5.1f}[/]"
             )
-    lines += ["", f"  [{_MUTED}]press q to quit[/]"]
+    lines += ["", f"  [{_MUTED}]s / esc  detailed view      q  quit[/]"]
     return "\n".join(lines)
 
 
 class SummaryScreen(Screen):
-    BINDINGS = [("q", "app.quit", "Quit")]
+    BINDINGS = [
+        ("q", "app.quit", "Quit"),
+        ("s", "back", "Detailed view"),
+        ("escape", "back", "Detailed view"),
+        ("tab", "back", "Detailed view"),
+    ]
     CSS = """
     SummaryScreen { align: center middle; }
     #summary-card {
@@ -221,6 +226,10 @@ class SummaryScreen(Screen):
         yield Header()
         yield Static(self._body, id="summary-card")
         yield Footer()
+
+    def action_back(self) -> None:
+        """Return to the detailed dashboard (still live underneath)."""
+        self.app.pop_screen()
 
 
 class DiffScreen(ModalScreen):
@@ -279,6 +288,7 @@ class MosesLoopApp(App):
     BINDINGS = [
         ("q", "quit", "Quit"),
         ("d", "view_diff", "Full diff"),
+        ("s", "show_summary", "Summary"),
         ("up", "scroll_log(-1)", "Scroll log"),
         ("down", "scroll_log(1)", "Scroll log"),
     ]
@@ -294,6 +304,7 @@ class MosesLoopApp(App):
         self._rows: tuple[IterationRow, ...] = ()
         self._sel: int | None = None
         self._diff_cache: dict[str, str] = {}
+        self._state: CampaignState | None = None
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -328,6 +339,7 @@ class MosesLoopApp(App):
         # pane instead of crashing — upholds "the TUI never crashes on the loop".
         try:
             s = read_state(self._state_dir)
+            self._state = s
             self._frame += 1
             target = s.all_rules[0].name if s.all_rules else ""
             elapsed = (time.time() - s.current.started_at) if (s.current and s.current.started_at) else 0
@@ -339,6 +351,7 @@ class MosesLoopApp(App):
             self._render_log()
             if not self._finished and s.finished:
                 self._finished = True
+                self.refresh_bindings()  # surface the "Summary" key in the footer
                 self.push_screen(SummaryScreen(s))
         except Exception as exc:  # noqa: BLE001 — last-resort guard for the timer
             try:
@@ -398,6 +411,19 @@ class MosesLoopApp(App):
     def action_view_diff(self) -> None:
         table = self.query_one("#iterations", DataTable)
         self._open_diff(table.cursor_row)
+
+    def check_action(self, action: str, parameters):  # type: ignore[override]
+        """Only offer 'Summary' once the campaign has finished (there is one to
+        show); every other binding is always available."""
+        if action == "show_summary":
+            return True if (self._state and self._state.finished) else None
+        return True
+
+    def action_show_summary(self) -> None:
+        """Re-open the completion summary over the still-live detailed view."""
+        if (self._state and self._state.finished
+                and not isinstance(self.screen, SummaryScreen)):
+            self.push_screen(SummaryScreen(self._state))
 
     def _open_diff(self, index: int) -> None:
         if not (0 <= index < len(self._rows)):

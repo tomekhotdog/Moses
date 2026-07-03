@@ -171,6 +171,10 @@ opens that iteration's **full colourised diff** (`read_diff` → `git show`, cac
 in a scrollable overlay. In demo mode — where there is no git — it falls back to
 the diffstat stored on the ledger record.
 
+On completion the summary is *pushed over* the still-live detailed view rather
+than replacing it, so `s`/`esc` toggle between the summary card and the full
+dashboard (the "Summary" key is only offered once the campaign has finished).
+
 ## Calibration corpus (evals/)
 
 Moses' rule parameters are hand-set. The **calibration corpus** exists to ground
