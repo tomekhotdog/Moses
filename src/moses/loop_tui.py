@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 from rich.markup import escape
+from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
@@ -24,6 +25,19 @@ from textual.widgets import DataTable, Footer, Header, Log, Static
 from .loop_watch import CampaignState, CurrentIteration, read_log, read_state
 
 _SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+
+# A soft pastel palette, legible on dark terminals.
+_MINT = "#a8e6cf"
+_PERIWINKLE = "#aec6ff"
+_LAVENDER = "#d5c6ff"
+_PEACH = "#ffd8a8"
+_ROSE = "#ffb3ba"
+_GREEN = "#b5e8b0"
+_MUTED = "#8a8a99"
+
+
+def _delta_colour(d: float) -> str:
+    return _GREEN if d > 0 else (_ROSE if d < 0 else _MUTED)
 
 
 def bar(score: float, width: int = 20) -> str:
@@ -40,8 +54,8 @@ def current_text(current: CurrentIteration | None, target: str, elapsed_s: float
     before = "—" if current.before_score is None else current.before_score
     return (
         f"[b]Iteration {current.iteration}/{current.max_iterations}[/b]  "
-        f"{spin} {current.phase}   {mm:02d}:{ss:02d}\n"
-        f"target: {target or '—'}    before: {before}"
+        f"[{_PEACH}]{spin} {current.phase}[/]   {mm:02d}:{ss:02d}\n"
+        f"target: [{_LAVENDER}]{target or '—'}[/]    before: {before}"
     )
 
 
@@ -52,11 +66,13 @@ def stats_text(s: CampaignState, max_iterations: int) -> str:
     gain = s.total_gain
     sign = "+" if gain >= 0 else ""
     final = s.final_score
+    gain_col = _GREEN if gain >= 0 else _ROSE
     return (
         f"baseline {s.baseline_score} {s.baseline_grade or ''}    "
-        f"best {s.best_score} {s.best_grade or ''}    "
+        f"best [{_MINT}]{s.best_score} {s.best_grade or ''}[/]    "
         f"iter {done}/{max_iterations}\n"
-        f"Score {s.sparkline}  {s.baseline_score}→{final} ({sign}{gain})"
+        f"Score [{_PERIWINKLE}]{s.sparkline}[/]  {s.baseline_score}→{final} "
+        f"([{gain_col}]{sign}{gain}[/])"
     )
 
 
@@ -69,8 +85,12 @@ def breakdown_text(s: CampaignState) -> str:
     lines = ["[b]Commandments  (score · Δ base)[/b]", ""]
     for r in s.all_rules:
         base = s.baseline_rules.get(r.number)
-        delta = "   - " if base is None else f"{r.score - base:+5.1f}"
-        marker = " ◀" if r.number == target_n else ""
+        if base is None:
+            delta = "   - "
+        else:
+            d = r.score - base
+            delta = f"[{_delta_colour(d)}]{d:+5.1f}[/]"
+        marker = f" [{_ROSE}]◀[/]" if r.number == target_n else ""
         lines.append(f"C{r.number:<2} {bar(r.score, 10)} {r.score:5.1f} {delta}  {r.name[:16]}{marker}")
     return "\n".join(lines)
 
@@ -112,15 +132,17 @@ class SummaryScreen(Screen):
 
 class MosesLoopApp(App):
     CSS = """
-    #stats { height: 4; padding: 0 1; border-bottom: solid $accent; }
-    #current { height: 3; padding: 0 1; border-bottom: solid $accent; }
+    #stats { height: 4; padding: 0 1; border-bottom: solid #a8e6cf; }
+    #current { height: 3; padding: 0 1; border-bottom: solid #ffd8a8; }
     #middle { height: 1fr; }
     #left { width: 2fr; }
-    #right { width: 1fr; border-left: solid $accent; }
+    #right { width: 1fr; border-left: solid #d5c6ff; }
     #iterations { height: 2fr; }
     #diff { height: 1fr; padding: 0 1; }
     #breakdown { padding: 0 1; }
-    #log { height: 10; border-top: solid $accent; }
+    #log { height: 10; border-top: solid #aec6ff; }
+    Header { background: #2b2b3c; color: #d5c6ff; }
+    Footer { background: #2b2b3c; }
     """
     BINDINGS = [
         ("q", "quit", "Quit"),
@@ -185,7 +207,8 @@ class MosesLoopApp(App):
         table = self.query_one("#iterations", DataTable)
         table.clear()
         for r in s.rows:
-            mark = "revert" if r.regression else "✓"
+            mark = (Text("revert", style=_ROSE) if r.regression
+                    else Text("✓", style=_GREEN))
             if r.violations_after is None or r.violations_before is None:
                 dv = ""
             else:
