@@ -412,7 +412,7 @@ After the sweep, verify with: `grep -rn "def weight" src/moses/commandments/` �
 
 **Step 5: Commit** `refactor(rules): true Commandment ABC; engine stamps authoritative weight`
 
-### Task 6: Full verification
+### Task 6: Full verification ✅ COMPLETE (241 passed/1 skipped; dogfood judge clean, no error rules; corpus rescored d882622 — 40/129 shifted, mean +0.64, mean Spearman unchanged at 0.674)
 **Depends on:** Tasks 1–5
 
 - `uv run pytest -q` → all pass, no new skips.
