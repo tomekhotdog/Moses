@@ -14,11 +14,26 @@ def test_demo_script_progresses_and_finishes():
     # iteration count is monotonically non-decreasing across frames
     counts = [len(f.campaign["iterations"]) for f in frames]
     assert counts == sorted(counts)
-    assert counts[-1] >= 4  # several iterations recorded by the end
+    assert counts[-1] == 20  # a long, 20-iteration arc
     assert frames[-1].status["phase"] == "done"  # ends complete
     # at least one recorded regression (a reverted iteration) for realism
     final = frames[-1].campaign["iterations"]
-    assert any(it["regression"] for it in final)
+    assert sum(1 for it in final if it["regression"]) >= 3
+
+
+def test_demo_iterations_carry_full_patches():
+    # Every non-reverted iteration ships a full unified diff so the dashboard's
+    # diff viewer has real, colourisable content (no git in demo mode).
+    final = demo_script()[-1].campaign["iterations"]
+    committed = [it for it in final if not it["regression"]]
+    assert len(committed) >= 15
+    for it in committed:
+        d = it["diffstat"]
+        assert "|" in d.splitlines()[0]        # a stat summary line
+        assert "diff --git" in d               # a real patch follows
+        assert "@@" in d                        # with hunk headers
+        assert any(ln.startswith("+") for ln in d.splitlines())
+        assert any(ln.startswith("-") for ln in d.splitlines())
 
 
 def test_demo_frames_are_valid_campaign_state(tmp_path):

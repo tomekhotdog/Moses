@@ -87,7 +87,8 @@ running. Re-run `moses loop watch` (or `--attach`) to reattach, and `moses loop
 stop` to end it. Every panel is a rounded, titled card in the pastel theme: the
 in-flight iteration (phase, spinner, elapsed, target), per-rule score movement vs
 baseline, and the live log. Try it with no setup via `moses loop watch --demo` (a
-scripted fake campaign — no engine/auth).
+scripted 20-iteration fake campaign — no engine/auth — with full per-iteration
+diffs to explore via `↵`/`d`).
 
 ```
 ╭─ Campaign ─────────────────────────────────── 08:41 ╮
