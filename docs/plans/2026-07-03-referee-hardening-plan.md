@@ -188,7 +188,7 @@ def test_c14_except_star_adds_nesting_depth():
 
 **Step 5: Commit** `fix(c12,c14): match and except* now count toward complexity and nesting`
 
-### Task 4: Harness measured-set invariant + `accept` subcommand
+### Task 4: Harness measured-set invariant + `accept` subcommand ✅ COMPLETE (76f83ea + 86f8ad3; spec + quality review passed incl. re-review)
 **Depends on:** none (parallel with Tasks 1–3)
 
 **Files:**

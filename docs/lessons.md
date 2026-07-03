@@ -83,6 +83,13 @@ non-obvious things worth remembering.
 
 - **`campaign.json` is the single source of truth** and append-only. The recorder
   in `check_invariants.py` is the only writer during a run.
+- **[decision] Iteration acceptance requires `measured_after ⊇ measured_before`.**
+  A rule dropping out of the Score denominator (`not_measured`) is the cheapest
+  fake improvement, so the invariant is enforced in `check_invariants.py accept`
+  (the harness gate), not per-rule — you can't anticipate every way a population
+  empties, but you can make the whole exploit class unprofitable. Known audit
+  asymmetry: the baseline snapshot carries no measured set, so baseline →
+  iteration 1 is only enforced live, not by post-hoc `validate`.
 - **Revert regressions; never record them.** The harness re-judges after each
   edit and `git reset --hard` if the Score dropped or violations rose, so the
   ledger only ever contains genuine improvements.
