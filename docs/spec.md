@@ -2,14 +2,45 @@
 
 Moses is a **code quality oracle for Python**. It reads a source tree, judges it
 against 31 **Commandments** distilled from Ousterhout (*A Philosophy of Software
-Design*), Martin (*Clean Code*), McConnell (*Code Complete*), and the GoF, and
-emits a **Verdict**: a Score in [0, 100], a Grade in A–F, a ranked list of
-Hotspots, machine-readable JSON, and an HTML report.
+Design*), Martin (*Clean Code*), McConnell (*Code Complete*), the GoF, and the
+testing canon, and emits a **Verdict**: a Score in [0, 100], a Grade in A–F, a
+ranked list of Hotspots, machine-readable JSON, and an HTML report.
 
 The scorer is **pure Python plus radon** — no LLM, no network, fully
 deterministic. An LLM only appears in the optional autonomous *loop*, where it
 plays the role of the developer making improvements; Moses itself remains the
 impartial judge.
+
+## The rule set (Commandments v2)
+
+31 Commandments, stable numbers 1–31. 30 are implemented; #19 (test isolation)
+remains planned. The default scoring set (`MVP_COMMANDMENTS`) holds 29 rules —
+all but #4 (implemented, held out) and #19.
+
+Slots 7, 8, and 26 were re-purposed in v2 — the original rules ("comment where
+complexity demands it", "strategic over tactical", "validate at boundaries")
+require semantic judgment a deterministic oracle cannot make, and were never
+implemented or measured. Each slot's new rule is the measurable heir of its
+predecessor:
+
+- **#7 Code Hygiene** — reason-tagged violations per kLOC: missing public
+  docstrings, `open()`/lock acquire outside `with`, import-time side effects,
+  unused imports, dangerous constructs (`eval`/`exec`, mutable default args,
+  `shell=True`).
+- **#8 Dependency Architecture** — the cross-file import graph: cycles (SCCs),
+  fan-out beyond budget, god modules. `not_measured` on codebases with ≤1
+  module.
+- **#26 Test Health** — test-to-source non-blank-LOC ratio on a saturating
+  curve plus assertion density. **Zero tests is measured, score 0** — a
+  test-free codebase must never grade well. (Loop campaigns that judge only
+  `src/` should use `--target-path .` so tests are visible to this rule.)
+
+Also implemented in v2: **#9 Meaningful Names** (deterministic subset:
+wide-scope single-char names, sub-3-char public names), **#10 One Name per
+Concept** (synonym-prefix clusters mixed on the public surface), and **#28
+Program to Interfaces** (parameters annotated with concrete in-codebase
+behavior classes instead of available contracts; `not_measured` when the
+codebase defines no contracts).
 
 ## Pipeline
 
@@ -131,6 +162,11 @@ an improvement) rather than recording it. The acceptance decision is made by
 the recorded trail post-hoc (the baseline snapshot carries no measured set, so
 the baseline → iteration-1 transition is enforced live only).
 
+**Campaigns pin a Moses version.** `validate` enforces score continuity
+(iteration N's `score_before` equals N−1's `score_after`), so upgrading Moses
+mid-campaign — new rules, changed weights — fails the audit by design. Finish
+or restart campaigns across a Moses upgrade.
+
 ### The iteration record shape
 
 ```jsonc
@@ -177,19 +213,31 @@ dashboard (the "Summary" key is only offered once the campaign has finished).
 
 ## Calibration corpus (evals/)
 
-Moses' rule parameters are hand-set. The **calibration corpus** exists to ground
-them in evidence. It collects varied-quality Python solutions to the same
-Advent-of-Code problems (`evals/corpus/`; 2024 trains, 2022/23 tests) and scores
-each solution two independent ways: the deterministic **Moses Score**, and an
-**LLM-as-judge** holistic code-quality % (the "Truth" proxy). Both land in one
-`comparison.md` (backed by `comparison.json`) that surfaces where the oracle and
-the judge diverge.
+Moses' rule parameters are hand-set until calibrated. The **calibration
+corpus** grounds them in evidence by scoring varied-quality solutions two
+independent ways: the deterministic **Moses Score**, and an **LLM-as-judge**
+holistic code-quality % (the "Truth" proxy). Both land in one `comparison.md`
+(backed by `comparison.json`) that surfaces where the oracle and the judge
+diverge.
+
+The corpus has two strata:
+
+- **AoC stratum** (`evals/corpus/<qid>/`): single-file Python solutions to the
+  same Advent-of-Code problems (2024 trains, 2022/23 tests). One `.py` file =
+  one solution, keyed by filename.
+- **Projects stratum** (`evals/corpus/projects/<qid>/`): small multi-file
+  projects — a solution is a *subdirectory* scored as one unit, keyed by
+  directory name. Content: synthetic triads (clean/mid/primitive, varying test
+  presence, import structure, hygiene) plus Moses itself at historical tags,
+  generated on demand by `evals/build_history_stratum.py` (judgements checked
+  in; snapshots gitignored). This stratum exists because the v2 architecture-
+  and testing-scale rules (#7, #8, #26) cannot be calibrated on single files.
 
 The split is deliberate: judging is agentic and independent of Moses output;
 scoring (`evals/corpus_score.py`) and reporting (`evals/corpus_report.py`) are
-deterministic scripts over JSON, so the corpus re-runs with one command. A later
-phase tunes rule parameters until the Moses Score tracks the Judge across the
-corpus — which requires a parameter-override mechanism Moses does not yet have.
+deterministic scripts over JSON, so the corpus re-runs with one command. A
+later phase tunes rule parameters (via **CommandmentsConfig**) until the Moses
+Score tracks the Judge across both strata.
 
 ## Design invariants (must always hold)
 
@@ -199,3 +247,5 @@ corpus — which requires a parameter-override mechanism Moses does not yet have
 3. Every `CommandmentResult` carries a `status`.
 4. The Score averages over enabled, measured rules only.
 5. Mutation testing (#20) is opt-in behind `--deep`; it never silently runs.
+6. A test-free codebase is `measured` at 0 on #26, never `not_measured` —
+   missing tests must always drag the Score.

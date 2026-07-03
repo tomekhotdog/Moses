@@ -87,6 +87,16 @@ non-obvious things worth remembering.
   parsed as something other than a plain scalar and usually errors. Rewrite the
   prose so items begin with an ordinary word, or quote the entire value.
 
+- **[decision] Commandments v2 reuses slots 7/8/26 instead of minting new numbers.**
+  Safe because those rules were never implemented, so no verdict or campaign ever
+  recorded them as measured — no historical artifact changes meaning. Each new
+  rule is the measurable heir of its predecessor (7 comments→hygiene,
+  8 strategic→dependency architecture, 26 boundaries→test health). Keeps the
+  dense 1–31 range and the untouched weight table (still sums to 100).
+- **[decision] New rules ship straight into MVP_COMMANDMENTS at the slots'
+  existing weights** (7:2, 8:3, 26:3; also 9:3, 10:2, 28:3), recalibrated later
+  against the Projects Stratum. Default Scores shift on upgrade by design.
+
 ## The loop
 
 - **`campaign.json` is the single source of truth** and append-only. The recorder
@@ -101,6 +111,10 @@ non-obvious things worth remembering.
 - **Revert regressions; never record them.** The harness re-judges after each
   edit and `git reset --hard` if the Score dropped or violations rose, so the
   ledger only ever contains genuine improvements.
+- **[decision] Campaigns pin a Moses version.** `validate` enforces score
+  continuity across iterations, so a mid-campaign Moses upgrade (new rules,
+  changed weights) fails the audit by design. Finish or restart campaigns when
+  upgrading; do not weaken the continuity check to accommodate upgrades.
 - **Keep the Python driver thin.** Worktree setup, baseline capture, and audit
   validation live in Python; the iteration loop and engine invocation live in
   `ralph.sh`. This keeps each piece independently testable.

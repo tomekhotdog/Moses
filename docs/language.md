@@ -5,7 +5,8 @@ use them consistently in code, docs, and reports.
 
 | Term | Meaning |
 |------|---------|
-| **Commandment** | One of the 31 rules. Identified by a stable number 1–31. |
+| **Commandment** | One of the 31 rules. Identified by a stable number 1–31. Slots 7/8/26 were re-purposed in v2 (their original rules were never implemented or measured); each new rule is the measurable heir of its predecessor. |
+| **ImportGraph** | The directed graph of in-codebase module imports built by #8 (Dependency Architecture); cycles, excess fan-out, and god modules are its violation shapes. |
 | **Score** | The overall quality measure in [0, 100]. |
 | **ScoreContribution** | A single Commandment's per-rule score in [0, 100]. |
 | **Grade** | The letter A–F derived from the Score. |
@@ -28,7 +29,8 @@ use them consistently in code, docs, and reports.
 
 | Term | Meaning |
 |------|---------|
-| **Corpus** | The labelled set of Advent-of-Code solutions used to calibrate rules. Lives under `evals/corpus/`; 2024 trains, 2022/23 tests. |
+| **Corpus** | The labelled solution set used to calibrate rules, under `evals/corpus/`. Two Strata: AoC (single-file; 2024 trains, 2022/23 tests) and Projects (multi-file). |
+| **Stratum** | A Corpus subset with its own solution convention: the AoC Stratum (one `.py` file = one solution) and the Projects Stratum (one subdirectory = one solution, scored as a unit) — the latter exists to calibrate architecture/testing-scale rules (#7, #8, #26). |
 | **Judge** | The LLM-as-judge: a holistic code-quality % (0–100) with justification, assigned independently of Moses. The proxy for "the Truth". |
 | **Comparison** | The single file (`evals/corpus/comparison.md`, backed by `comparison.json`) laying each solution's Moses Score beside its Judge score. |
 | **Calibration** | Tuning rule parameters (weights, curves, thresholds) until the Moses Score tracks the Judge score across the Corpus. (Phase 2.) |
