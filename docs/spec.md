@@ -115,15 +115,18 @@ moses --version
   in-place), drops the loop template into `<state-dir>/`, records the baseline
   Verdict, and launches the harness.
 - **`ralph.sh`** (shell) is the iteration engine: judge → hand `prompt.md` +
-  `verdict.json` to a coding engine → verify the change improved the Score and
-  did not raise violations → commit → append an audit record.
+  `verdict.json` to a coding engine → verify the change improved the Score,
+  did not raise violations, and did not shrink the set of measured
+  Commandments → commit → append an audit record.
 - **`check_invariants.py`** records each iteration into `campaign.json` and
   validates the whole trail against git history.
 
 `campaign.json` is an append-only ledger and the single source of truth: every
 iteration records the commit, Score before/after, and violation delta. Moses
 guarantees **honest, monotonic improvement** — the harness reverts any change
-that regresses the Score or increases violations rather than recording it.
+that regresses the Score, increases violations, or shrinks the set of measured
+Commandments (dropping a rule from the Score's denominator must never count as
+an improvement) rather than recording it.
 
 Alongside `campaign.json`, the harness writes `status.json` — the *live* phase of
 the in-flight iteration (`judging → engine → verifying → committing/reverting →

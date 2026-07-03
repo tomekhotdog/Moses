@@ -94,6 +94,32 @@ def test_check_invariants_record_then_validate(temp_repo):
     assert val.returncode == 0, val.stderr
 
 
+def test_loop_check_flags_shrinking_measured_rules(temp_repo):
+    # Mirror of the check_invariants measured-set invariant: loop_check
+    # (moses.loop_runner._validate_campaign) must flag it identically.
+    loop_init(target=temp_repo, in_place=True, target_path="src/")
+    state = temp_repo / ".moses"
+    campaign_path = state / "campaign.json"
+    campaign = json.loads(campaign_path.read_text())
+    base_score = campaign["baseline"]["score"]
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=str(temp_repo), capture_output=True, text=True
+    ).stdout.strip()
+    campaign["iterations"] = [
+        {"iteration": 1, "commit": commit, "score_before": base_score,
+         "score_after": base_score + 5, "measured_rules": [3, 5]},
+        {"iteration": 2, "commit": commit, "score_before": base_score + 5,
+         "score_after": base_score + 10, "measured_rules": [3]},
+    ]
+    campaign_path.write_text(json.dumps(campaign), encoding="utf-8")
+
+    from moses.loop_runner import _resolve_state, _validate_campaign
+
+    problems = list(_validate_campaign(campaign, _resolve_state(temp_repo, ".moses")))
+    assert any("measured" in p for p in problems)
+    assert loop_check(worktree=temp_repo) == 1
+
+
 def test_check_invariants_detects_bad_commit(temp_repo):
     loop_init(target=temp_repo, in_place=True, target_path="src/")
     state = temp_repo / ".moses"

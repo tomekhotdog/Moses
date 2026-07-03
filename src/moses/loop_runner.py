@@ -383,6 +383,7 @@ def _validate_campaign(campaign: dict, paths: CampaignPaths):
 
     iterations = campaign.get("iterations", [])
     prev_after = baseline.get("score")
+    prev_measured = None
     for i, it in enumerate(iterations):
         idx = it.get("iteration", i)
         for key in ("commit", "score_before", "score_after"):
@@ -403,6 +404,16 @@ def _validate_campaign(campaign: dict, paths: CampaignPaths):
         vb, va = it.get("violations_before"), it.get("violations_after")
         if vb is not None and va is not None and va > vb and not it.get("regression"):
             yield f"iteration {idx}: violations rose {vb}->{va} without regression flag"
+        # The measured set must never shrink; records without the key
+        # (older campaigns) are tolerated and don't update the baseline set.
+        # Mirrors the same check in loop_template/check_invariants.py.
+        if "measured_rules" in it:
+            if prev_measured is not None and not set(it["measured_rules"]) >= prev_measured:
+                yield (
+                    f"iteration {idx}: measured set shrank vs prior "
+                    f"({sorted(prev_measured - set(it['measured_rules']))})"
+                )
+            prev_measured = set(it["measured_rules"])
         prev_after = it.get("score_after", prev_after)
 
     best = campaign.get("best") or {}

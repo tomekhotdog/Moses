@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Campaign audit-trail recorder and validator for the Moses loop.
 
-Two sub-commands, both operating on ``campaign.json``:
+Three sub-commands:
 
   record    Append one iteration record and update ``best``. Used by ralph.sh
             after a verified, committed improvement.
+
+  accept    Decide whether an iteration's change is an improvement: the score
+            must not drop, violations must not rise, and the set of measured
+            commandments must not shrink. Used by ralph.sh before committing.
 
   validate  Check the whole audit trail for internal consistency and against the
             actual git history. Exits non-zero if any invariant is violated.
@@ -18,6 +22,8 @@ Invariants enforced by ``validate``:
   - monotonicity of recorded improvements: an iteration that raised violations
     without a ``regression`` flag is illegal (the harness must revert, not
     record, regressions).
+  - the measured set never shrinks: an iteration's ``measured_rules`` must be a
+    superset of the prior iteration's (records without the key are tolerated).
   - ``best`` is at least as high as any observed score.
 
 The recorder is deliberately the only writer of campaign.json during a run, so
@@ -46,6 +52,37 @@ def _load(path: Path) -> dict:
 
 def _save(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def measured_rules_of(verdict: dict) -> list[int]:
+    return sorted(
+        c["number"] for c in verdict.get("commandments", [])
+        if c.get("status") == "measured"
+    )
+
+
+def measured_violations_of(verdict: dict) -> int:
+    return sum(
+        len(c.get("violations", []))
+        for c in verdict.get("commandments", [])
+        if c.get("status") == "measured"
+    )
+
+
+def accept_decision(before: dict, after: dict) -> tuple[bool, str]:
+    """The Iteration acceptance rule. All three must hold: the Score must not
+    drop, violations must not rise, and the set of measured Commandments must
+    not shrink (dropping a rule from the denominator is the cheapest way to
+    fake an improvement)."""
+    if float(after["score"]) < float(before["score"]):
+        return False, f"score dropped {before['score']} -> {after['score']}"
+    vb, va = measured_violations_of(before), measured_violations_of(after)
+    if va > vb:
+        return False, f"violations rose {vb} -> {va}"
+    missing = set(measured_rules_of(before)) - set(measured_rules_of(after))
+    if missing:
+        return False, f"measured set shrank: lost rules {sorted(missing)}"
+    return True, ""
 
 
 def _commit_exists(repo: Path, commit: str) -> bool:
@@ -82,6 +119,10 @@ def cmd_record(args: argparse.Namespace) -> int:
         "grade_after": args.grade_after,
         "regression": score_after < score_before or viol_after > viol_before,
     }
+    # Only stamp the measured set when the harness supplied one; older
+    # campaigns/records without it stay shape-compatible.
+    if args.measured_after:
+        record["measured_rules"] = [int(x) for x in args.measured_after.split(",") if x]
     campaign.setdefault("iterations", []).append(record)
 
     best = campaign.get("best") or {}
@@ -96,6 +137,22 @@ def cmd_record(args: argparse.Namespace) -> int:
 
     _save(path, campaign)
     print(f"recorded iteration {args.iteration}: {score_before} -> {score_after}")
+    return 0
+
+
+# --------------------------------------------------------------------------- #
+# accept
+# --------------------------------------------------------------------------- #
+
+
+def cmd_accept(args: argparse.Namespace) -> int:
+    before = _load(Path(args.before))
+    after = _load(Path(args.after))
+    ok, reason = accept_decision(before, after)
+    if not ok:
+        print(f"REJECT: {reason}", file=sys.stderr)
+        return 1
+    print("ACCEPT")
     return 0
 
 
@@ -115,6 +172,7 @@ def _problems(campaign: dict, repo: Path):
     iterations = campaign.get("iterations", [])
     prev_after = baseline.get("score")
     observed_max = baseline.get("score", 0) or 0
+    prev_measured = None
 
     for i, it in enumerate(iterations):
         idx = it.get("iteration", i)
@@ -134,6 +192,16 @@ def _problems(campaign: dict, repo: Path):
         vb, va = it.get("violations_before"), it.get("violations_after")
         if vb is not None and va is not None and va > vb and not it.get("regression"):
             yield f"iteration {idx}: violations {vb}->{va} without regression flag"
+
+        # The measured set must never shrink; records without the key
+        # (older campaigns) are tolerated and don't update the baseline set.
+        if "measured_rules" in it:
+            if prev_measured is not None and not set(it["measured_rules"]) >= prev_measured:
+                yield (
+                    f"iteration {idx}: measured set shrank vs prior "
+                    f"({sorted(prev_measured - set(it['measured_rules']))})"
+                )
+            prev_measured = set(it["measured_rules"])
 
         sa = it.get("score_after")
         if sa is not None:
@@ -178,7 +246,15 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--violations-before", required=True)
     rec.add_argument("--violations-after", required=True)
     rec.add_argument("--grade-after", default="?")
+    rec.add_argument("--measured-after", default="")
     rec.set_defaults(func=cmd_record)
+
+    acc = sub.add_parser(
+        "accept", help="decide whether an iteration's change is an improvement"
+    )
+    acc.add_argument("--before", required=True)
+    acc.add_argument("--after", required=True)
+    acc.set_defaults(func=cmd_accept)
 
     val = sub.add_parser("validate", help="validate the campaign trail")
     val.add_argument("--campaign", required=True)

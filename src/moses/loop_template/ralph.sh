@@ -111,6 +111,9 @@ v = json.load(open(sys.argv[1]))
 print(sum(len(c.get("violations", [])) for c in v["commandments"] if c.get("status") == "measured"))
 PY
 }
+measured_of() {
+  python3 -c 'import json,sys; print(",".join(str(c["number"]) for c in json.load(open(sys.argv[1]))["commandments"] if c.get("status")=="measured"))' "$1"
+}
 
 time_exceeded() {
   local now budget_s elapsed
@@ -181,11 +184,14 @@ while [ "${iteration}" -lt "${MAX_ITERATIONS}" ]; do
   after_viol="$(viol_of "${AFTER}")"
 
   regressed="false"
-  if python3 -c "import sys; sys.exit(0 if float('${after_score}') >= float('${before_score}') and int('${after_viol}') <= int('${before_viol}') else 1)"; then
+  # Acceptance: score must not drop, violations must not rise, and the set of
+  # measured commandments must not shrink. On reject the reason lands in the
+  # log via the accept command's stderr.
+  if python3 "${CHECKER}" accept --before "${VERDICT}" --after "${AFTER}" >>"${LOG}" 2>&1; then
     log "improved: score ${before_score} -> ${after_score}, violations ${before_viol} -> ${after_viol}"
   else
     regressed="true"
-    log "REGRESSION: score ${before_score} -> ${after_score}, violations ${before_viol} -> ${after_viol}; reverting"
+    log "REGRESSION: score ${before_score} -> ${after_score}, violations ${before_viol} -> ${after_viol}; reverting (reason in loop.log)"
     write_status reverting "${before_score}" "${before_viol}"
     git reset --hard "${before_commit}" >>"${LOG}" 2>&1 || true
     git clean -fd >>"${LOG}" 2>&1 || true
@@ -210,6 +216,7 @@ while [ "${iteration}" -lt "${MAX_ITERATIONS}" ]; do
     --violations-before "${before_viol}" \
     --violations-after "${after_viol}" \
     --grade-after "$(grade_of "${AFTER}")" \
+    --measured-after "$(measured_of "${AFTER}")" \
     >>"${LOG}" 2>&1 || log "warning: failed to record iteration ${iteration}"
 
   log "committed @ ${after_commit:0:8}"
