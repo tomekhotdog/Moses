@@ -1,4 +1,5 @@
-"""Shared AST primitives. Commandment files import only from here + models.
+"""Shared AST primitives. Commandment files import only from helper modules
+(`_ast_helpers`, `_import_graph`) + models.
 
 The only shared toolkit: parse_file, iter_functions, FunctionInfo, plus the
 small numeric helpers clamp/mean/percentile.

@@ -21,6 +21,7 @@ HINTS: dict[int, str] = {
     5: "Move required parameters into the callee; give sensible defaults.",
     6: "Design APIs so errors can't occur, rather than raising.",
     7: "Docstring public APIs; with-blocks for resources; no import-time effects, unused imports, or eval/exec.",
+    8: "Break import cycles; shrink god modules and excessive fan-out.",
     11: "Split functions so p95 LOC stays modest.",
     12: "Lower cognitive and cyclomatic complexity per function.",
     13: "Fewer parameters; bundle related ones into a value object.",

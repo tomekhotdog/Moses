@@ -105,6 +105,28 @@
     Import-time effects also hurt testability (#26); docstrings complement
     meaningful names (#9).
 
+"8":
+  name: Dependency architecture
+  summary: >
+    The in-codebase import graph should stay a clean DAG with modest coupling.
+    Import cycles, god modules (high fan-in plus fan-out), and modules with
+    excessive fan-out all force cross-module reasoning: no part of the system
+    can be understood alone.
+  target_shape: >
+    Acyclic imports; each module depends on a handful of others; no single hub
+    that everything routes through.
+  violation_shape: >
+    Modules that import each other (directly or via a chain), a module
+    importing many in-codebase modules, or a hub with high combined fan-in
+    and fan-out.
+  anti_patterns:
+    - A `utils` or `core` module that half the codebase imports and that
+      itself imports half the codebase.
+    - Two modules importing each other to share a constant.
+  interactions: >
+    Cycles usually signal shallow module boundaries (#1) and tight coupling
+    (#2); breaking them often means pulling complexity down (#5).
+
 "11":
   name: Small functions
   summary: >

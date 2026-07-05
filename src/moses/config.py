@@ -61,9 +61,9 @@ def _default_rule_configs() -> dict:
 
 # The MVP enabled-set. Mutation (#20) is in the set but only runs under --deep.
 # C30 (pattern parsimony) was promoted after corpus validation showed it cleanly
-# flags class-based over-engineering with no false positives. C4/C8 stay out.
+# flags class-based over-engineering with no false positives. C4 stays out.
 MVP_COMMANDMENTS: set[int] = {
-    1, 2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31,
+    1, 2, 3, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31,
 }
 
 
