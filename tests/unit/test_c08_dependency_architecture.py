@@ -59,3 +59,13 @@ def test_fanout_flagged():
     # 9 fan_out + 0 fan_in stays under the god threshold
     assert not any(v["reason"] == "god_module" for v in r.violations)
     assert r.score_contribution < 100
+
+
+def test_stable_abstraction_is_not_a_god_module():
+    # High fan-in with near-zero fan-out is Martin's stable abstraction (a
+    # models/base-style kernel) — the healthy shape, not a hub. The god check
+    # requires god_min_fanout in the OUT direction too.
+    files = {"kernel.py": "X = 1\n"}
+    files |= {f"u{i}.py": "import kernel\n" for i in range(14)}
+    r = DependencyArchitecture().evaluate(_cb(files), RuleConfig(god_threshold=12))
+    assert not any(v["reason"] == "god_module" for v in r.violations)

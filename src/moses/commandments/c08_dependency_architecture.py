@@ -8,8 +8,10 @@ violations with a reason:
   Cycles force cross-module reasoning — no member can be understood alone.
 - ``fan_out``: a module importing more than ``fanout_budget`` in-codebase
   modules; it knows too much of the system.
-- ``god_module``: fan_in + fan_out above ``god_threshold``; a hub everything
-  routes through, so every change risks rippling everywhere.
+- ``god_module``: fan_in + fan_out above ``god_threshold`` AND fan_out at
+  least ``god_min_fanout``. A true hub couples both directions; high fan-in
+  alone is a *stable abstraction* (Martin, SAP) — models/base-style kernels
+  are the healthy shape, not god modules.
 
 A module can appear under several reasons. Curve: 100 - slope * (implicated
 modules / all modules).
@@ -32,6 +34,7 @@ NAME = "Dependency architecture"
 class RuleConfig:
     fanout_budget: int = 8
     god_threshold: int = 12
+    god_min_fanout: int = 3
     slope: float = 150.0
 
 
@@ -54,7 +57,10 @@ class DependencyArchitecture(Commandment):
         sccs = cycles(graph)
         fanout_offenders = sorted(m for m in graph if len(graph[m]) > config.fanout_budget)
         god_modules = sorted(
-            m for m in graph if fan_in[m] + len(graph[m]) > config.god_threshold
+            m
+            for m in graph
+            if fan_in[m] + len(graph[m]) > config.god_threshold
+            and len(graph[m]) >= config.god_min_fanout
         )
 
         implicated = set(fanout_offenders) | set(god_modules)
