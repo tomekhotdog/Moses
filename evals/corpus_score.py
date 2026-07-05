@@ -1,9 +1,11 @@
 """Score every solution in a corpus tree with Moses -> moses_scores.json.
 
 Deterministic half of the calibration corpus: walks ``<corpus>/<qid>/*.py``
-(each question dir, e.g. ``2024_q4``, embeds the year in its name), runs
-``moses.engine.run`` on each solution file, and records Score/grade/per-rule
-contributions. The LLM-judge half is produced separately (see corpus_report.py).
+(each question dir, e.g. ``2024_q4``, embeds the year in its name) plus the
+Projects Stratum ``<corpus>/projects/<qid>/<solution dir>/`` (multi-file
+solutions scored as one unit), runs ``moses.engine.run`` on each solution,
+and records Score/grade/per-rule contributions. The LLM-judge half is
+produced separately (see corpus_report.py).
 
 Usage: uv run python evals/corpus_score.py --corpus evals/corpus
 """
@@ -18,19 +20,44 @@ from moses.config import Config
 from moses.engine import run
 
 
+def _question_dirs(corpus_root: Path) -> list[tuple[str, Path]]:
+    """Question dirs as ``(key, path)``: flat questions plus the projects stratum.
+
+    A question dir is any immediate subdirectory (of the corpus root, or of
+    ``<corpus>/projects`` — keyed ``projects/<qid>``) containing a ``problem.md``.
+    """
+    out = []
+    for base, prefix in ((corpus_root, ""), (corpus_root / "projects", "projects/")):
+        if not base.is_dir():
+            continue
+        for p in sorted(base.iterdir()):
+            if p.is_dir() and (p / "problem.md").exists():
+                out.append((f"{prefix}{p.name}", p))
+    return out
+
+
+def _solutions(qdir: Path) -> list[Path]:
+    """Solutions in a question dir: flat ``*.py`` files plus project subdirectories."""
+    files = sorted(qdir.glob("*.py"))
+    dirs = sorted(
+        p
+        for p in qdir.iterdir()
+        if p.is_dir() and not p.name.startswith((".", "_")) and any(p.rglob("*.py"))
+    )
+    return files + dirs
+
+
 def score_corpus(corpus_root: Path) -> dict:
     """Score all question solutions under ``corpus_root`` and return the data dict.
 
-    A question dir is any immediate subdirectory containing a ``problem.md``.
+    Solutions are either single ``.py`` files or subdirectories (Projects Stratum)
+    scored as one unit; both are keyed by their basename.
     """
     corpus_root = Path(corpus_root)
     out: dict = {"questions": {}}
-    qdirs = sorted(
-        p for p in corpus_root.iterdir() if p.is_dir() and (p / "problem.md").exists()
-    )
-    for qdir in qdirs:
+    for qkey, qdir in _question_dirs(corpus_root):
         solutions: dict = {}
-        for sol in sorted(qdir.glob("*.py")):
+        for sol in _solutions(qdir):
             verdict = run(sol, Config())
             commandments = {
                 str(c.number): c.score_contribution
@@ -43,7 +70,7 @@ def score_corpus(corpus_root: Path) -> dict:
                 "grade": verdict.grade,
                 "commandments": commandments,
             }
-        out["questions"][qdir.name] = solutions
+        out["questions"][qkey] = solutions
     return out
 
 

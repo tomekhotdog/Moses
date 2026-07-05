@@ -10,6 +10,8 @@ dist/
 .ruff_cache/
 .mypy_cache/
 .moses/
+# Generated history stratum (built by evals/build_history_stratum.py)
+evals/corpus/projects/moses_*/
 # Virtualenvs
 .venv/
 venv/

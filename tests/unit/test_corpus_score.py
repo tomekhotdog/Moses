@@ -28,6 +28,28 @@ def test_score_corpus_shape(tmp_path):
         assert isinstance(entry["commandments"], dict)
 
 
+def test_score_corpus_projects_stratum(tmp_path):
+    root = tmp_path / "corpus"
+    _write(root / "2024_q1" / "problem.md", "# Q1\n")
+    _write(root / "2024_q1" / "a.py", "def add(x: int, y: int) -> int:\n    return x + y\n")
+    _write(root / "projects" / "proj_x" / "problem.md", "# Proj X\n")
+    _write(
+        root / "projects" / "proj_x" / "clean" / "one.py",
+        "def one() -> int:\n    return 1\n",
+    )
+    _write(
+        root / "projects" / "proj_x" / "clean" / "two.py",
+        "def two() -> int:\n    return 2\n",
+    )
+    result = score_corpus(root)
+    assert set(result["questions"]) == {"2024_q1", "projects/proj_x"}
+    proj = result["questions"]["projects/proj_x"]
+    assert set(proj) == {"clean"}
+    one_loc = 2
+    two_loc = 2
+    assert proj["clean"]["loc"] == one_loc + two_loc
+
+
 def test_score_corpus_writes_json(tmp_path):
     root = tmp_path / "corpus"
     _write(root / "2024_q1" / "problem.md", "# Q1\n")
