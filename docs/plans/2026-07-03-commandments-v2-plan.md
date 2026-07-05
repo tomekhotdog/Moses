@@ -20,7 +20,7 @@ Baseline before this plan: 248 passed, 1 skipped.
 
 ---
 
-### Task 1: #26 Test Health + keyset-consistency test
+### Task 1: #26 Test Health + keyset-consistency test ✅ COMPLETE (df03506 + review comments; spec + quality review passed)
 **Depends on:** none
 
 **Files:**
@@ -512,6 +512,7 @@ No `judgements.json` yet — judging is agentic follow-up; `corpus_report.merge`
 
 Append and make pass (some pass immediately — they are pins; each must be *load-bearing*, verified by temporarily breaking the guard locally, not committed):
 - `test_c26_cannot_be_dropped_from_denominator`: codebase with zero tests → status `measured` (the not_measured escape is structurally closed for #26).
+- `test_c26_padding_is_a_known_residual`: a padded test file (dozens of `assert True` lines) DOES score high — assert that it does, with a comment documenting the accepted residual (deterministic AST can't judge assertion meaning; the LLM Judge is the backstop, mirroring the C7 aliasing pin). Added per Task 1 quality review.
 - `test_c08_cycle_through_relative_imports`: package `p/a.py` (`from .b import f`) + `p/b.py` (`from .a import g`) → cycle detected.
 - `test_c07_aliased_dangerous_call_limits`: `from builtins import eval as e; e(x)` is NOT caught — assert it is not, with a comment documenting the accepted limit (aliasing detection is out of scope; the Judge is the backstop).
 - `test_c28_cannot_dodge_by_deleting_contracts`: removing the ABC makes #28 `not_measured` — assert exactly that, with a comment: acceptable because C30 charges the deletion (lone/tiny economics) and the measured-set invariant blocks mid-campaign drops.

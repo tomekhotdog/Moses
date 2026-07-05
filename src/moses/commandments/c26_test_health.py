@@ -27,8 +27,11 @@ class RuleConfig:
     asserts_per_test_budget: float = 1.0
 
 
-def _assert_count(node) -> int:
-    """assert statements, unittest-style self.assert*(...), and pytest.raises."""
+def _assert_count(node: ast.AST) -> int:
+    """assert statements, unittest-style self.assert*(...), and pytest.raises.
+
+    The ``.raises`` match is unqualified (any ``obj.raises(...)`` counts) —
+    resolving the call's origin isn't worth import tracking here."""
     count = 0
     for n in ast.walk(node):
         if isinstance(n, ast.Assert):
@@ -52,12 +55,23 @@ class TestHealth(Commandment):
 
         src_loc = sum(f.non_blank_loc for f in sources)
         test_loc = sum(f.non_blank_loc for f in tests)
+        # A tests-only tree (src_loc == 0) gets full ratio credit: there is no
+        # untested source to penalise, and unlike zero-tests this degeneracy
+        # cannot reward deleting code (the other rules still judge what's left).
         ratio = test_loc / src_loc if src_loc else 1.0
         s_ratio = clamp(100.0 * min(1.0, ratio / config.full_credit_ratio))
 
+        # Accepted residual: both signals can be padded (junk test LOC,
+        # tautological `assert True` loops). Deterministic AST analysis cannot
+        # judge assertion *meaning*; the LLM Judge in the calibration corpus is
+        # the backstop, as for C7's aliasing gap. Pinned in
+        # test_adversarial_gaming.py.
         violations = []
         assert_counts = []
         for f in iter_functions(codebase):
+            # Test function = pytest's own discovery convention (name prefix in
+            # a test file). Known approximation: `testify_*` helpers and nested
+            # `test_*` defs are counted; fixtures are not excluded.
             if not f.file.is_test or not f.name.startswith("test"):
                 continue
             n = _assert_count(f.node)
