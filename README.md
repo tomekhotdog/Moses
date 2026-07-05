@@ -53,8 +53,8 @@ Exit codes: `0` for grades A/B/C, `1` for D/E, `2` for F.
 
 | # | Status |
 |----|--------|
-| 1–6, 11–18, 20–25, 27, 29, 30, 31 | ✅ Implemented (24 rules; 23 in the MVP scoring set, C4 implemented but held out) |
-| 7–10, 19, 26, 28 | 📋 Planned |
+| 1–18, 20–31 | ✅ Implemented (30 rules; 29 in the MVP scoring set, C4 implemented but held out) |
+| 19 | 📋 Planned |
 
 See [`docs/commandments.md`](docs/commandments.md) for details. Per-rule briefs in [`docs/commandments/NN-*.md`](docs/commandments/).
 
@@ -134,7 +134,7 @@ detail; `s` reopens the summary), so no detail is lost once the campaign ends.
 ```
 src/moses/
   ├── engine.py              # core scorer: iterates 31 Commandments
-  ├── commandments/          # rule implementations (21 of 31)
+  ├── commandments/          # rule implementations (30 of 31)
   ├── loader.py              # load codebase, ignore vendored/test dirs
   ├── config.py              # weights, enabled-set, deep mode
   ├── cli.py                 # judge/prompt/loop commands
@@ -182,14 +182,14 @@ Moses judges itself:
 
 ```bash
 moses judge src/moses
-# Score 83.2/100  Grade A
+# Score 80.7/100  Grade A
 ```
 
 ## Tests
 
 ```bash
 uv run pytest
-# 253 passed, 1 skipped
+# 306 passed, 1 skipped
 ```
 
 Unit tests cover cheap rules, heavier structural rules, engine, config, models, and the dashboard reader/render helpers. Integration tests cover CLI (judge, prompt, JSON/HTML output) and the loop (init, run, spawn, watch, harness, status, check, invariant validation).
@@ -216,4 +216,4 @@ Built as a code quality oracle inspired by Ousterhout, Martin, McConnell, and th
 
 ---
 
-**Status:** MVP complete. 24 of 31 rules implemented (23 in the scoring set). Self-hosted at Grade A (83.2). Autonomous campaigns with a live terminal dashboard.
+**Status:** 30 of 31 rules implemented (29 in the MVP scoring set; only #19 remains planned). Self-hosted at Grade A (80.7). Autonomous campaigns with a live terminal dashboard.
