@@ -17,14 +17,19 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ..models import CommandmentResult
-from ._ast_helpers import clamp, is_dunder, iter_classes, methods_of
+from ._ast_helpers import (
+    base_names,
+    clamp,
+    is_abstraction,
+    is_data_type,
+    is_dunder,
+    iter_classes,
+    methods_of,
+)
 from .base import Commandment
 
 NUMBER = 30
 NAME = "Pattern parsimony"
-
-_DATA_BASES = frozenset({"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "NamedTuple"})
-_EXCEPTION_BASES = frozenset({"Exception", "BaseException"})
 
 
 @dataclass(frozen=True)
@@ -33,55 +38,10 @@ class RuleConfig:
     tiny_method_max: int = 1
 
 
-def _base_names(cls: ast.ClassDef) -> list[str]:
-    names = []
-    for base in cls.bases:
-        if isinstance(base, ast.Name):
-            names.append(base.id)
-        elif isinstance(base, ast.Attribute):
-            names.append(base.attr)
-    return names
-
-
-def _decorator_names(node) -> list[str]:
-    names = []
-    for dec in node.decorator_list:
-        target = dec.func if isinstance(dec, ast.Call) else dec
-        if isinstance(target, ast.Name):
-            names.append(target.id)
-        elif isinstance(target, ast.Attribute):
-            names.append(target.attr)
-    return names
-
-
 def _is_excluded(cls: ast.ClassDef) -> bool:
-    """Data-ish types that legitimately have few methods — not over-engineering."""
-    if "dataclass" in _decorator_names(cls):
-        return True
-    bases = set(_base_names(cls))
-    if bases & _DATA_BASES or bases & _EXCEPTION_BASES:
-        return True
-    if any(b.endswith("Error") or b.endswith("Exception") for b in bases):
-        return True
-    if "Protocol" in bases:  # structural typing, not nominal over-abstraction
-        return True
-    return False
-
-
-def _metaclass_is_abcmeta(cls: ast.ClassDef) -> bool:
-    for kw in cls.keywords:
-        if kw.arg == "metaclass":
-            v = kw.value
-            name = v.id if isinstance(v, ast.Name) else getattr(v, "attr", "")
-            if name == "ABCMeta":
-                return True
-    return False
-
-
-def _is_abstraction(cls: ast.ClassDef) -> bool:
-    if "ABC" in set(_base_names(cls)) or _metaclass_is_abcmeta(cls):
-        return True
-    return any("abstractmethod" in _decorator_names(m) for m in methods_of(cls))
+    """Data-ish types (incl. Protocol — structural typing, not nominal
+    over-abstraction) that legitimately have few methods — not over-engineering."""
+    return is_data_type(cls)
 
 
 def _non_dunder_method_count(cls: ast.ClassDef) -> int:
@@ -98,7 +58,7 @@ class PatternParsimony(Commandment):
         names_present = {cls.name for _, cls in classes}
         subclass_count: Counter = Counter()
         for _, cls in classes:
-            for b in _base_names(cls):
+            for b in base_names(cls):
                 if b in names_present:
                     subclass_count[b] += 1
 
@@ -109,7 +69,7 @@ class PatternParsimony(Commandment):
         contract_names = {
             cls.name
             for _, cls in classes
-            if _is_abstraction(cls) or "Protocol" in _base_names(cls)
+            if is_abstraction(cls) or "Protocol" in base_names(cls)
         }
 
         eligible = 0
@@ -118,8 +78,8 @@ class PatternParsimony(Commandment):
             if _is_excluded(cls):
                 continue
             eligible += 1
-            abstract = _is_abstraction(cls)
-            implements_contract = bool(set(_base_names(cls)) & contract_names)
+            abstract = is_abstraction(cls)
+            implements_contract = bool(set(base_names(cls)) & contract_names)
             tiny = (
                 not abstract
                 and not implements_contract

@@ -339,6 +339,29 @@
   interactions: >
     Strong assertions here raise the mutation kill rate (#20).
 
+"28":
+  name: Program to interfaces
+  summary: >
+    Depend on contracts you define (ABCs / Protocols), not on concrete
+    implementation classes. Of the parameters annotated with an in-codebase
+    class, the flagged fraction names a concrete behaviour class instead of a
+    contract or a data concept.
+  target_shape: >
+    Function and method parameters typed with your ABCs/Protocols (or data
+    concepts like dataclasses); concrete classes appear only at construction
+    sites, never as dependency annotations.
+  violation_shape: >
+    A parameter annotated with a concrete class that has real behaviour
+    (several non-dunder methods) even though a suitable contract exists.
+  anti_patterns:
+    - "`def handler(store: SqlStore)` when `Store` (the ABC it implements)
+      would do."
+    - Defining an ABC/Protocol and then bypassing it by typing against the
+      implementation.
+  interactions: >
+    Only fires when contracts exist — C30 (pattern parsimony) owns their
+    absence and their loneliness; data concepts stay rewarded by #27.
+
 "29":
   name: Composition over inheritance
   summary: >

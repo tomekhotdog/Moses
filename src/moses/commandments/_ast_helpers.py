@@ -1,8 +1,9 @@
 """Shared AST primitives. Commandment files import only from helper modules
 (`_ast_helpers`, `_import_graph`) + models.
 
-The only shared toolkit: parse_file, iter_functions, FunctionInfo, plus the
-small numeric helpers clamp/mean/percentile.
+The only shared toolkit: parse_file, iter_functions, FunctionInfo, the
+class-shape predicates (base_names, decorator_names, is_abstraction,
+is_data_type), plus the small numeric helpers clamp/mean/percentile.
 """
 
 from __future__ import annotations
@@ -104,6 +105,60 @@ def iter_classes(codebase: Codebase) -> Iterator[tuple[SourceFile, ast.ClassDef]
 
 def methods_of(cls: ast.ClassDef) -> list[FunctionNode]:
     return [n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+
+
+def base_names(cls: ast.ClassDef) -> list[str]:
+    names = []
+    for base in cls.bases:
+        if isinstance(base, ast.Name):
+            names.append(base.id)
+        elif isinstance(base, ast.Attribute):
+            names.append(base.attr)
+    return names
+
+
+def decorator_names(node) -> list[str]:
+    names = []
+    for dec in node.decorator_list:
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        if isinstance(target, ast.Name):
+            names.append(target.id)
+        elif isinstance(target, ast.Attribute):
+            names.append(target.attr)
+    return names
+
+
+def _metaclass_is_abcmeta(cls: ast.ClassDef) -> bool:
+    for kw in cls.keywords:
+        if kw.arg == "metaclass":
+            v = kw.value
+            name = v.id if isinstance(v, ast.Name) else getattr(v, "attr", "")
+            if name == "ABCMeta":
+                return True
+    return False
+
+
+def is_abstraction(cls: ast.ClassDef) -> bool:
+    if "ABC" in set(base_names(cls)) or _metaclass_is_abcmeta(cls):
+        return True
+    return any("abstractmethod" in decorator_names(m) for m in methods_of(cls))
+
+
+_DATA_BASES = frozenset(
+    {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "NamedTuple", "Protocol",
+     "Exception", "BaseException"}
+)
+
+
+def is_data_type(cls: ast.ClassDef) -> bool:
+    """TinyType-family classes (dataclass / Enum / NamedTuple / Protocol /
+    Exception subclasses): data or structural contracts, not behavioural API."""
+    if "dataclass" in decorator_names(cls):
+        return True
+    bases = set(base_names(cls))
+    if bases & _DATA_BASES:
+        return True
+    return any(b.endswith("Error") or b.endswith("Exception") for b in bases)
 
 
 def is_dunder(name: str) -> bool:

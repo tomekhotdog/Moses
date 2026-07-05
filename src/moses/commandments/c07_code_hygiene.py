@@ -27,7 +27,7 @@ import re
 from dataclasses import dataclass
 
 from ..models import CommandmentResult
-from ._ast_helpers import clamp, is_dunder, is_private, parse_file
+from ._ast_helpers import clamp, is_data_type, is_dunder, is_private, parse_file
 from .base import Commandment
 
 NUMBER = 7
@@ -39,46 +39,6 @@ class RuleConfig:
     slope: float = 8.0
 
 
-# TinyType-family exclusion for the docstring check; mirrors the shape of
-# c30_pattern_parsimony._is_excluded (kept local on purpose — helper-sharing
-# promotion is a later, deliberate step).
-_DATA_BASES = frozenset(
-    {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "NamedTuple", "Protocol",
-     "Exception", "BaseException"}
-)
-
-
-def _base_names(cls: ast.ClassDef) -> list[str]:
-    names = []
-    for base in cls.bases:
-        if isinstance(base, ast.Name):
-            names.append(base.id)
-        elif isinstance(base, ast.Attribute):
-            names.append(base.attr)
-    return names
-
-
-def _decorator_names(node) -> list[str]:
-    names = []
-    for dec in node.decorator_list:
-        target = dec.func if isinstance(dec, ast.Call) else dec
-        if isinstance(target, ast.Name):
-            names.append(target.id)
-        elif isinstance(target, ast.Attribute):
-            names.append(target.attr)
-    return names
-
-
-def _is_data_type(cls: ast.ClassDef) -> bool:
-    """TinyType-family classes are data, not API surface demanding prose."""
-    if "dataclass" in _decorator_names(cls):
-        return True
-    bases = set(_base_names(cls))
-    if bases & _DATA_BASES:
-        return True
-    return any(b.endswith("Error") or b.endswith("Exception") for b in bases)
-
-
 def _missing_docstrings(tree: ast.Module, relpath: str) -> list[tuple[int, str]]:
     if relpath.rsplit("/", 1)[-1].startswith("_"):
         return []  # private modules are not public API
@@ -87,7 +47,7 @@ def _missing_docstrings(tree: ast.Module, relpath: str) -> list[tuple[int, str]]
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             if is_private(node.name) or is_dunder(node.name):
                 continue
-            if isinstance(node, ast.ClassDef) and _is_data_type(node):
+            if isinstance(node, ast.ClassDef) and is_data_type(node):
                 continue
             if ast.get_docstring(node) is None:
                 out.append((node.lineno, node.name))

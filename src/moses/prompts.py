@@ -37,6 +37,7 @@ HINTS: dict[int, str] = {
     24: "Prefer immutability; avoid reassigning locals.",
     25: "Replace magic numbers with named constants.",
     26: "Add tests: cover source with asserting test functions.",
+    28: "Type parameters with your ABCs/Protocols, not concrete implementation classes.",
     29: "Prefer composition over deep inheritance.",
     31: "Contain class complexity (lower WMC).",
 }

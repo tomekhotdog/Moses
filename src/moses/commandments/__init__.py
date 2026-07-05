@@ -30,6 +30,7 @@ from .c24_immutability import Immutability
 from .c25_magic_numbers import NoMagicNumbers
 from .c26_test_health import TestHealth
 from .c27_data_over_primitives import DataOverPrimitives
+from .c28_program_to_interfaces import ProgramToInterfaces
 from .c29_composition import Composition
 from .c30_pattern_parsimony import PatternParsimony
 from .c31_class_complexity import ClassComplexity
@@ -59,6 +60,7 @@ ALL_COMMANDMENTS: list = [
     NoMagicNumbers(),
     TestHealth(),
     DataOverPrimitives(),
+    ProgramToInterfaces(),
     Composition(),
     PatternParsimony(),
     ClassComplexity(),
