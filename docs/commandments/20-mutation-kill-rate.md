@@ -17,6 +17,3 @@ Mutants that survive because assertions are weak or missing.
 
 ## Interactions
 Reinforced by command-query separation (#15) and small functions (#11).
-
----
-*Weight 5 · Mutation testing literature · implemented*

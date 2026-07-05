@@ -22,6 +22,3 @@ Break cycles by extracting the shared piece into a module both sides import (or 
 
 ## Interactions
 Cycles usually signal shallow module boundaries (#1) and tight coupling (#2); breaking them often means pulling complexity down (#5).
-
----
-*Weight 3 · Martin, ADP; Ousterhout ch.3 · implemented*

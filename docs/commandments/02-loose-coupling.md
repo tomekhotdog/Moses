@@ -18,6 +18,3 @@ A class that references many imported modules/classes directly.
 
 ## Interactions
 Works with #28 (program to interfaces) and #22 (Law of Demeter).
-
----
-*Weight 5 · Ousterhout; GoF · implemented*

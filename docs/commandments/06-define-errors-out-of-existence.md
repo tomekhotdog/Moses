@@ -17,6 +17,3 @@ A high density of `raise` statements relative to the code that could instead hav
 
 ## Interactions
 Validate at the edge, then design errors away on the inside; pairs with pulling complexity downward (#5) — the module absorbs the awkward cases so callers need no error handling.
-
----
-*Weight 3 · Ousterhout, APoSD ch.10 · implemented*

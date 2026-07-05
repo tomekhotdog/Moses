@@ -19,6 +19,3 @@ Many tiny public functions that merely expose internals, or wide signatures that
 
 ## Interactions
 Tightly linked to #3 (pass-through) and #13 (few parameters); fixing those usually deepens modules.
-
----
-*Weight 8 · Ousterhout, APoSD ch.4 · implemented*

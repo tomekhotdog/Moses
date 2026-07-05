@@ -20,6 +20,3 @@ Retype the parameter with the contract the concrete class implements; if no cont
 
 ## Interactions
 Only fires when contracts exist — C30 (pattern parsimony) owns their absence and their loneliness; data concepts stay rewarded by #27; composition over inheritance (#29) supplies the collaborators worth abstracting.
-
----
-*Weight 3 · GoF; DIP · implemented*

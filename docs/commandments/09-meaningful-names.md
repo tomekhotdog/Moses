@@ -21,6 +21,3 @@ Rename wide-range single letters after what they hold (`row`, `total`, `node`); 
 
 ## Interactions
 Narrow live ranges (#23) shrink the window where a cryptic name can hurt; renaming often accompanies splitting functions (#11); shared vocabulary is policed by one name per concept (#10).
-
----
-*Weight 3 · Martin, Clean Code ch.2 · implemented*

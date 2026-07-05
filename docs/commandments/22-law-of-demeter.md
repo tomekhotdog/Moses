@@ -17,6 +17,3 @@ Call sites reaching through two or more intermediate attributes.
 
 ## Interactions
 Lowering chains reduces coupling (#2).
-
----
-*Weight 3 · Lieberherr; Martin · implemented*

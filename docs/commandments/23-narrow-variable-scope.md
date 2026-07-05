@@ -17,6 +17,3 @@ Variables declared at the top of a long function, used much later.
 
 ## Interactions
 Improves with small functions (#11) and immutability (#24).
-
----
-*Weight 2 · McConnell, Code Complete ch.10 · implemented*

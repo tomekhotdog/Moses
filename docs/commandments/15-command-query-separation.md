@@ -17,6 +17,3 @@ A method that mutates `self`/arguments AND returns a meaningful value.
 
 ## Interactions
 Supports immutability (#24) and testability (#20).
-
----
-*Weight 2 · Meyer; Martin · implemented*

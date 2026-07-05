@@ -17,6 +17,3 @@ Chains like Base -> Middle -> Deep -> Deeper.
 
 ## Interactions
 Pairs with #28 (program to interfaces) and #21 (cohesion).
-
----
-*Weight 3 · GoF, Design Patterns · implemented*

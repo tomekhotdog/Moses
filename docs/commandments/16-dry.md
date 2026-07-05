@@ -17,6 +17,3 @@ Copy-pasted blocks differing only in a literal or a name.
 
 ## Interactions
 Extraction often creates deep helpers (#1) and shrinks functions (#11).
-
----
-*Weight 6 · Hunt & Thomas; Martin · implemented*

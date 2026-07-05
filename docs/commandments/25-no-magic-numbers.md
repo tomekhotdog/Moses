@@ -17,6 +17,3 @@ Bare literals like 86400, 7777, 0.7 sprinkled through logic.
 
 ## Interactions
 Often co-occurs with DRY (#16).
-
----
-*Weight 2 · Martin; McConnell · implemented*

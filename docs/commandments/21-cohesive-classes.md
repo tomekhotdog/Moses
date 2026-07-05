@@ -17,6 +17,3 @@ Method groups that use entirely separate fields (a god class).
 
 ## Interactions
 Splitting raises composition (#29) and lowers class complexity (#31).
-
----
-*Weight 2 · Martin (LCOM); GoF · implemented*

@@ -17,6 +17,3 @@ A class whose methods are individually and collectively complex.
 
 ## Interactions
 Lowered by extracting collaborators (#29) and improving cohesion (#21).
-
----
-*Weight 3 · Martin (WMC); McConnell · implemented*

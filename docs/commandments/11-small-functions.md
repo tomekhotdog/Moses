@@ -17,6 +17,3 @@ Functions of 50+ non-blank lines doing several things.
 
 ## Interactions
 Splitting long functions usually lowers cognitive complexity (#12) and nesting (#14).
-
----
-*Weight 2 · Martin, Clean Code ch.3 · implemented*

@@ -17,6 +17,3 @@ Locals reassigned many times; in-place mutation of arguments.
 
 ## Interactions
 Supports command-query separation (#15).
-
----
-*Weight 3 · Effective Java; FP practice · implemented*

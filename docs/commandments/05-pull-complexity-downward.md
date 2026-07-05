@@ -17,6 +17,3 @@ Functions with many required positional parameters and no defaults.
 
 ## Interactions
 Closely tied to #13 (few parameters) and #1 (deep modules).
-
----
-*Weight 3 · Ousterhout, APoSD ch.8 · implemented*

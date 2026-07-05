@@ -17,6 +17,3 @@ Runs of comment lines that parse as Python.
 
 ## Interactions
 Independent; cheap to fix and always safe.
-
----
-*Weight 1 · Martin, Clean Code ch.4 · implemented*

@@ -18,6 +18,3 @@ Nested conditionals, loops with embedded branches, boolean thickets.
 
 ## Interactions
 Improves with #14 (shallow nesting) and #11 (small functions).
-
----
-*Weight 6 · SonarSource; McConnell · implemented*

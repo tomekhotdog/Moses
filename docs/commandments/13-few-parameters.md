@@ -18,6 +18,3 @@ Signatures with five or more parameters.
 
 ## Interactions
 Pairs with #27 (data over primitives) and #5 (pull complexity down).
-
----
-*Weight 4 · Martin, Clean Code ch.3 · implemented*

@@ -25,6 +25,3 @@ Write a one-line docstring stating what the function/class is for; wrap resource
 
 ## Interactions
 Import-time effects also hurt testability (#26); docstrings complement meaningful names (#9); deleting dead imports narrows coupling (#2).
-
----
-*Weight 2 · PEP 257; Effective Python; McConnell · implemented*

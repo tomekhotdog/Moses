@@ -20,6 +20,3 @@ Pick the cluster's dominant verb and rename the outliers to it (a mechanical, be
 
 ## Interactions
 Consistent verbs make duplication (#16) and pass-throughs (#3) easier to spot; shared vocabulary is the naming half of meaningful names (#9).
-
----
-*Weight 2 · Martin, Clean Code ch.2 · implemented*

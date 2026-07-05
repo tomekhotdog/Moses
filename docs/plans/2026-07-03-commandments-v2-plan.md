@@ -491,7 +491,7 @@ No `judgements.json` yet — judging is agentic follow-up; `corpus_report.merge`
 
 **Step 4: Commit** `feat(evals): projects stratum — directory solutions, synthetic triad, history script`
 
-### Task 7: docs sweep
+### Task 7: docs sweep ✅ COMPLETE (e925e6b + footer strip; spec + quality review passed. Follow-up applied: weight/status footers stripped from ALL 31 briefs — commandments.md is the single source of truth for that metadata, killing the drift channel; this also fixed 27/30's wrong "planned" labels)
 **Depends on:** Task 6
 
 **Files:**

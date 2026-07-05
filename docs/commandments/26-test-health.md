@@ -22,6 +22,3 @@ Write pytest tests beside every uncovered public behaviour, growing the test tre
 
 ## Interactions
 Strong assertions here raise the mutation kill rate (#20), the opt-in deep check that assertions actually catch bugs; import-time side effects (#7) make code harder to test at all.
-
----
-*Weight 3 · testing canon; Beck · implemented*

@@ -18,6 +18,3 @@ Methods either add real behaviour or are removed in favour of calling the delega
 
 ## Interactions
 Removing pass-throughs deepens modules (#1) and can reduce class complexity (#31).
-
----
-*Weight 2 · Ousterhout, APoSD ch.7 · implemented*

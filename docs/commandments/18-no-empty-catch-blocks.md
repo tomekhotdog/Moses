@@ -17,6 +17,3 @@ Handlers log, recover, or re-raise with context.
 
 ## Interactions
 Relates to #6 (define errors away) — prefer designs that avoid the throw.
-
----
-*Weight 2 · McConnell; Martin · implemented*

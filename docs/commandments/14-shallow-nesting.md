@@ -17,6 +17,3 @@ Four-plus levels of nested if/for/while/with/try.
 
 ## Interactions
 Directly lowers cognitive complexity (#12).
-
----
-*Weight 2 · McConnell, Code Complete ch.19 · implemented*
