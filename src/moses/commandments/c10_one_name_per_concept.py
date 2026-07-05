@@ -8,6 +8,11 @@ name in non-test files; for each curated synonym cluster, the cluster is
 
 Metric: mixed_clusters / present_clusters.
 Curve: 100 - slope * ratio. not_measured when no cluster verb appears at all.
+
+Gaming note (accepted residuals, pinned in test_adversarial_gaming.py): the
+five clusters are a deterministic subset of an open-ended synonym space, so
+renaming off-cluster (fetch_ -> acquire_) or privatizing (_fetch_) dodges the
+rule; the LLM Judge is the backstop for name semantics.
 """
 
 from __future__ import annotations

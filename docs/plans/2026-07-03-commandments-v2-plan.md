@@ -410,7 +410,7 @@ def test_no_contracts_not_measured():        # codebase with classes but zero AB
 
 **Step 4: Commit** `feat(c28): program to interfaces via shared contract detection`
 
-### Task 5: #9 Meaningful Names + #10 One Name per Concept
+### Task 5: #9 Meaningful Names + #10 One Name per Concept ✅ COMPLETE (521a2c6 + residual notes; spec + quality review passed. Amendments: budget 5→10, slope 40→8, comprehension scoping; c09/c10 pins added to Task 8 scope)
 **Depends on:** Task 4
 
 **Files:**
@@ -518,6 +518,7 @@ Append and make pass (some pass immediately — they are pins; each must be *loa
 - `test_c08_cycle_through_relative_imports`: package `p/a.py` (`from .b import f`) + `p/b.py` (`from .a import g`) → cycle detected.
 - `test_c07_aliased_dangerous_call_limits`: `from builtins import eval as e; e(x)` and renamed-module forms (`import builtins as b; b.eval(x)`) are NOT caught — assert they are not, with a comment documenting the accepted limit (alias/rename resolution is out of scope; the Judge is the backstop). Direct `builtins.eval(x)` IS caught (closed in Task 2 review).
 - `test_c28_cannot_dodge_by_deleting_contracts`: removing the ABC makes #28 `not_measured` — assert exactly that, with a comment: acceptable because C30 charges the deletion (lone/tiny economics) and the measured-set invariant blocks mid-campaign drops.
+- **Added from Task 5 review** — `test_c09_rename_to_xx_is_a_known_residual`: renaming a wide-scope `x` to `xx` clears cryptic_name — assert it does, comment the Judge backstop. `test_c10_off_cluster_rename_is_a_known_residual`: `fetch_` → `acquire_` clears mixed_synonyms while staying measured — assert it does, same comment. `test_c10_privatizing_drops_from_population`: `_get`/`_fetch` → not_measured — assert, noting the measured-set invariant is what blocks the mid-campaign flip.
 
 **Commit** `test: adversarial pins for v2 rules`
 

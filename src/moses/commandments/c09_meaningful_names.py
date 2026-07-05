@@ -19,6 +19,10 @@ Metric: violations per kLOC (non-blank, non-test).
 Curve: 100 - slope * violations_per_kloc.
 not_measured when there are no non-test files or they contain nothing
 nameable (no functions and no classes).
+
+Gaming note (accepted residual, pinned in test_adversarial_gaming.py): renaming
+`x` to `xx` clears cryptic_name without improving anything — deterministic
+analysis cannot judge name *meaning*; the LLM Judge is the backstop.
 """
 
 from __future__ import annotations
