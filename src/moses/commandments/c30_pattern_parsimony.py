@@ -38,12 +38,6 @@ class RuleConfig:
     tiny_method_max: int = 1
 
 
-def _is_excluded(cls: ast.ClassDef) -> bool:
-    """Data-ish types (incl. Protocol — structural typing, not nominal
-    over-abstraction) that legitimately have few methods — not over-engineering."""
-    return is_data_type(cls)
-
-
 def _non_dunder_method_count(cls: ast.ClassDef) -> int:
     return sum(1 for m in methods_of(cls) if not is_dunder(m.name))
 
@@ -75,7 +69,9 @@ class PatternParsimony(Commandment):
         eligible = 0
         violations = []
         for source, cls in classes:
-            if _is_excluded(cls):
+            # Data-ish types (incl. Protocol — structural typing, not nominal
+            # over-abstraction) legitimately have few methods.
+            if is_data_type(cls):
                 continue
             eligible += 1
             abstract = is_abstraction(cls)

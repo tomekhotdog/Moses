@@ -10,6 +10,15 @@ Two not_measured gates: no in-codebase contracts at all (the rule judges use of
 interfaces you have; C30 owns their absence), and no parameter annotated with
 any in-codebase class name. Only NON-TEST functions are scanned, and ``self``/
 ``cls`` parameters are skipped.
+
+Gaming note: deleting the offending annotations shrinks the denominator and can
+flip this rule to not_measured — the ONE hard defense is the Loop's measured-set
+invariant (``check_invariants.py accept`` rejects any Iteration whose measured
+set shrinks); C30 only indirectly discourages orphaning the class itself.
+Known boundary: a concrete class with fewer than ``min_behavior_methods``
+non-dunder methods is neither behaviour nor data here, so depending on it goes
+unflagged — coherent with the TinyClass treaty (1-method classes are genuinely
+ambiguous), but it narrows practical coverage.
 """
 
 from __future__ import annotations

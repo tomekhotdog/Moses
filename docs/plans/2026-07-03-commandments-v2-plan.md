@@ -368,7 +368,7 @@ def cycles(graph: dict[str, set[str]]) -> list[set[str]]:
 
 **Step 4: Commit** `feat(c08): dependency architecture — import cycles, fan-out, god modules`
 
-### Task 4: promote contract helpers + #28 Program to Interfaces
+### Task 4: promote contract helpers + #28 Program to Interfaces ✅ COMPLETE (82492fa + doc fixes; spec + quality review passed; gaming/boundary notes added to c28, vestigial c30 wrapper inlined)
 **Depends on:** Task 3
 
 **Files:**
