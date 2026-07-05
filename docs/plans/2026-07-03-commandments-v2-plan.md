@@ -529,7 +529,7 @@ Remove `ALL_NUMBERS` (descriptions.py:53 — research confirmed zero consumers) 
 
 **Commit** `chore: drop dead ALL_NUMBERS and c24 aug_only`
 
-### Task 10: full verification + corpus re-score
+### Task 10: full verification + corpus re-score ✅ COMPLETE (314 passed/1 skipped; dogfood 80.68/A, all six rules measured, no error rows, no flooding; corpus rescored, mean Spearman 0.674 → 0.678 — rank agreement preserved)
 **Depends on:** Task 9
 
 - `uv run pytest` → all green (expect ≈ baseline + ~25 new tests).
