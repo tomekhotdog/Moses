@@ -506,7 +506,7 @@ No `judgements.json` yet — judging is agentic follow-up; `corpus_report.merge`
 
 **Commit** `docs: v2 briefs for 7/8/26; regenerate commandments.md; README counts`
 
-### Task 8: adversarial pins + graceful-degradation gates
+### Task 8: adversarial pins + graceful-degradation gates ✅ COMPLETE (bbe54cc + threshold comment; spec review passed with worktree break-verification; quality gate closed by coordinator after reviewer infra stalls — groundwork verified)
 **Depends on:** Task 7
 
 **Files:**
@@ -522,7 +522,7 @@ Append and make pass (some pass immediately — they are pins; each must be *loa
 
 **Commit** `test: adversarial pins for v2 rules`
 
-### Task 9: dead-code cleanup
+### Task 9: dead-code cleanup ✅ COMPLETE (1260fbc; verified purely dead — ALL_NUMBERS zero consumers, aug_only never read)
 **Depends on:** Task 8
 
 Remove `ALL_NUMBERS` (descriptions.py:53 — research confirmed zero consumers) and C24's never-read `aug_only` accumulation; `grep -rn "ALL_NUMBERS\|aug_only" src tests evals` → zero hits; full suite PASS.

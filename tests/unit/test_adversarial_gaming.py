@@ -181,6 +181,8 @@ def test_c26_padding_is_a_known_residual(codebase_from_files):
     )
     result = TestHealth().evaluate(cb, C26Config())
     assert result.status == "measured"
+    # >= 90 (not == 100) tolerates future curve tuning while still failing
+    # the moment the assert-density signal stops crediting tautologies.
     assert result.score_contribution >= 90.0  # the padding dodge works
 
 
