@@ -48,6 +48,3 @@ def name_for(number: int) -> str:
 
 def source_for(number: int) -> str:
     return DESCRIPTIONS[number][1]
-
-
-ALL_NUMBERS: list[int] = sorted(DESCRIPTIONS.keys())

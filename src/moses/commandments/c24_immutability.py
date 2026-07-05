@@ -1,7 +1,7 @@
 """Commandment 24 — Prefer immutability.
 
-Metric: fraction of locals reassigned after first binding (excludes
-augmented-assign-only cases via simple dataflow). Curve: 100 − 200·M.
+Metric: fraction of locals reassigned after first binding (augmented
+assignments alone don't count as bindings). Curve: 100 − 200·M.
 """
 
 from __future__ import annotations
@@ -29,16 +29,12 @@ def _reassignment_stats(node) -> tuple[int, int, list[str]]:
     was previously plainly assigned. Augmented assignments alone don't count.
     """
     plain_assigns: dict[str, int] = {}
-    aug_only: set[str] = set()
 
     for child in ast.walk(node):
         if isinstance(child, ast.Assign):
             for tgt in child.targets:
                 for name in _names_in_target(tgt):
                     plain_assigns[name] = plain_assigns.get(name, 0) + 1
-        elif isinstance(child, ast.AugAssign):
-            if isinstance(child.target, ast.Name):
-                aug_only.add(child.target.id)
 
     reassigned = [n for n, c in plain_assigns.items() if c > 1]
     total = len(plain_assigns)
