@@ -84,6 +84,27 @@
     Balanced against #26 (validate at boundaries); validate at the edge, design
     errors away on the inside.
 
+"7":
+  name: Code hygiene
+  summary: >
+    Everyday housekeeping keeps a codebase trustworthy: public APIs carry
+    docstrings, resources are closed deterministically, importing a module has
+    no side effects, dead imports are removed, and footguns like eval/exec or
+    mutable default arguments never appear. Measured on non-test files only.
+  target_shape: >
+    Module-level public functions and classes documented; every open() inside
+    a with-block; module top level limited to imports, definitions, and
+    constants; imports all used; no eval/exec, shell=True, or mutable defaults.
+  violation_shape: >
+    Undocumented public defs, open() without with, statements that execute
+    work at import time, imports nothing references, or dangerous constructs.
+  anti_patterns:
+    - print() or I/O at module top level.
+    - A mutable default like `def f(x, acc=[])` shared across calls.
+  interactions: >
+    Import-time effects also hurt testability (#26); docstrings complement
+    meaningful names (#9).
+
 "11":
   name: Small functions
   summary: >

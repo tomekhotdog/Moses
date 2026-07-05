@@ -12,6 +12,7 @@ from .c03_pass_through import PassThrough
 from .c04_layers import Layers
 from .c05_pull_complexity_down import PullComplexityDown
 from .c06_define_errors_out import DefineErrorsOut
+from .c07_code_hygiene import CodeHygiene
 from .c11_small_functions import SmallFunctions
 from .c12_cognitive_complexity import LowCognitiveComplexity
 from .c13_few_parameters import FewParameters
@@ -39,6 +40,7 @@ ALL_COMMANDMENTS: list = [
     Layers(),
     PullComplexityDown(),
     DefineErrorsOut(),
+    CodeHygiene(),
     SmallFunctions(),
     LowCognitiveComplexity(),
     FewParameters(),

@@ -14,7 +14,7 @@ DESCRIPTIONS: dict[int, tuple[str, str]] = {
     4: ("Layers add abstraction", "Ousterhout, APoSD ch.7"),
     5: ("Pull complexity downward", "Ousterhout, APoSD ch.8"),
     6: ("Define errors out of existence", "Ousterhout, APoSD ch.10"),
-    7: ("Comment where complexity demands it", "Ousterhout; McConnell"),
+    7: ("Code hygiene", "PEP 257; Effective Python; McConnell"),
     8: ("Strategic over tactical", "Ousterhout, APoSD ch.3"),
     9: ("Meaningful names", "Martin, Clean Code ch.2"),
     10: ("One name per concept", "Martin, Clean Code ch.2"),
