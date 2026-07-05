@@ -60,3 +60,19 @@ def test_score_corpus_writes_json(tmp_path):
     assert rc == 0
     data = json.loads((root / "moses_scores.json").read_text())
     assert "2024_q1" in data["questions"]
+
+
+def test_tests_only_directory_is_not_a_solution(tmp_path):
+    # A directory containing only test scaffolding must not be scored — the
+    # deterministic rules find nothing to flag and would hand it a fake A.
+    qdir = tmp_path / "projects" / "proj_x"
+    (qdir / "onlytests" / "tests").mkdir(parents=True)
+    (qdir / "problem.md").write_text("p", encoding="utf-8")
+    (qdir / "onlytests" / "tests" / "test_x.py").write_text(
+        "def test_x():\n    assert True\n", encoding="utf-8"
+    )
+    (qdir / "real" ).mkdir()
+    (qdir / "real" / "impl.py").write_text("X = 1\n", encoding="utf-8")
+    result = score_corpus(tmp_path)
+    sols = result["questions"]["projects/proj_x"]
+    assert "real" in sols and "onlytests" not in sols

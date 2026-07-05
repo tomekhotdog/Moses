@@ -6,6 +6,11 @@ snapshot is a scorable corpus question. Output lands in a gitignored path
 (``evals/corpus/projects/moses_*/``).
 
 Usage: uv run python -m evals.build_history_stratum --tags v0.1.0,v0.2.0
+
+Notes: snapshots extract to <out>/moses_<tag>/snapshot/src/moses/... (the git
+archive prefix is preserved; corpus discovery rglobs, so the nesting is fine).
+_safe_tag collapses '.' and '/' to '-', so v1.0.0 and v1-0-0 would collide —
+acceptable given real tag conventions.
 """
 
 from __future__ import annotations

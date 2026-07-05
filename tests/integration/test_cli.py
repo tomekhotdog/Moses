@@ -70,3 +70,19 @@ def test_prompt_unknown_falls_back():
     result = CliRunner().invoke(main, ["prompt", "9"])
     assert result.exit_code == 0
     assert "Commandment 9" in result.output
+
+
+def test_build_history_stratum_smoke(tmp_path):
+    # The tar/git-archive pipeline is otherwise never exercised in CI.
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "evals.build_history_stratum",
+         "--tags", "HEAD", "--out", str(tmp_path)],
+        capture_output=True, text=True, cwd=".",
+    )
+    assert proc.returncode == 0, proc.stderr
+    snap = tmp_path / "moses_HEAD" / "snapshot"
+    assert (tmp_path / "moses_HEAD" / "problem.md").exists()
+    assert any(snap.rglob("*.py"))

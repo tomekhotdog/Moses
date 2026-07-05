@@ -36,13 +36,24 @@ def _question_dirs(corpus_root: Path) -> list[tuple[str, Path]]:
     return out
 
 
+def _has_implementation(d: Path) -> bool:
+    """At least one non-test .py — a tests-only tree is scaffolding, not a
+    solution, and would score an inflated, meaningless A."""
+    return any(
+        "tests" not in f.relative_to(d).parts
+        and "test" not in f.relative_to(d).parts
+        and not f.name.startswith("test_")
+        for f in d.rglob("*.py")
+    )
+
+
 def _solutions(qdir: Path) -> list[Path]:
     """Solutions in a question dir: flat ``*.py`` files plus project subdirectories."""
     files = sorted(qdir.glob("*.py"))
     dirs = sorted(
         p
         for p in qdir.iterdir()
-        if p.is_dir() and not p.name.startswith((".", "_")) and any(p.rglob("*.py"))
+        if p.is_dir() and not p.name.startswith((".", "_")) and _has_implementation(p)
     )
     return files + dirs
 

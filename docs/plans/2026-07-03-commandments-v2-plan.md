@@ -442,7 +442,7 @@ Collect prefixes (`name.split("_")[0]`) of public functions/methods on non-test 
 
 **Step 4: Commit** `feat(c09,c10): deterministic naming heuristics`
 
-### Task 6: Projects Stratum — discovery + synthetic triad + history script
+### Task 6: Projects Stratum — discovery + synthetic triad + history script ✅ COMPLETE (99771c2 + review fixes: tests-only guard, [decision] on triad separation, history smoke test; spec + quality review passed)
 **Depends on:** Task 5 (scores embed all six rules)
 
 **Files:**

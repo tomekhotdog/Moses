@@ -81,6 +81,18 @@ non-obvious things worth remembering.
   `loop_template/` and `data/` real packages (with `__init__.py`) so
   `importlib.resources.files(...)` can find them in the installed wheel.
 
+## Calibration corpus
+
+- **[decision] The proj_ledger triad under-separates clean (98.3) from mid (92.6)
+  under the v2 hand-set weights** — an honest signal that mid-quality multi-file
+  hygiene (partial docstrings, unused import, dict records, one weak test)
+  isn't yet discriminated strongly. The recalibration phase must fix this by
+  tuning RULES against the Judge, never by hand-tuning the fixture to flatter
+  the current weights — the fixture is the measuring stick, not the dial.
+- **A tests-only directory is not a solution.** `corpus_score._has_implementation`
+  guards discovery: deterministic rules find nothing to flag in bare test
+  scaffolding and would hand it a meaningless A.
+
 ## YAML gotchas
 
 - A list item that *starts* with a special character — `"`, `` ` ``, `#` — is
