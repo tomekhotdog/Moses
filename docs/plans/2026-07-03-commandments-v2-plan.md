@@ -190,7 +190,7 @@ Registration: `descriptions.py` line 36 → `26: ("Test health", "testing canon;
 
 **Step 4: Commit** `feat(c26): test health — zero tests never grades well` (stage the 7 touched files explicitly).
 
-### Task 2: #7 Code Hygiene
+### Task 2: #7 Code Hygiene ✅ COMPLETE (78b70fa + review fixes; spec + quality review passed; slope amended 30→8, docstring population narrowed, __future__/builtins.eval/.acquire precision fixes)
 **Depends on:** Task 1 (shared registration files; sequential to avoid conflicts)
 
 **Files:**
@@ -502,6 +502,8 @@ No `judgements.json` yet — judging is agentic follow-up; `corpus_report.merge`
 
 **Verify:** `grep -rn "24 of 31\|21 of 31\|23 in the\|Planned" README.md docs/commandments.md` shows only intended text; every number 1–31 has exactly one row in `docs/commandments.md` whose weight matches `config.WEIGHTS`.
 
+**Added from Task 2 review:** fix stale cross-references in `commandment_prompts.yaml` — entry `"6"`'s `interactions` still says "#26 (validate at boundaries)"; grep the whole YAML for old names of 7/8/26.
+
 **Commit** `docs: v2 briefs for 7/8/26; regenerate commandments.md; README counts`
 
 ### Task 8: adversarial pins + graceful-degradation gates
@@ -514,7 +516,7 @@ Append and make pass (some pass immediately — they are pins; each must be *loa
 - `test_c26_cannot_be_dropped_from_denominator`: codebase with zero tests → status `measured` (the not_measured escape is structurally closed for #26).
 - `test_c26_padding_is_a_known_residual`: a padded test file (dozens of `assert True` lines) DOES score high — assert that it does, with a comment documenting the accepted residual (deterministic AST can't judge assertion meaning; the LLM Judge is the backstop, mirroring the C7 aliasing pin). Added per Task 1 quality review.
 - `test_c08_cycle_through_relative_imports`: package `p/a.py` (`from .b import f`) + `p/b.py` (`from .a import g`) → cycle detected.
-- `test_c07_aliased_dangerous_call_limits`: `from builtins import eval as e; e(x)` is NOT caught — assert it is not, with a comment documenting the accepted limit (aliasing detection is out of scope; the Judge is the backstop).
+- `test_c07_aliased_dangerous_call_limits`: `from builtins import eval as e; e(x)` and renamed-module forms (`import builtins as b; b.eval(x)`) are NOT caught — assert they are not, with a comment documenting the accepted limit (alias/rename resolution is out of scope; the Judge is the backstop). Direct `builtins.eval(x)` IS caught (closed in Task 2 review).
 - `test_c28_cannot_dodge_by_deleting_contracts`: removing the ABC makes #28 `not_measured` — assert exactly that, with a comment: acceptable because C30 charges the deletion (lone/tiny economics) and the measured-set invariant blocks mid-campaign drops.
 
 **Commit** `test: adversarial pins for v2 rules`

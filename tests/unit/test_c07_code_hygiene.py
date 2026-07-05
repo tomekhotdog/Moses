@@ -112,3 +112,24 @@ def test_test_files_ignored():
     )
     r = CodeHygiene().evaluate(cb, RuleConfig())
     assert r.status == "not_measured"
+
+
+UNSAFE_ACQUIRE = "def f(lock):\n    lock.acquire()\n    return 1\n"
+WITH_LOCK = "def f(lock):\n    with lock:\n        return 1\n"
+BUILTINS_EVAL = "import builtins\n\ndef f(x):\n    return builtins.eval(x)\n"
+TORCH_LIKE_EVAL = "def f(model):\n    model.eval()\n    return model\n"
+
+
+def test_bare_acquire_flagged_with_lock_clean():
+    r = CodeHygiene().evaluate(_cb(UNSAFE_ACQUIRE), RuleConfig())
+    assert any(v["reason"] == "resource_unsafe" for v in r.violations)
+    clean = CodeHygiene().evaluate(_cb(WITH_LOCK), RuleConfig())
+    assert not any(v["reason"] == "resource_unsafe" for v in clean.violations)
+
+
+def test_builtins_eval_flagged_but_method_eval_clean():
+    # builtins.eval is the no-import disguise; model.eval() is everyday torch.
+    r = CodeHygiene().evaluate(_cb(BUILTINS_EVAL), RuleConfig())
+    assert any(v["reason"] == "dangerous_construct" for v in r.violations)
+    clean = CodeHygiene().evaluate(_cb(TORCH_LIKE_EVAL), RuleConfig())
+    assert not any(v["reason"] == "dangerous_construct" for v in clean.violations)

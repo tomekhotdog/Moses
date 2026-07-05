@@ -95,20 +95,26 @@ def _missing_docstrings(tree: ast.Module, relpath: str) -> list[tuple[int, str]]
 
 
 def _unsafe_opens(tree: ast.Module) -> list[tuple[int, str]]:
+    """``open()`` calls and ``.acquire()`` lock calls outside a ``with``.
+
+    Scope note: method-form ``obj.open()`` is deliberately NOT flagged (it is
+    not the builtin), and only the literal ``acquire`` attribute is matched.
+    """
     safe_ids = {
         id(item.context_expr)
         for node in ast.walk(tree)
         if isinstance(node, (ast.With, ast.AsyncWith))
         for item in node.items
     }
-    return [
-        (node.lineno, "open")
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "open"
-        and id(node) not in safe_ids
-    ]
+    hits = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or id(node) in safe_ids:
+            continue
+        if isinstance(node.func, ast.Name) and node.func.id == "open":
+            hits.append((node.lineno, "open"))
+        elif isinstance(node.func, ast.Attribute) and node.func.attr == "acquire":
+            hits.append((node.lineno, "acquire"))
+    return hits
 
 
 _ALLOWED_TOPLEVEL = (
@@ -207,6 +213,16 @@ def _dangerous(tree: ast.Module) -> list[tuple[int, str]]:
         if isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id in ("eval", "exec"):
                 out.append((node.lineno, node.func.id))
+            # builtins.eval(x) is the no-import-needed disguise; a broader
+            # `.eval` match would false-positive on e.g. torch's model.eval().
+            # Renamed-module bypasses remain an accepted residual (Task 8 pin).
+            elif (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("eval", "exec")
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "builtins"
+            ):
+                out.append((node.lineno, f"builtins.{node.func.attr}"))
             if any(
                 kw.arg == "shell"
                 and isinstance(kw.value, ast.Constant)
