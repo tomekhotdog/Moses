@@ -540,6 +540,6 @@ Remove `ALL_NUMBERS` (descriptions.py:53 — research confirmed zero consumers) 
 **Commit** `data(corpus): rescore under Commandments v2`
 
 ## Review
-- [ ] Code review requested
-- [ ] All feedback addressed
-- [ ] Final verification passed
+- [x] Code review requested — per-task two-stage reviews (Tasks 1–9) + final cross-task review (2026-07-05)
+- [x] All feedback addressed — incl. the cross-task C28/C30 oscillation find (annotated lone abstractions exempted, both directions pinned)
+- [x] Final verification passed — 316 passed / 1 skipped; dogfood 80.68/A, all six rules measured, no error rows; corpus Spearman 0.674 → 0.678

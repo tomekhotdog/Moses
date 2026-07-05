@@ -42,6 +42,16 @@ non-obvious things worth remembering.
 - **Law of Demeter (#22) measures *call* chains, not attribute chains.** A long
   `a.b.c.d` access that never calls anything isn't what the rule detects; the
   violation shape is `a.b.c.d.method()`. Fixtures must use a trailing call.
+- **[decision] C30's lone-abstraction check exempts abstractions referenced as
+  parameter annotations (the C28/C30 treaty).** Fixing a C28 concrete_dependency
+  by extracting an interface yields a single-implementer ABC; if C30 charged it
+  as YAGNI, the two rules would oscillate and the Loop would collapse its own
+  score chasing C28's hint. An annotated abstraction is DIP in active use;
+  unreferenced lone abstractions stay charged. Found by the v2 final cross-task
+  review (2026-07-05); both directions pinned in test_c30_pattern_parsimony.py.
+  Softer, non-mechanical tensions noted for the record: C8's fan-out budget vs
+  C1's depth reward (splitting vs restructuring), and C9's live-range budget vs
+  legitimate accumulator functions.
 - **[decision] C30's TinyClass exempts contract implementers and the contracts
   themselves.** A one-method class implementing an in-codebase ABC/Protocol is the
   Strategy shape — the indirection is load-bearing (polymorphic dispatch), not

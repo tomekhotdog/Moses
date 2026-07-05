@@ -24,6 +24,7 @@ from ._ast_helpers import (
     is_data_type,
     is_dunder,
     iter_classes,
+    iter_functions,
     methods_of,
 )
 from .base import Commandment
@@ -66,6 +67,20 @@ class PatternParsimony(Commandment):
             if is_abstraction(cls) or "Protocol" in base_names(cls)
         }
 
+        # An abstraction referenced as a parameter annotation is a load-bearing
+        # DIP contract in active use, not speculation — a lone-but-annotated ABC
+        # must not be charged, or fixing a C28 concrete_dependency by extracting
+        # an interface would mechanically trigger this rule (C28/C30 treaty).
+        annotated_names: set[str] = set()
+        for f in iter_functions(codebase):
+            args = f.node.args
+            for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+                ann = arg.annotation
+                if isinstance(ann, ast.Name):
+                    annotated_names.add(ann.id)
+                elif isinstance(ann, ast.Attribute):
+                    annotated_names.add(ann.attr)
+
         eligible = 0
         violations = []
         for source, cls in classes:
@@ -81,7 +96,11 @@ class PatternParsimony(Commandment):
                 and not implements_contract
                 and _non_dunder_method_count(cls) <= config.tiny_method_max
             )
-            lone = abstract and subclass_count[cls.name] <= 1
+            lone = (
+                abstract
+                and subclass_count[cls.name] <= 1
+                and cls.name not in annotated_names
+            )
             if tiny or lone:
                 violations.append(
                     {
