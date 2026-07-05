@@ -62,3 +62,32 @@ def test_two_cycle_detected():
 def test_chain_is_acyclic():
     g = build_graph(_cb({"a.py": "import b\n", "b.py": "import c\n", "c.py": "X = 1\n"}))
     assert cycles(g) == []
+
+
+def test_relative_import_inside_package_init():
+    # In a package's __init__, one dot means the package itself — the
+    # registry idiom `from .base import X` must produce pkg -> pkg.base.
+    g = build_graph(_cb({
+        "pkg/__init__.py": "from .base import Thing\n",
+        "pkg/base.py": "Thing = 1\n",
+    }))
+    assert "pkg.base" in g["pkg"]
+
+
+def test_relative_import_inside_nested_package_init():
+    # In pkg/sub/__init__.py, two dots mean pkg.
+    g = build_graph(_cb({
+        "pkg/__init__.py": "",
+        "pkg/b.py": "X = 1\n",
+        "pkg/sub/__init__.py": "from ..b import X\n",
+    }))
+    assert "pkg.b" in g["pkg.sub"]
+
+
+def test_root_level_init_resolves_children():
+    # Judging a package directory directly: relpath "__init__.py" -> module "".
+    g = build_graph(_cb({
+        "__init__.py": "from .base import Thing\n",
+        "base.py": "Thing = 1\n",
+    }))
+    assert "base" in g[""]

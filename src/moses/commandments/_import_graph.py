@@ -23,15 +23,27 @@ def module_files(codebase) -> dict[str, str]:
     return {module_name(f.relpath): f.relpath for f in codebase.files}
 
 
-def _resolve(imp: ast.stmt, current: str, known: set[str]) -> set[str]:
+def package_names(codebase) -> set[str]:
+    """Module names that are packages (backed by an ``__init__.py``)."""
+    return {
+        module_name(f.relpath)
+        for f in codebase.files
+        if f.relpath.replace("\\", "/").rsplit("/", 1)[-1] == "__init__.py"
+    }
+
+
+def _resolve(imp: ast.stmt, current: str, known: set[str], is_package: bool) -> set[str]:
     """Resolve one Import/ImportFrom to the in-codebase modules it targets."""
     targets: set[str] = set()
     if isinstance(imp, ast.Import):
         candidates = [a.name for a in imp.names]
     elif isinstance(imp, ast.ImportFrom):
-        if imp.level:  # relative: climb `level` packages from the current module
-            base = current.split(".")
-            base = base[: len(base) - imp.level] if len(base) >= imp.level else []
+        if imp.level:
+            # Relative: climb `level` packages. Inside a package's __init__,
+            # one dot already means the package itself, so climb one less.
+            climb = imp.level - 1 if is_package else imp.level
+            base = current.split(".") if current else []
+            base = base[: len(base) - climb] if len(base) >= climb else []
             prefix = ".".join(base + ([imp.module] if imp.module else []))
         else:
             prefix = imp.module or ""
@@ -51,6 +63,7 @@ def _resolve(imp: ast.stmt, current: str, known: set[str]) -> set[str]:
 
 def build_graph(codebase) -> dict[str, set[str]]:
     modules = {module_name(f.relpath): f for f in codebase.files}
+    packages = package_names(codebase)
     graph: dict[str, set[str]] = {m: set() for m in modules}
     known = set(modules)
     for mod, source in modules.items():
@@ -59,7 +72,7 @@ def build_graph(codebase) -> dict[str, set[str]]:
             continue
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
-                graph[mod] |= _resolve(node, mod, known) - {mod}
+                graph[mod] |= _resolve(node, mod, known, mod in packages) - {mod}
     return graph
 
 

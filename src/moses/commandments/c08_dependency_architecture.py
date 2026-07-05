@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult
 from ._ast_helpers import clamp
-from ._import_graph import build_graph, cycles, module_files
+from ._import_graph import build_graph, cycles, module_files, package_names
 from .base import Commandment
 
 NUMBER = 8
@@ -55,11 +55,18 @@ class DependencyArchitecture(Commandment):
                 fan_in[target] += 1
 
         sccs = cycles(graph)
-        fanout_offenders = sorted(m for m in graph if len(graph[m]) > config.fanout_budget)
+        # Package __init__ modules aggregate their own subtree by design —
+        # that fan-out is packaging, not coupling, so they are exempt from
+        # the fan_out/god checks. Cycles still count everywhere.
+        packages = package_names(codebase)
+        fanout_offenders = sorted(
+            m for m in graph if m not in packages and len(graph[m]) > config.fanout_budget
+        )
         god_modules = sorted(
             m
             for m in graph
-            if fan_in[m] + len(graph[m]) > config.god_threshold
+            if m not in packages
+            and fan_in[m] + len(graph[m]) > config.god_threshold
             and len(graph[m]) >= config.god_min_fanout
         )
 

@@ -69,3 +69,18 @@ def test_stable_abstraction_is_not_a_god_module():
     files |= {f"u{i}.py": "import kernel\n" for i in range(14)}
     r = DependencyArchitecture().evaluate(_cb(files), RuleConfig(god_threshold=12))
     assert not any(v["reason"] == "god_module" for v in r.violations)
+
+
+def test_package_init_exempt_from_fanout_but_not_cycles():
+    # A registry __init__ aggregating its subtree is packaging, not coupling.
+    files = {"pkg/__init__.py": "".join(f"from .m{i} import X{i}\n" for i in range(10))}
+    files |= {f"pkg/m{i}.py": f"X{i} = 1\n" for i in range(10)}
+    r = DependencyArchitecture().evaluate(_cb(files), RuleConfig(fanout_budget=8))
+    assert not any(v["reason"] in ("fan_out", "god_module") for v in r.violations)
+    # ...but a cycle through the __init__ still counts.
+    cyc = {
+        "pkg/__init__.py": "from .a import X\n",
+        "pkg/a.py": "import pkg\nX = 1\n",
+    }
+    rc = DependencyArchitecture().evaluate(_cb(cyc), RuleConfig())
+    assert any(v["reason"] == "cycle" for v in rc.violations)
