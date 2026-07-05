@@ -84,3 +84,16 @@ def test_package_init_exempt_from_fanout_but_not_cycles():
     }
     rc = DependencyArchitecture().evaluate(_cb(cyc), RuleConfig())
     assert any(v["reason"] == "cycle" for v in rc.violations)
+
+
+def test_init_hub_cannot_hide_cross_package_coupling():
+    # Closing the gaming vector from the Task 3 quality review: an __init__
+    # importing ACROSS packages is a hub like any other module — only
+    # own-subtree aggregation is exempt.
+    files = {"hub/__init__.py": "".join(f"from other.m{i} import X{i}\n" for i in range(10))}
+    files |= {"other/__init__.py": ""}
+    files |= {f"other/m{i}.py": f"X{i} = 1\n" for i in range(10)}
+    r = DependencyArchitecture().evaluate(_cb(files), RuleConfig(fanout_budget=8))
+    fanouts = [v for v in r.violations if v["reason"] == "fan_out"]
+    assert [v["function"] for v in fanouts] == ["hub"]
+    assert fanouts[0]["fan_out"] == 10

@@ -7,7 +7,8 @@ violations with a reason:
 - ``cycle``: modules in an import cycle (a Tarjan SCC with >1 member).
   Cycles force cross-module reasoning — no member can be understood alone.
 - ``fan_out``: a module importing more than ``fanout_budget`` in-codebase
-  modules; it knows too much of the system.
+  modules; it knows too much of the system. For package ``__init__`` modules
+  only cross-package edges count (aggregating your own subtree is packaging).
 - ``god_module``: fan_in + fan_out above ``god_threshold`` AND fan_out at
   least ``god_min_fanout``. A true hub couples both directions; high fan-in
   alone is a *stable abstraction* (Martin, SAP) — models/base-style kernels
@@ -55,19 +56,26 @@ class DependencyArchitecture(Commandment):
                 fan_in[target] += 1
 
         sccs = cycles(graph)
-        # Package __init__ modules aggregate their own subtree by design —
-        # that fan-out is packaging, not coupling, so they are exempt from
-        # the fan_out/god checks. Cycles still count everywhere.
+        # A package __init__ aggregating its OWN subtree is packaging, not
+        # coupling — those edges don't count toward fan-out. Its cross-package
+        # imports count like anyone else's, so a hub can't hide in an
+        # __init__.py. Cycles still count everywhere.
         packages = package_names(codebase)
+
+        def effective_fanout(m: str) -> int:
+            if m not in packages:
+                return len(graph[m])
+            own = {t for t in graph[m] if t.startswith(f"{m}.")} if m else graph[m]
+            return len(graph[m] - own)
+
         fanout_offenders = sorted(
-            m for m in graph if m not in packages and len(graph[m]) > config.fanout_budget
+            m for m in graph if effective_fanout(m) > config.fanout_budget
         )
         god_modules = sorted(
             m
             for m in graph
-            if m not in packages
-            and fan_in[m] + len(graph[m]) > config.god_threshold
-            and len(graph[m]) >= config.god_min_fanout
+            if fan_in[m] + effective_fanout(m) > config.god_threshold
+            and effective_fanout(m) >= config.god_min_fanout
         )
 
         implicated = set(fanout_offenders) | set(god_modules)
@@ -95,7 +103,7 @@ class DependencyArchitecture(Commandment):
                     "line": 1,
                     "function": module,
                     "reason": "fan_out",
-                    "fan_out": len(graph[module]),
+                    "fan_out": effective_fanout(module),
                 }
             )
         for module in god_modules:
@@ -106,7 +114,7 @@ class DependencyArchitecture(Commandment):
                     "function": module,
                     "reason": "god_module",
                     "fan_in": fan_in[module],
-                    "fan_out": len(graph[module]),
+                    "fan_out": effective_fanout(module),
                 }
             )
 

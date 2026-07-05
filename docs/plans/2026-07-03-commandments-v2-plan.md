@@ -236,7 +236,7 @@ Registration: `descriptions.py` → `7: ("Code hygiene", "PEP 257; Effective Pyt
 
 **Step 4: Commit** `feat(c07): code hygiene — docstrings, resources, import effects, dead imports, footguns`
 
-### Task 3: `_import_graph.py` + #8 Dependency Architecture
+### Task 3: `_import_graph.py` + #8 Dependency Architecture ✅ COMPLETE (bab6822 + 68d2e66 + bdcd988 + effective-fanout fix; spec + quality review passed. Amendments: god_min_fanout gate; package-__init__ relative-import resolution; own-subtree-only fan-out exemption for inits — cross-package init hubs count)
 **Depends on:** Task 2
 
 **Files:**
