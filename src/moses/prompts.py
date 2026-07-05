@@ -22,6 +22,8 @@ HINTS: dict[int, str] = {
     6: "Design APIs so errors can't occur, rather than raising.",
     7: "Docstring public APIs; with-blocks for resources; no import-time effects, unused imports, or eval/exec.",
     8: "Break import cycles; shrink god modules and excessive fan-out.",
+    9: "Name things: no cryptic single letters in wide scopes, no 2-char public APIs.",
+    10: "Pick one verb per concept: get_ or fetch_, not both.",
     11: "Split functions so p95 LOC stays modest.",
     12: "Lower cognitive and cyclomatic complexity per function.",
     13: "Fewer parameters; bundle related ones into a value object.",

@@ -14,6 +14,8 @@ from .c05_pull_complexity_down import PullComplexityDown
 from .c06_define_errors_out import DefineErrorsOut
 from .c07_code_hygiene import CodeHygiene
 from .c08_dependency_architecture import DependencyArchitecture
+from .c09_meaningful_names import MeaningfulNames
+from .c10_one_name_per_concept import OneNamePerConcept
 from .c11_small_functions import SmallFunctions
 from .c12_cognitive_complexity import LowCognitiveComplexity
 from .c13_few_parameters import FewParameters
@@ -44,6 +46,8 @@ ALL_COMMANDMENTS: list = [
     DefineErrorsOut(),
     CodeHygiene(),
     DependencyArchitecture(),
+    MeaningfulNames(),
+    OneNamePerConcept(),
     SmallFunctions(),
     LowCognitiveComplexity(),
     FewParameters(),

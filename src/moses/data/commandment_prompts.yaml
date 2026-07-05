@@ -127,6 +127,47 @@
     Cycles usually signal shallow module boundaries (#1) and tight coupling
     (#2); breaking them often means pulling complexity down (#5).
 
+"9":
+  name: Meaningful names
+  summary: >
+    Names carry meaning. A single-character local is fine for a tight loop
+    index, but cryptic when it stays live across a wide stretch of a function;
+    a 2-character public def or class gives callers nothing to go on.
+  target_shape: >
+    Descriptive locals wherever the live range is wide; public functions and
+    classes named with real words; single letters confined to tight scopes.
+  violation_shape: >
+    A single-character local whose first assignment and last use are far
+    apart, or a module-level public def/class with a name shorter than three
+    characters.
+  anti_patterns:
+    - "`x = data` at the top of a function that is still using `x` twenty
+      lines later."
+    - "`def go(...)` or `class DB:` as public API."
+  interactions: >
+    Narrow live ranges (#23) shrink the window where a cryptic name can hurt;
+    renaming often accompanies splitting functions (#11).
+
+"10":
+  name: One name per concept
+  summary: >
+    Pick one verb per concept and stick to it. A codebase that spells the same
+    operation `get_` here and `fetch_` there forces readers to wonder whether
+    the difference means something.
+  target_shape: >
+    Each concept uses exactly one verb prefix across the public API: all
+    `get_`, or all `fetch_` — never both.
+  violation_shape: >
+    Two or more synonymous verb prefixes (get/fetch/retrieve, create/make/
+    build, delete/remove/destroy, find/search/lookup, update/modify/change)
+    used by public functions in the same codebase.
+  anti_patterns:
+    - "`get_user()` in one module and `fetch_account()` in another."
+    - Renaming half the call sites during a refactor and leaving the rest.
+  interactions: >
+    Consistent verbs make duplication (#16) and pass-throughs (#3) easier to
+    spot; shared vocabulary is the naming half of meaningful names (#9).
+
 "11":
   name: Small functions
   summary: >
