@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -57,6 +59,25 @@ def test_loop_spawn_builds_env_and_is_nonblocking(inited_repo, monkeypatch):
     assert captured["stdin"] == subprocess.DEVNULL
     assert captured["stdout"] == subprocess.DEVNULL
     assert captured["stderr"] == subprocess.DEVNULL
+
+
+def test_harness_path_keeps_the_callers_tools_first(inited_repo, monkeypatch):
+    # The coding engine runs the target project's own `python` and `pytest`.
+    # Moses' environment may only fill in a missing `moses`, never shadow them.
+    captured = {}
+
+    class FakePopen:
+        def __init__(self, args, env=None, **kwargs):
+            captured["env"] = env
+
+    monkeypatch.setattr(loop_runner.subprocess, "Popen", FakePopen)
+    monkeypatch.setenv("PATH", os.pathsep.join(["/project/venv/bin", "/usr/bin"]))
+    loop_spawn(worktree=inited_repo, state_dir_name=".moses", engine="claude")
+    assert captured["env"]["PATH"].split(os.pathsep) == [
+        "/project/venv/bin",
+        "/usr/bin",
+        str(Path(sys.executable).parent),
+    ]
 
 
 def test_loop_spawn_is_detached(inited_repo, monkeypatch):

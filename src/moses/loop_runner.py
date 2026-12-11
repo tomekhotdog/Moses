@@ -223,9 +223,11 @@ def _loop_env(
     cooldown: int,
 ) -> dict[str, str]:
     env = dict(os.environ)
-    # The coding engine is told to run `moses …`; make the console script that
-    # sits beside this interpreter resolvable even when PATH lacks it.
-    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
+    # The coding engine is told to run `moses …`: make the console script that
+    # sits beside this interpreter resolvable when PATH lacks one. Appended, so
+    # the target project's own `python` and `pytest` are never shadowed.
+    own_bin = str(Path(sys.executable).parent)
+    env["PATH"] = os.pathsep.join(filter(None, [env.get("PATH"), own_bin]))
     env.update(
         {
             "MOSES_WORKTREE": str(paths.worktree),
