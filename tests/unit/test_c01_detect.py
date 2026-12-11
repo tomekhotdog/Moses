@@ -184,3 +184,70 @@ def test_abstract_methods_and_property_setters_are_no_surface_of_their_own(make_
     plain = source.replace("@abc.abstractmethod", "@cached").replace("@abstractmethod", "@cached")
     plain = plain.replace("@name.setter", "@cached").replace("@name.deleter", "@cached")
     assert _detect(make_codebase, {"a.py": plain}, RuleConfig(depth_budget=100.0))[0].detail["surface"] == 3 + 3 + 1 + 2 + 1
+
+
+ROUTER = """
+    from fastapi import APIRouter, Depends
+
+    router = APIRouter(prefix="/items")
+
+
+    def token(x_token):
+        if not x_token:
+            raise ValueError(x_token)
+
+
+    @router.get("/")
+    async def read_items(session, skip, limit):
+        return session.items(skip=skip, limit=limit)
+
+
+    @router.get("/{item_id}")
+    async def read_item(item_id, session):
+        return session.item(item_id)
+
+
+    @router.post("/")
+    async def create_item(item, session):
+        return session.add_item(item)
+"""
+
+
+def test_handlers_registered_on_an_object_of_the_module_are_no_surface(make_codebase):
+    # A route handler or a click subcommand is called by the router or the
+    # group it is registered on, never by a caller of the module: the
+    # Idioms check flagged every FastAPI router and click group.
+    found = _detect(make_codebase, {"routes.py": ROUTER}, RuleConfig(depth_budget=100.0))
+    assert [(v.symbol, v.detail["surface"]) for v in found] == [("token", 2)]
+    plain = ROUTER.replace('@router.get("/")', "").replace('@router.get("/{item_id}")', "")
+    plain = plain.replace('@router.post("/")', "")
+    assert _detect(make_codebase, {"routes.py": plain}, RuleConfig(depth_budget=100.0))[0].detail[
+        "surface"
+    ] == 2 + 4 + 3 + 3
+
+
+def test_a_click_group_of_the_module_registers_its_commands(make_codebase):
+    source = """
+        import click
+
+        @click.group()
+        def cli():
+            pass
+
+        @cli.command()
+        @click.argument("src")
+        def clone(src, dest, shallow):
+            print(src, dest, shallow)
+
+        @cli.command()
+        def commit(message):
+            print(message)
+    """
+    found = _detect(make_codebase, {"cli.py": source}, RuleConfig(depth_budget=100.0))
+    assert [(v.symbol, v.detail["surface"]) for v in found] == [("cli", 1)]
+    # A decorator from elsewhere (`click.command`, `functools.lru_cache`)
+    # leaves the function on the surface: its caller may be anyone.
+    imported = source.replace("@cli.command()", "@click.command()")
+    assert _detect(make_codebase, {"cli.py": imported}, RuleConfig(depth_budget=100.0))[0].detail[
+        "surface"
+    ] == 1 + 4 + 2

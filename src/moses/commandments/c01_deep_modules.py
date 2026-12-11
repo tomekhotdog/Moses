@@ -19,7 +19,9 @@ module's size (httpx's 2,000-line client, fastapi's 5,000-line
   methods of public classes. Closures, private helpers and the members of a
   private class are implementation (``evaluate`` counts every ``def``), and
   ``@overload`` signatures, abstract methods and property setters and
-  deleters add nothing to it;
+  deleters add nothing to it, and neither does a function registered on an
+  object of the module (``@router.get("/")``, ``@cli.command()``,
+  ``@bp.route``), which that object calls, not a caller of the module;
 - a module with no public function is not judged, and ``None`` is returned
   when no module is.
 
@@ -81,18 +83,51 @@ _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NO_SURFACE = frozenset({"overload", "abstractmethod", "setter", "deleter"})
 
 
+def _module_objects(tree: ast.Module) -> set[str]:
+    """The names the module itself binds at its top: by assignment, ``def``
+    or ``class``. Imported names are not among them."""
+    names: set[str] = set()
+    for statement in tree.body:
+        if isinstance(statement, (*_DEFS, ast.ClassDef)):
+            names.add(statement.name)
+        elif isinstance(statement, (ast.Assign, ast.AnnAssign)):
+            targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+            names.update(target.id for target in targets if isinstance(target, ast.Name))
+    return names
+
+
+def _registered(function: ast.FunctionDef | ast.AsyncFunctionDef, objects: set[str]) -> bool:
+    """Whether a decorator registers ``function`` on one of ``objects``:
+    ``@router.get("/")``, ``@cli.command()``, ``@bp.before_app_request``."""
+    for decorator in function.decorator_list:
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if (
+            isinstance(target, ast.Attribute)
+            and isinstance(target.value, ast.Name)
+            and target.value.id in objects
+        ):
+            return True
+    return False
+
+
 def _surface_defs(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
     """(qualified name, node) of each function a caller of the module can
     reach: public functions, and public methods of public classes, in source
     order. A closure, a private helper and anything inside a private class are
-    implementation; an ``@overload`` signature, an abstract method and a
-    property's setter or deleter add nothing to the surface."""
+    implementation; an ``@overload`` signature, an abstract method, a
+    property's setter or deleter and a function registered on an object of
+    the module add nothing to the surface."""
+    objects = _module_objects(tree)
     found = []
     pending: list[tuple[ast.AST, str]] = [(tree, "")]
     while pending:
         node, prefix = pending.pop()
         if isinstance(node, _DEFS):
-            if not is_private(node.name) and not _NO_SURFACE & set(decorator_names(node)):
+            if (
+                not is_private(node.name)
+                and not _NO_SURFACE & set(decorator_names(node))
+                and not _registered(node, objects)
+            ):
                 found.append((f"{prefix}{node.name}", node))
         elif not (isinstance(node, ast.ClassDef) and is_private(node.name)):
             if isinstance(node, ast.ClassDef):
