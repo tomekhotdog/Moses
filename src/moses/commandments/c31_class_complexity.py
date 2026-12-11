@@ -11,8 +11,9 @@ from dataclasses import dataclass
 
 from radon.complexity import cc_visit
 
-from ..models import CommandmentResult
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, iter_classes, mean, methods_of
+from ._complexity import cyclomatic
 from .base import Commandment
 
 NUMBER = 31
@@ -87,3 +88,26 @@ class ClassComplexity(Commandment):
             detail={"mean_wmc": round(m, 2), "class_count": len(values)},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        found = []
+        measured = False
+        for source, cls in iter_classes(codebase):
+            methods = methods_of(cls)
+            if not methods:
+                continue
+            measured = True
+            wmc = sum(cyclomatic(m) for m in methods)
+            if wmc > config.floor:
+                found.append(
+                    Violation(
+                        commandment=NUMBER,
+                        reason="class_too_complex",
+                        file=source.relpath,
+                        line=cls.lineno,
+                        end_line=cls.end_lineno or cls.lineno,
+                        symbol=cls.name,
+                        detail={"wmc": wmc},
+                    )
+                )
+        return found if measured else None
