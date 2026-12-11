@@ -63,7 +63,8 @@ class Codebase:
 @dataclass(frozen=True)
 class Violation:
     """One located breach of a Commandment. ``line``..``end_line`` is its Span:
-    the unit the detector judged (a line, a function, a class, a module)."""
+    the unit the detector judged (a line, a function, a class, a module).
+    ``detail`` is diagnostic only: it takes no part in equality or hashing."""
 
     commandment: int
     reason: str
@@ -92,7 +93,12 @@ class Violation:
 def fingerprinted(violations: list[Violation]) -> list[Violation]:
     """Stamp each Violation with a Fingerprint that survives line shifts: the
     hash of (Commandment, reason, file, symbol) and the Violation's ordinal
-    among those sharing that key, in line order."""
+    among those sharing that key, in line order.
+
+    Returns the Violations in (file, line) order, not input order. Fingerprints
+    identify the Violations of one key as a multiset: fixing one of three leaves
+    the Fingerprints of the first two, whichever of the three was fixed.
+    """
     seen: Counter = Counter()
     stamped = []
     for v in sorted(violations, key=lambda v: (v.file, v.line, v.end_line, v.commandment, v.reason)):

@@ -48,3 +48,16 @@ def test_to_dict_round_trips_the_span():
         "line": 10, "end_line": 40, "symbol": "f", "detail": {},
         "fingerprint": v.fingerprint, "suppressed": False,
     }
+
+
+def test_fixing_one_of_several_removes_exactly_one_fingerprint():
+    # What a ratchet relies on: a fix never looks like a new Violation.
+    three = {v.fingerprint for v in fingerprinted([_v(n, reason="magic") for n in (5, 9, 30)])}
+    two = {v.fingerprint for v in fingerprinted([_v(n, reason="magic") for n in (9, 30)])}
+    assert two < three and len(three - two) == 1
+
+
+def test_fingerprint_is_sixteen_hex_characters():
+    # Stored in baselines once a ratchet exists, so the format is a contract.
+    fingerprint = fingerprinted([_v(10)])[0].fingerprint
+    assert len(fingerprint) == 16 and set(fingerprint) <= set("0123456789abcdef")
