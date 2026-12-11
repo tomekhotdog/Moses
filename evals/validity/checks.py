@@ -299,9 +299,12 @@ def spread(metrics_file: Path = BENCHMARK_METRICS) -> CheckResult:
     return CheckResult("Spread", not (outside or narrow) if gated else None, summary, rows=rows)
 
 
-def _scores(source: str) -> dict[str, float]:
+def _scores(source: str, test: str) -> dict[str, float]:
+    """Tablet scores of ``billing.py`` judged beside its test, which keeps
+    the Tests Tablet at 100: a Codebase without tests scores 0 there."""
     with tempfile.TemporaryDirectory() as scratch:
         (Path(scratch) / "billing.py").write_text(source, encoding="utf-8")
+        (Path(scratch) / "test_billing.py").write_text(test, encoding="utf-8")
         return {t.name: t.score for t in run(scratch).tablets if t.score is not None}
 
 
@@ -310,7 +313,8 @@ def injection(fixtures: Path = INJECTION) -> CheckResult:
     leave the others where they were: a Tablet that does not react is blind,
     and one that reacts to another's smell bills it twice."""
     base = (fixtures / "base.py").read_text(encoding="utf-8")
-    clean = _scores(base)
+    test = (fixtures / "test_billing.py").read_text(encoding="utf-8")
+    clean = _scores(base, test)
     spoiled = sorted(name for name, score in clean.items() if score < 100.0)
     if spoiled or not clean:
         return CheckResult(
@@ -318,7 +322,7 @@ def injection(fixtures: Path = INJECTION) -> CheckResult:
         )
     rows, failed = [], []
     for name, (snippet, tablet) in INJECTIONS.items():
-        after = _scores(base + "\n\n" + (fixtures / snippet).read_text(encoding="utf-8"))
+        after = _scores(base + "\n\n" + (fixtures / snippet).read_text(encoding="utf-8"), test)
         own = after.get(tablet)
         others = {other: abs(after.get(other, 0.0) - clean[other]) for other in clean if other != tablet}
         worst = max(others, key=others.get, default="")

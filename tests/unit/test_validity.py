@@ -308,6 +308,13 @@ def test_injection_fails_when_a_smell_moves_another_tablet(tmp_path):
     assert clone_row[1].startswith("Duplication 100.0 to ") and "(ErrorHandling)" in clone_row[2]
 
 
+def test_the_injection_base_is_clean_on_tests_only_with_its_test(tmp_path):
+    # Without a test, every module is untested and Tests reads 0.
+    result = injection(_injection_fixtures(tmp_path, test_billing=""))
+    assert result.passed is False
+    assert "not clean: Tests" in result.summary
+
+
 def test_injection_needs_a_clean_base(tmp_path):
     dirty = (checks.INJECTION / "base.py").read_text(encoding="utf-8") + "\n\n" + (
         checks.INJECTION / "dead_code.py"
