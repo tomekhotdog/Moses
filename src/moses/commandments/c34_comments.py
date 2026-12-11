@@ -6,14 +6,19 @@ Four patterns, each spanning the comment's line:
 - ``restates_code``: a one-line comment directly above a statement that only
   names what the statement names (``# increment the counter`` over
   ``counter += 1``).
-- ``banner``: a rule of punctuation used to split a file into sections.
+- ``banner``: a rule of punctuation opening or closing a comment, used to
+  split a file into sections.
 - ``todo_debris``: ``TODO``, ``FIXME``, ``XXX`` or ``HACK`` left in the code.
 - ``unexplained_suppression``: a bare ``# noqa`` or ``# type: ignore``, with
-  or without codes, that does not say why the checker is wrong here.
+  or without codes, that does not say why the checker is wrong here. Other
+  directives (``pragma``, ``pyright``, ``nosec``) are not judged.
 
-A comment restates when, narration words and small words aside, every word it
-has left is one of the statement's own identifiers. A comment that gives a
-reason always brings a word the code does not have.
+A comment restates when it narrates (it has a verb such as "set" or "return")
+and, narration and small words aside, every word it has left is one of the
+statement's own names. A comment that gives a reason brings a word the code
+does not have; a comment made only of nouns is a label for what follows.
+
+The Tablet hands this rule the Codebase without its tests.
 
 Minted for Score v3: it has Violations and no v2 score.
 """
@@ -32,9 +37,10 @@ NUMBER = 34
 NAME = "Comments earn their place"
 
 _DEBRIS = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b")
-_BANNER = re.compile(r"[-=#*~_+]{4,}")
-_DIRECTIVE = r"(?:noqa(?::\s*[A-Z]+[0-9]*(?:\s*,\s*[A-Z]+[0-9]*)*)?|type:\s*ignore(?:\[[^\]]*\])?)"
-_ONLY_SUPPRESSES = re.compile(rf"^#\s*{_DIRECTIVE}(?:\s*#\s*{_DIRECTIVE})*\s*$")
+_RULE = r"[-=#*~_]{4,}"
+_BANNER = re.compile(rf"^{_RULE}|{_RULE}$")  # a rule opens or closes the comment
+_DIRECTIVE = r"(?:noqa(?:\s*:\s*[A-Z]+[0-9]*(?:\s*,\s*[A-Z]+[0-9]*)*)?|type:\s*ignore(?:\[[^\]]*\])?)"
+_ONLY_SUPPRESSES = re.compile(rf"^#\s*{_DIRECTIVE}(?:\s*#\s*{_DIRECTIVE})*\s*$", re.IGNORECASE)
 _WORD = re.compile(r"[A-Za-z]+")
 _CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 _COMPOUND_BLOCKS = frozenset({"body", "orelse", "finalbody", "handlers", "cases"})
@@ -42,11 +48,12 @@ _COMPOUND_BLOCKS = frozenset({"body", "orelse", "finalbody", "handlers", "cases"
 # Words that carry no information of their own in a comment.
 _SMALL = frozenset(
     "a an the to of for in on at by as and or if is are be it its this that these those "
-    "we our you your with from into over each every all any then now here there so not "
+    "we our you your with from into over each every all any then now here there so "
     "new some up out also just first next".split()
 )
-# Verbs and nouns of narration: what any statement of that kind does.
-_NARRATION = frozenset(
+# What any statement of its kind does. A comment has to narrate to restate:
+# one made only of nouns is a label for what follows.
+_VERBS = frozenset(
     "add adds append appends assign assigns build builds call calls check checks close "
     "closes compute computes convert converts create creates declare declares define "
     "defines delete deletes do does ensure ensures execute executes fetch fetches find "
@@ -55,7 +62,10 @@ _NARRATION = frozenset(
     "loads log logs loop loops make makes open opens parse parses perform performs "
     "print prints process processes raise raises read reads remove removes return "
     "returns run runs save saves send sends set sets setup start starts store stores "
-    "update updates use uses using validate validates write writes "
+    "update updates use uses using validate validates write writes".split()
+)
+# Nouns that name the kind of thing, not the thing.
+_KINDS = frozenset(
     "class function method variable variables value values object instance result "
     "results list dict loop".split()
 )
@@ -84,7 +94,8 @@ def _identifier_words(statement: ast.stmt) -> set[str]:
             for item in value if isinstance(value, list) else [value]:
                 if isinstance(item, ast.AST):
                     pending.append(item)
-                elif isinstance(item, str):
+                elif isinstance(item, str) and not isinstance(node, ast.Constant):
+                    # names only: the words inside a string literal are data
                     words.update(_stem(w.lower()) for w in _CAMEL.findall(item))
     return words
 
@@ -93,7 +104,9 @@ def _restates(comment: Comment, statement: ast.stmt) -> bool:
     words = [w.lower() for w in _WORD.findall(comment.text)]
     if not words or len(words) > MAX_RESTATING_WORDS:
         return False
-    content = {_stem(w) for w in words if w not in _SMALL and w not in _NARRATION}
+    if "not" in words or not _VERBS.intersection(words):
+        return False  # a prohibition, or a label
+    content = {_stem(w) for w in words if w not in _SMALL | _VERBS | _KINDS}
     return bool(content) and content <= _identifier_words(statement)
 
 
@@ -119,7 +132,7 @@ def _reasons(comments: tuple[Comment, ...], tree: ast.Module) -> list[tuple[str,
             found.append(("todo_debris", comment))
         elif not comment.own_line:
             continue
-        elif _BANNER.search(comment.text):
+        elif _BANNER.search(comment.text[1:].strip()):
             found.append(("banner", comment))
         elif comment.line - 1 not in own_lines and comment.line + 1 in starts:
             # a comment of one line, directly above a statement
@@ -149,7 +162,7 @@ class CommentsEarnTheirPlace(Commandment):
                     file=source.relpath,
                     line=comment.line,
                     end_line=comment.line,
-                    symbol=enclosing(comment.line),
+                    symbol=enclosing(comment.line, comment.column),
                 )
                 for reason, comment in _reasons(source.comments, tree)
             )

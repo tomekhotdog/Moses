@@ -9,6 +9,7 @@ is_data_type), plus the small numeric helpers clamp/mean/percentile.
 from __future__ import annotations
 
 import ast
+from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Callable, Iterable, Iterator
 
@@ -272,17 +273,30 @@ def walk_with_symbol(tree: ast.Module) -> Iterator[tuple[str, ast.AST]]:
             pending.append((inner, child))
 
 
-def symbol_at(tree: ast.Module) -> Callable[[int], str]:
+def symbol_at(tree: ast.Module) -> Callable[..., str]:
     """A lookup from a line number to the qualified name of the innermost
-    function, method or class holding that line ("" at module level)."""
-    spans = [
-        (node.lineno, node.end_lineno or node.lineno, symbol)
+    function, method or class holding that line ("" at module level).
+
+    Given the column too, a line after the last statement of a body (a closing
+    comment) still belongs to that body: it is indented into it and no
+    statement comes between.
+    """
+    scopes = [
+        (node.lineno, node.end_lineno or node.lineno, symbol, node.col_offset)
         for symbol, node in walk_with_symbol(tree)
         if isinstance(node, _SCOPES)
     ]
+    starts = sorted(node.lineno for node in ast.walk(tree) if isinstance(node, ast.stmt))
 
-    def lookup(line: int) -> str:
-        holding = [span for span in spans if span[0] <= line <= span[1]]
+    def follows(scope, line: int, column: int) -> bool:
+        _first, last, _symbol, indent = scope
+        between = bisect_right(starts, line) - bisect_right(starts, last)
+        return last < line and indent < column and not between
+
+    def lookup(line: int, column: int | None = None) -> str:
+        holding = [scope for scope in scopes if scope[0] <= line <= scope[1]]
+        if column is not None:
+            holding += [scope for scope in scopes if follows(scope, line, column)]
         return max(holding, default=(0, 0, ""))[2]  # the latest start is the innermost
 
     return lookup

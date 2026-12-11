@@ -139,3 +139,74 @@ def test_dead_code_reaches_the_hygiene_tablet(tmp_path):
     rows = {row["number"]: row["violation_count"] for row in tablet.commandments}
     assert rows[33] == 2  # unused_private and unreachable
     assert tablet.flagged_share == 1.0
+
+
+def test_a_method_of_the_same_name_does_not_make_a_function_called(make_codebase):
+    # check_password(environ, …) is shaped by its caller outside the Codebase;
+    # user.check_password(…) elsewhere says nothing about it.
+    source = """
+        def check_password(environ, username, password):
+            return lookup(username).verify(password)
+
+        def login(user, password):
+            return user.check_password(password)
+    """
+    assert _found(make_codebase, source) == []
+
+
+def test_a_parameter_that_is_updated_in_place_is_read(make_codebase):
+    source = """
+        def fill(out, extra):
+            out += extra
+
+        def run():
+            fill([], [1])
+    """
+    assert _found(make_codebase, source) == []
+
+
+def test_a_function_that_returns_a_constant_is_a_stub(make_codebase):
+    # The null twin of a real implementation keeps the real signature.
+    source = """
+        def check_for_language(lang_code):
+            return True
+
+        def run():
+            return check_for_language("en")
+    """
+    assert _found(make_codebase, source) == []
+
+
+def test_dead_code_inside_dead_code_is_reported_once(make_codebase):
+    source = """
+        def f():
+            return 1
+            def g():
+                return 2
+                x = 1
+    """
+    assert _found(make_codebase, source) == [("unreachable", "f", 3, 5)]
+
+
+def test_a_placeholder_after_an_exit_is_not_dead_code(make_codebase):
+    source = """
+        def f():
+            raise NotImplementedError
+            pass
+
+        def g():
+            return 1
+            ...
+    """
+    assert _found(make_codebase, source) == []
+
+
+def test_a_private_name_inside_a_string_annotation_is_in_use(make_codebase):
+    source = """
+        class _Row:
+            pass
+
+        def rows() -> "list[_Row]":
+            return []
+    """
+    assert _found(make_codebase, source) == []

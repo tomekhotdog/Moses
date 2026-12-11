@@ -23,8 +23,8 @@ def test_comments_are_read_as_tokens_not_as_lines(make_codebase):
         ''',
     }).files
     assert source.comments == (
-        Comment(line=1, text="# trailing", own_line=False),
-        Comment(line=2, text="# own line", own_line=True),
+        Comment(line=1, column=23, text="# trailing", own_line=False),
+        Comment(line=2, column=0, text="# own line", own_line=True),
     )
 
 

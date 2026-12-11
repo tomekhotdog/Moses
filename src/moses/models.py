@@ -25,6 +25,7 @@ class Comment:
     """One ``#`` comment of a source file."""
 
     line: int
+    column: int
     text: str  # as written, from the ``#``
     own_line: bool  # nothing else is on its line
 
@@ -75,6 +76,7 @@ class SourceFile:
         return tuple(
             Comment(
                 line=token.start[0],
+                column=token.start[1],
                 text=token.string,
                 own_line=not token.line[: token.start[1]].strip(),
             )

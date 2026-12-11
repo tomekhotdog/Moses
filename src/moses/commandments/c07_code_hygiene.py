@@ -117,24 +117,45 @@ def _import_side_effects(tree: ast.Module) -> list[tuple[int, str]]:
     return [(stmt.lineno, type(stmt).__name__) for stmt in _import_time_statements(tree)]
 
 
+def _assigned_names(stmt: ast.stmt) -> list[str]:
+    """The plain names a module-level assignment binds, tuples unpacked."""
+    if isinstance(stmt, ast.Assign):
+        targets = stmt.targets
+    elif isinstance(stmt, (ast.AnnAssign, ast.AugAssign)):
+        targets = [stmt.target]
+    else:
+        return []
+    flat = [e for t in targets for e in (t.elts if isinstance(t, (ast.Tuple, ast.List)) else [t])]
+    return [target.id for target in flat if isinstance(target, ast.Name)]
+
+
 def _made_here(tree: ast.Module) -> set[str]:
-    """Names the module assigns at its top level."""
+    """Names the module assigns or defines at its top level."""
     names: set[str] = set()
     for stmt in tree.body:
-        targets = stmt.targets if isinstance(stmt, ast.Assign) else [getattr(stmt, "target", None)]
-        if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
-            names.update(target.id for target in targets if isinstance(target, ast.Name))
+        names.update(_assigned_names(stmt))
+        if isinstance(stmt, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            names.add(stmt.name)
     return names
 
 
+# Methods that set an object up rather than set it going.
+_WIRING = ("add", "include", "register", "mount", "connect", "set", "configure", "install")
+# Registration reads the same whoever owns the registry (admin.site.register).
+_REGISTERS = ("register", "connect")
+
+
 def _is_wiring(stmt: ast.stmt, made_here: set[str]) -> bool:
-    """A method call on an object this module made (``app.include_router(…)``,
-    ``logger.setLevel(…)``): the module is configuring what it defines."""
+    """A call that sets up an object this module made (``app.include_router(…)``,
+    ``logger.setLevel(…)``) or registers something with a registry. Running the
+    object (``app.run()``, ``conn.execute(…)``) is work."""
     call = stmt.value if isinstance(stmt, ast.Expr) else None
     if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
         return False
-    receiver = call.func.value
-    return isinstance(receiver, ast.Name) and receiver.id in made_here
+    method, receiver = call.func.attr, call.func.value
+    if method.startswith(_REGISTERS) or _names_all(stmt):
+        return True
+    return isinstance(receiver, ast.Name) and receiver.id in made_here and method.startswith(_WIRING)
 
 
 def _import_work(tree: ast.Module) -> list[tuple[int, str]]:
@@ -188,6 +209,15 @@ def _unused_imports(tree: ast.Module, relpath: str) -> list[tuple[int, str]]:
     return [(lineno, name) for lineno, name in bound if name not in used]
 
 
+def _names_all(stmt: ast.stmt) -> bool:
+    """``__all__ = …``, ``__all__ += …``, ``__all__.extend(…)``, ``__all__.append(…)``."""
+    if "__all__" in _assigned_names(stmt):
+        return True
+    call = stmt.value if isinstance(stmt, ast.Expr) else None
+    receiver = call.func.value if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) else None
+    return isinstance(receiver, ast.Name) and receiver.id == "__all__"
+
+
 def _exported(tree: ast.Module) -> set[str]:
     """Names the module imports in order to hand on: those listed in
     ``__all__`` and those imported under their own name (``import x as x``)."""
@@ -195,11 +225,7 @@ def _exported(tree: ast.Module) -> set[str]:
     for stmt in tree.body:
         if isinstance(stmt, (ast.Import, ast.ImportFrom)):
             names.update(a.asname for a in stmt.names if a.asname == a.name.split(".")[-1])
-            continue
-        targets = stmt.targets if isinstance(stmt, ast.Assign) else [getattr(stmt, "target", None)]
-        if not isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-            continue
-        if any(isinstance(target, ast.Name) and target.id == "__all__" for target in targets):
+        elif _names_all(stmt):
             names.update(
                 node.value
                 for node in ast.walk(stmt)

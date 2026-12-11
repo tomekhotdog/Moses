@@ -89,3 +89,45 @@ def test_the_hygiene_tablet_charges_one_statement_per_finding(tmp_path):
     (tmp_path / "a.py").write_text('"""Doc."""\nimport os\nX = 1\nY = 2\n', encoding="utf-8")
     (tablet,) = [t for t in run(tmp_path).tablets if t.name == "Hygiene"]
     assert tablet.flagged_share == pytest.approx(1 / 3)  # the import, of three statements
+
+
+def test_registration_is_wiring_and_running_is_work(make_codebase):
+    source = '''
+        """Wiring."""
+        from django.contrib import admin
+        from .signals import saved
+
+        class Lookup:
+            pass
+
+        app, worker = make()
+        log: Logger = make_logger()
+        Lookup.register_lookup(Exact)
+        admin.site.register(Lookup)
+        saved.connect(on_saved)
+        worker.add_task(tidy)
+        log.setLevel(10)
+        app.run()
+        worker.start()
+        conn = connect()
+        conn.execute("DROP TABLE x")
+    '''
+    found = _found(make_codebase, source)
+    assert [(v.reason, v.line) for v in found] == [
+        ("import_side_effect", 15),  # app.run()
+        ("import_side_effect", 16),  # worker.start()
+        ("import_side_effect", 18),  # conn.execute(…)
+    ]
+
+
+def test_names_added_to_all_by_a_call_are_exported(make_codebase):
+    source = '''
+        """Public names."""
+        from .core import Engine, Session, helper
+
+        __all__ = []
+        __all__.extend(["Engine"])
+        __all__.append("Session")
+    '''
+    found = _found(make_codebase, source, relpath="api.py")
+    assert [(v.reason, v.symbol) for v in found] == [("unused_import", "helper")]
