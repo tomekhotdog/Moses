@@ -103,3 +103,22 @@ def test_a_wide_closure_is_flagged_on_its_own_span(make_codebase):
     })
     found = FewParameters().detect(codebase, FewParameters.RuleConfig())
     assert [(v.symbol, v.line, v.end_line) for v in found] == [("holder.inner", 4, 5)]
+
+
+def test_an_elif_chain_is_not_nesting(make_codebase):
+    # The v2 rule charges each `elif` a level; four arms read as flat code.
+    codebase = make_codebase({
+        "a.py": """
+            def dispatch(x):
+                if x == 1:
+                    return "a"
+                elif x == 2:
+                    return "b"
+                elif x == 3:
+                    return "c"
+                elif x == 4:
+                    return "d"
+                return None
+        """,
+    })
+    assert ShallowNesting().detect(codebase, ShallowNesting.RuleConfig()) == []

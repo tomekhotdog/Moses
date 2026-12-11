@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, iter_functions, percentile
+from ._complexity import nesting_depth
 from .base import Commandment
 
 NUMBER = 14
@@ -94,7 +95,7 @@ class ShallowNesting(Commandment):
             return None
         found = []
         for f in funcs:
-            depth = _max_depth(f.node)
+            depth = nesting_depth(f.node)
             if depth >= config.violation_threshold:
                 found.append(
                     Violation(

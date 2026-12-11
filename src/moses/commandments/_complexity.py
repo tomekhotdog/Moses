@@ -92,9 +92,51 @@ def function_masses(codebase: Codebase) -> list[FunctionMass]:
     return masses
 
 
+def _is_elif(node: ast.If) -> bool:
+    """``node`` has an ``elif``: a lone If in ``orelse`` at the parent's own
+    column. An ``if`` written inside an ``else:`` block sits further right."""
+    orelse = node.orelse
+    return (
+        len(orelse) == 1
+        and isinstance(orelse[0], ast.If)
+        and orelse[0].col_offset == node.col_offset
+    )
+
+
+def _operator_runs(node: ast.BoolOp) -> tuple[int, list[ast.expr]]:
+    """(runs of like operators in source order, the non-boolean operands).
+    ``a or b and c or d`` reads as three runs; so does a parenthesised
+    ``a and (b and c)``, which is why a nested BoolOp of the same operator
+    breaks the run."""
+    tokens: list[type | None] = []
+    operands: list[ast.expr] = []
+
+    def walk(boolop: ast.BoolOp) -> None:
+        for index, value in enumerate(boolop.values):
+            if index:
+                tokens.append(type(boolop.op))
+            if not isinstance(value, ast.BoolOp):
+                operands.append(value)
+                continue
+            parenthesised = type(value.op) is type(boolop.op)
+            if parenthesised:
+                tokens.append(None)
+            walk(value)
+            if parenthesised:
+                tokens.append(None)
+
+    walk(node)
+    runs = sum(
+        1
+        for index, token in enumerate(tokens)
+        if token is not None and (index == 0 or tokens[index - 1] is not token)
+    )
+    return runs, operands
+
+
 class _Cognitive(ast.NodeVisitor):
-    """SonarSource cognitive complexity: +1 per break in linear flow, plus the
-    current nesting level for structures that nest."""
+    """Cognitive complexity after the SonarSource specification: +1 per break
+    in linear flow, plus the current nesting level for structures that nest."""
 
     def __init__(self) -> None:
         self.score = 0
@@ -106,18 +148,19 @@ class _Cognitive(ast.NodeVisitor):
             self.visit(node)
         self._nesting -= 1
 
+    def _else(self, body) -> None:
+        if body:
+            self.score += 1
+            self._nested(body)
+
     def visit_If(self, node: ast.If, is_elif: bool = False) -> None:
         self.score += 1 if is_elif else 1 + self._nesting
         self.visit(node.test)
         self._nested(node.body)
-        orelse = node.orelse
-        # An `elif` parses as a lone If in `orelse` at the parent's own column;
-        # an `if` written inside an `else:` block sits further right.
-        if len(orelse) == 1 and isinstance(orelse[0], ast.If) and orelse[0].col_offset == node.col_offset:
-            self.visit_If(orelse[0], is_elif=True)
-        elif orelse:
-            self.score += 1
-            self._nested(orelse)
+        if _is_elif(node):
+            self.visit_If(node.orelse[0], is_elif=True)
+        else:
+            self._else(node.orelse)
 
     def _loop(self, node) -> None:
         self.score += 1 + self._nesting
@@ -126,14 +169,29 @@ class _Cognitive(ast.NodeVisitor):
             if child is not None:
                 self.visit(child)
         self._nested(node.body)
-        self._nested(node.orelse)
+        self._else(node.orelse)
 
     visit_For = _loop
     visit_AsyncFor = _loop
     visit_While = _loop
 
+    def _try(self, node) -> None:
+        # `try` and `finally` are linear flow; each handler is a break.
+        for statement in node.body:
+            self.visit(statement)
+        for handler in node.handlers:
+            self.visit(handler)
+        self._else(node.orelse)
+        for statement in node.finalbody:
+            self.visit(statement)
+
+    visit_Try = _try
+    visit_TryStar = _try
+
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
         self.score += 1 + self._nesting
+        if node.type is not None:
+            self.visit(node.type)
         self._nested(node.body)
 
     def visit_Match(self, node: ast.Match) -> None:
@@ -147,22 +205,11 @@ class _Cognitive(ast.NodeVisitor):
         self.score += 1 + self._nesting
         self._nested([node.test, node.body, node.orelse])
 
-    def visit_With(self, node) -> None:
-        # Nests, but is not itself a flow break.
-        for item in node.items:
-            self.visit(item)
-        self._nested(node.body)
-
-    visit_AsyncWith = visit_With
-
     def visit_BoolOp(self, node: ast.BoolOp) -> None:
-        self.score += 1
-        self.generic_visit(node)
-
-    def visit_Break(self, node: ast.Break) -> None:
-        self.score += 1
-
-    visit_Continue = visit_Break
+        runs, operands = _operator_runs(node)
+        self.score += runs
+        for operand in operands:
+            self.visit(operand)
 
     def _closure(self, node) -> None:
         self._nesting += 1
@@ -174,9 +221,61 @@ class _Cognitive(ast.NodeVisitor):
     visit_Lambda = _closure
 
 
+def _is_wrapper(function: FunctionNode) -> bool:
+    """The decorator idiom: nothing but nested functions and ``return name``.
+    Its inner function is the real body, so it is not charged for nesting."""
+    body = list(function.body)
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        body = body[1:]  # docstring
+    if len(body) < 2 or not isinstance(body[-1], ast.Return):
+        return False
+    return isinstance(body[-1].value, ast.Name) and all(
+        isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) for statement in body[:-1]
+    )
+
+
 def cognitive(function: FunctionNode) -> int:
-    """Cognitive complexity of a function's body, its closures included."""
+    """Cognitive complexity of a function's body, its closures included.
+
+    Follows SonarSource's increments, with two departures: recursion is not
+    charged (it needs a call graph), and a ``match`` is one break however many
+    cases, which is how the specification treats ``switch``.
+    """
     visitor = _Cognitive()
     for statement in function.body:
-        visitor.visit(statement)
+        if _is_wrapper(function) and not isinstance(statement, ast.Return):
+            visitor.generic_visit(statement)
+        else:
+            visitor.visit(statement)
     return visitor.score
+
+
+_NESTS = (
+    ast.If,
+    ast.For,
+    ast.AsyncFor,
+    ast.While,
+    ast.Try,
+    ast.TryStar,
+    ast.With,
+    ast.AsyncWith,
+    ast.Match,
+)
+
+
+def nesting_depth(function: FunctionNode) -> int:
+    """Deepest nesting of control structures in a function, its closures
+    included. An ``if``/``elif`` chain is one level, as it is on the page."""
+
+    def below(node: ast.AST, depth: int) -> int:
+        """The deepest level among ``node``'s descendants, ``node`` at ``depth``."""
+        elif_arm = node.orelse[0] if isinstance(node, ast.If) and _is_elif(node) else None
+        best = depth
+        for child in ast.iter_child_nodes(node):
+            if child is not elif_arm and isinstance(child, _NESTS):
+                best = max(best, below(child, depth + 1))
+            else:
+                best = max(best, below(child, depth))
+        return best
+
+    return below(function, 0)
