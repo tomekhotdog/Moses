@@ -8,7 +8,9 @@ Fingerprint.
 from __future__ import annotations
 
 import hashlib
+import io
 import re
+import tokenize
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -16,6 +18,15 @@ from pathlib import Path
 
 
 _NEWLINE = re.compile(r"\r\n|\r|\n")
+
+
+@dataclass(frozen=True)
+class Comment:
+    """One ``#`` comment of a source file."""
+
+    line: int
+    text: str  # as written, from the ``#``
+    own_line: bool  # nothing else is on its line
 
 
 @dataclass
@@ -50,6 +61,26 @@ class SourceFile:
         Unicode separators, which would shift every Span after one."""
         lines = _NEWLINE.split(self.text)
         return frozenset(number for number, line in enumerate(lines, start=1) if line.strip())
+
+
+    @cached_property
+    def comments(self) -> tuple[Comment, ...]:
+        """Every comment, in line order, read from the token stream so that a
+        ``#`` inside a string is not one. Empty when the file cannot be
+        tokenised."""
+        try:
+            tokens = list(tokenize.generate_tokens(io.StringIO(self.text).readline))
+        except (tokenize.TokenError, SyntaxError):
+            return ()
+        return tuple(
+            Comment(
+                line=token.start[0],
+                text=token.string,
+                own_line=not token.line[: token.start[1]].strip(),
+            )
+            for token in tokens
+            if token.type == tokenize.COMMENT
+        )
 
 
 @dataclass

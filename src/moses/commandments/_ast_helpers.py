@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
-from typing import Iterable, Iterator
+from typing import Callable, Iterable, Iterator
 
 from ..models import Codebase, SourceFile
 
@@ -236,6 +236,22 @@ def walk_with_symbol(tree: ast.Module) -> Iterator[tuple[str, ast.AST]]:
                 inner = f"{symbol}.{child.name}" if symbol else child.name
             yield inner, child
             pending.append((inner, child))
+
+
+def symbol_at(tree: ast.Module) -> Callable[[int], str]:
+    """A lookup from a line number to the qualified name of the innermost
+    function, method or class holding that line ("" at module level)."""
+    spans = [
+        (node.lineno, node.end_lineno or node.lineno, symbol)
+        for symbol, node in walk_with_symbol(tree)
+        if isinstance(node, _SCOPES)
+    ]
+
+    def lookup(line: int) -> str:
+        holding = [span for span in spans if span[0] <= line <= span[1]]
+        return max(holding, default=(0, 0, ""))[2]  # the latest start is the innermost
+
+    return lookup
 
 
 def own_nodes(block) -> Iterator[ast.AST]:

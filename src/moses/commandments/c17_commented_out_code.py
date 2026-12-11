@@ -9,8 +9,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp
+from ..models import Comment, CommandmentResult, SourceFile, Violation
+from ._ast_helpers import clamp, parse_file, symbol_at
 from .base import Commandment
 
 NUMBER = 17
@@ -84,6 +84,36 @@ def _parses_as_code(code: str) -> bool:
     return bool(tree.body)
 
 
+def _comment_blocks(comments: tuple[Comment, ...]) -> list[list[Comment]]:
+    """Own-line comments grouped into blocks of consecutive lines."""
+    blocks: list[list[Comment]] = []
+    for comment in comments:
+        if not comment.own_line:
+            continue
+        if blocks and blocks[-1][-1].line == comment.line - 1:
+            blocks[-1].append(comment)
+        else:
+            blocks.append([comment])
+    return blocks
+
+
+def _uncommented(comment: Comment) -> str:
+    content = comment.text[1:]
+    return content[1:] if content.startswith(" ") else content
+
+
+def _code_spans(source: SourceFile, min_run: int) -> list[tuple[int, int]]:
+    """(first line, last line) of each stretch of commented-out code."""
+    spans = []
+    for block in _comment_blocks(source.comments):
+        found = _largest_code_subrun([_uncommented(c) for c in block], min_run)
+        if found is not None:
+            offset, code = found
+            first = block[offset].line
+            spans.append((first, first + code.count("\n")))
+    return spans
+
+
 class NoCommentedOutCode(Commandment):
     number = NUMBER
     name = NAME
@@ -119,3 +149,25 @@ class NoCommentedOutCode(Commandment):
             detail={"commented_runs": len(violations), "loc": total_loc},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        found: list[Violation] = []
+        measured = False
+        for source in codebase.files:
+            tree = parse_file(source)
+            if tree is None:
+                continue
+            measured = True
+            symbol = symbol_at(tree)
+            found.extend(
+                Violation(
+                    commandment=NUMBER,
+                    reason="commented_out_code",
+                    file=source.relpath,
+                    line=first,
+                    end_line=last,
+                    symbol=symbol(first),
+                )
+                for first, last in _code_spans(source, config.min_run)
+            )
+        return found if measured else None

@@ -14,7 +14,7 @@ import ast
 from collections import Counter
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, is_dunder, is_private, iter_classes, methods_of
 from .base import Commandment
 
@@ -126,3 +126,20 @@ class Layers(Commandment):
             detail={"wrappers": len(violations), "class_count": total},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        classes = list(iter_classes(codebase))
+        if not classes:
+            return None
+        return [
+            Violation(
+                commandment=NUMBER,
+                reason="delegation_wrapper",
+                file=source.relpath,
+                line=cls.lineno,
+                end_line=cls.end_lineno or cls.lineno,
+                symbol=cls.name,
+            )
+            for source, cls in classes
+            if _is_delegation_wrapper(cls, config)
+        ]

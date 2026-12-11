@@ -10,7 +10,7 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, iter_functions, param_names
 from .base import Commandment
 
@@ -103,3 +103,20 @@ class PassThrough(Commandment):
             detail={"pass_through": len(violations), "total": total},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        functions = list(iter_functions(codebase))
+        if not functions:
+            return None
+        return [
+            Violation(
+                commandment=NUMBER,
+                reason="pass_through",
+                file=f.file.relpath,
+                line=f.lineno,
+                end_line=f.node.end_lineno or f.lineno,
+                symbol=f.qualname or f.name,
+            )
+            for f in functions
+            if _is_pass_through(f.node)
+        ]

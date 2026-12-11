@@ -1,0 +1,80 @@
+"""#17 flags code left behind in comments: it is never run, never updated,
+and every reader has to decide whether it still matters."""
+
+from __future__ import annotations
+
+from moses.commandments.c17_commented_out_code import NoCommentedOutCode
+from moses.models import Comment
+
+
+def _found(make_codebase, source):
+    codebase = make_codebase({"a.py": source})
+    return NoCommentedOutCode().detect(codebase, NoCommentedOutCode.RuleConfig())
+
+
+def test_comments_are_read_as_tokens_not_as_lines(make_codebase):
+    (source,) = make_codebase({
+        "a.py": '''
+            X = "# not a comment"  # trailing
+            # own line
+            Y = """
+            # inside a string
+            """
+        ''',
+    }).files
+    assert source.comments == (
+        Comment(line=1, text="# trailing", own_line=False),
+        Comment(line=2, text="# own line", own_line=True),
+    )
+
+
+def test_a_file_that_cannot_be_tokenised_has_no_comments(make_codebase):
+    (source,) = make_codebase({"a.py": "# note\nx = (\n"}).files
+    assert source.comments == ()
+
+
+def test_commented_out_code_is_flagged_with_the_lines_it_covers(make_codebase):
+    source = """
+        def total(xs):
+            # Old version, kept for reference:
+            # result = 0
+            # for x in xs:
+            #     result += x
+            return sum(xs)
+    """
+    (violation,) = _found(make_codebase, source)
+    assert (violation.reason, violation.symbol) == ("commented_out_code", "total")
+    assert (violation.line, violation.end_line) == (3, 5)
+
+
+def test_prose_and_code_shown_in_strings_are_not_flagged(make_codebase):
+    source = '''
+        # This module loads the configuration from disk and
+        # validates every section before it is used.
+        USAGE = """
+        # x = load(path)
+        # y = validate(x)
+        """
+
+        def f():
+            x = 1  # x = 2
+            y = 2  # y = 3
+            return x + y
+    '''
+    assert _found(make_codebase, source) == []
+
+
+def test_two_blocks_are_two_violations(make_codebase):
+    source = """
+        # a = 1
+        # b = 2
+        X = 1
+        # c = f(a)
+        # d = g(b)
+    """
+    found = _found(make_codebase, source)
+    assert [(v.line, v.end_line, v.symbol) for v in found] == [(1, 2, ""), (4, 5, "")]
+
+
+def test_no_parsable_file_is_not_measured(make_codebase):
+    assert _found(make_codebase, "def broken(:\n") is None
