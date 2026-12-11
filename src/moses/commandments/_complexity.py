@@ -1,7 +1,8 @@
 """Complexity primitives shared by the Complexity Tablet's Commandments.
 
-``cyclomatic`` follows the SlopCodeBench node list, so the Tablet's
-FlaggedShare stays comparable with that benchmark's erosion metric.
+Complexity is counted on the stdlib ``ast``, per function and never by name.
+``cyclomatic`` agrees with radon except that a closure counts toward the
+function that holds it and a loop's or ``try``'s ``else`` adds nothing.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ import ast
 import math
 from typing import Iterator
 
-from ..models import Codebase, SourceFile, FunctionMass
+from ..models import Codebase, FunctionMass, SourceFile
 from ._ast_helpers import FunctionNode, parse_file
 
 _DECISIONS = (
@@ -21,21 +22,31 @@ _DECISIONS = (
     ast.ExceptHandler,
     ast.Assert,
     ast.IfExp,
-    ast.match_case,
 )
 
 
-def cyclomatic(node: ast.AST) -> int:
-    """McCabe complexity of a function, its closures included."""
-    total = 1
-    for child in ast.walk(node):
-        if isinstance(child, _DECISIONS):
-            total += 1
-        elif isinstance(child, ast.BoolOp):
-            total += len(child.values) - 1
-        elif isinstance(child, ast.comprehension):
-            total += 1 + len(child.ifs)
-    return total
+def _is_default_arm(case: ast.match_case) -> bool:
+    """``case _:`` — the path taken when nothing matched, like an ``else``."""
+    pattern = case.pattern
+    return case.guard is None and isinstance(pattern, ast.MatchAs) and pattern.pattern is None
+
+
+def _decisions(node: ast.AST) -> int:
+    if isinstance(node, _DECISIONS):
+        return 1
+    if isinstance(node, ast.match_case):
+        return 0 if _is_default_arm(node) else 1
+    if isinstance(node, ast.BoolOp):
+        return len(node.values) - 1
+    if isinstance(node, ast.comprehension):
+        return 1 + len(node.ifs)
+    return 0
+
+
+def cyclomatic(function: FunctionNode) -> int:
+    """McCabe complexity of a function's body, its closures included. The
+    signature (decorators, defaults) is not part of the body."""
+    return 1 + sum(_decisions(node) for statement in function.body for node in ast.walk(statement))
 
 
 def top_level_defs(tree: ast.Module) -> Iterator[tuple[str, FunctionNode]]:
