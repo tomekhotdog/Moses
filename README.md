@@ -60,6 +60,9 @@ See [`docs/commandments.md`](docs/commandments.md) for details. Per-rule briefs 
 
 ## The Autonomous Loop (RALPH)
 
+> **Experimental on repositories other than Moses.** The Loop accepts a change
+> on Score and Violation count alone; it does not run the project's tests.
+
 Run an improvement campaign:
 
 ```bash

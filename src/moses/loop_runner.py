@@ -188,6 +188,11 @@ def loop_init(
         raise LoopError(f"{target} is not a git repository")
 
     if in_place:
+        if _git_ok(["status", "--porcelain"], target):
+            raise LoopError(
+                "--in-place needs a clean working tree: a rejected iteration runs "
+                "`git reset --hard` and `git clean -fd`. Commit or stash first."
+            )
         worktree = target
     else:
         branch = branch or f"moses/loop-{datetime.now().strftime('%Y%m%d-%H%M%S')}"

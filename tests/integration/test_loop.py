@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from moses.loop_runner import loop_check, loop_init, loop_status
+from moses.loop_runner import LoopError, loop_check, loop_init, loop_status
 
 
 def _git(args, cwd):
@@ -175,3 +175,12 @@ def test_initialising_twice_excludes_the_state_dir_once(temp_repo):
     loop_init(target=temp_repo, in_place=True, target_path="src/")
     loop_init(target=temp_repo, in_place=True, target_path="src/")
     assert exclude.read_text(encoding="utf-8") == "*.log\n/.moses/\n"
+
+
+def test_in_place_refuses_a_dirty_tree(temp_repo):
+    # A rejected Iteration runs `git reset --hard` and `git clean -fd`; on a
+    # dirty tree that would destroy the developer's uncommitted work.
+    (temp_repo / "wip.py").write_text("x = 1\n", encoding="utf-8")
+    with pytest.raises(LoopError, match="clean working tree"):
+        loop_init(target=temp_repo, in_place=True, target_path="src/")
+    assert not (temp_repo / ".moses").exists()
