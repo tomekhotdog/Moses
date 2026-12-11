@@ -7,7 +7,9 @@ maps to 95 and the worst to 5, leaving headroom at both ends; nothing flagged is
 
 from __future__ import annotations
 
+import math
 from bisect import bisect_right
+from collections import defaultdict
 from typing import Sequence
 
 BEST = 95.0
@@ -15,15 +17,18 @@ WORST = 5.0
 
 
 def _knots(quantiles: Sequence[float]) -> list[tuple[float, float]]:
-    """(share, score) knots, share ascending. Tied quantiles keep their best
-    rank so the mapping has no vertical drop; the two anchors always win."""
-    points: dict[float, float] = {}
-    last = len(quantiles) - 1
-    for rank, quantile in enumerate(quantiles):
-        share = min(1.0, max(0.0, float(quantile)))
-        position = rank / last if last else 0.5
-        score = BEST - (BEST - WORST) * position
-        points[share] = max(points.get(share, score), score)
+    """(share, score) knots, share ascending. Repositories tied on a share take
+    the middle of their ranks, so a Benchmark that is all one value places that
+    value at its median; the two anchors always win."""
+    ordered = sorted(min(1.0, max(0.0, float(q))) for q in quantiles)
+    last = len(ordered) - 1
+    ranks: dict[float, list[int]] = defaultdict(list)
+    for rank, share in enumerate(ordered):
+        ranks[share].append(rank)
+    points = {
+        share: BEST - (BEST - WORST) * (sum(tied) / len(tied) / last if last else 0.5)
+        for share, tied in ranks.items()
+    }
     points[0.0] = 100.0
     points[1.0] = 0.0
     return sorted(points.items())
@@ -32,10 +37,12 @@ def _knots(quantiles: Sequence[float]) -> list[tuple[float, float]]:
 def score_from_share(share: float, quantiles: Sequence[float] = ()) -> float:
     """Map a FlaggedShare in [0, 1] to a score in [0, 100].
 
-    ``quantiles`` are evenly spaced Benchmark quantiles of the same metric,
-    ascending. Without them the mapping is linear — the provisional scale used
-    before a Benchmark exists for the metric.
+    ``quantiles`` are evenly spaced Benchmark quantiles of the same metric.
+    Without them the mapping is linear — the provisional scale used before a
+    Benchmark exists for the metric.
     """
+    if math.isnan(share):
+        raise ValueError("FlaggedShare is NaN: an empty population is not measured, not scored")
     share = min(1.0, max(0.0, share))
     if not quantiles:
         return 100.0 * (1.0 - share)

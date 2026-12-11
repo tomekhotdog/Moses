@@ -35,11 +35,26 @@ def test_score_never_rises_as_more_code_is_flagged():
     assert all(a >= b for a, b in zip(scores, scores[1:]))
 
 
-def test_no_cliff_at_a_tied_quantile():
-    for tied in (0.0, 0.55):
-        assert score_from_share(tied + 1e-9, QUANTILES) == pytest.approx(
-            score_from_share(tied, QUANTILES), abs=1e-3
-        )
+def test_tied_repositories_share_the_middle_of_their_ranks():
+    # 0.55 holds ranks 18 and 19 of 0..20: position 18.5 / 20.
+    assert score_from_share(0.55, QUANTILES) == pytest.approx(95.0 - 90.0 * 18.5 / 20)
+
+
+def test_a_benchmark_of_one_value_places_that_value_at_the_median():
+    # However many repositories agree, agreeing with them is being typical.
+    assert score_from_share(0.3, [0.3]) == pytest.approx(50.0)
+    assert score_from_share(0.3, [0.3] * 5) == pytest.approx(50.0)
+
+
+def test_quantile_order_does_not_matter():
+    shuffled = [0.5, 0.1, 0.3, 0.2, 0.4]
+    for share in (0.05, 0.1, 0.25, 0.5, 0.8):
+        assert score_from_share(share, shuffled) == score_from_share(share, sorted(shuffled))
+
+
+def test_a_benchmark_repository_with_everything_flagged_still_scores_zero():
+    assert score_from_share(1.0, [0.2, 0.6, 1.0]) == 0.0
+    assert score_from_share(0.6, [0.2, 0.6, 1.0]) == pytest.approx(50.0)
 
 
 def test_without_a_benchmark_the_mapping_is_linear():
@@ -49,3 +64,10 @@ def test_without_a_benchmark_the_mapping_is_linear():
 def test_out_of_range_shares_are_clamped():
     assert score_from_share(-0.1, QUANTILES) == 100.0
     assert score_from_share(1.7, QUANTILES) == 0.0
+    assert score_from_share(-0.1) == 100.0
+    assert score_from_share(1.7) == 0.0
+
+
+def test_an_undefined_share_is_an_error_not_a_perfect_score():
+    with pytest.raises(ValueError, match="NaN"):
+        score_from_share(float("nan"), QUANTILES)
