@@ -3,7 +3,7 @@ the property that stops one defect being billed four times."""
 
 from __future__ import annotations
 
-from moses.models import Unit, Violation
+from moses.models import FunctionMass, Violation
 from moses.tablets import TABLETS, line_share, mass_share, tablet_of
 
 TEN_LINES = "".join(f"x{i} = {i}\n" for i in range(10))
@@ -42,15 +42,15 @@ def test_empty_population_is_not_measured():
     assert mass_share([_v(1, 5)], []) is None
 
 
-def test_mass_share_weights_units_by_mass():
-    units = [Unit(file="a.py", lines=(1,), mass=3.0), Unit(file="a.py", lines=(20,), mass=1.0)]
-    assert mass_share([_v(1, 10)], units) == 0.75
+def test_mass_share_weights_functions_by_mass():
+    masses = [FunctionMass(file="a.py", lines=(1,), mass=3.0), FunctionMass(file="a.py", lines=(20,), mass=1.0)]
+    assert mass_share([_v(1, 10)], masses) == 0.75
 
 
 def test_a_unit_is_flagged_through_any_of_its_members():
-    # A function with a folded helper is one unit with two def lines.
-    units = [Unit(file="a.py", lines=(1, 40), mass=2.0), Unit(file="a.py", lines=(60,), mass=2.0)]
-    assert mass_share([_v(40, 50)], units) == 0.5
+    # A function with a folded helper is one mass with two def lines.
+    masses = [FunctionMass(file="a.py", lines=(1, 40), mass=2.0), FunctionMass(file="a.py", lines=(60,), mass=2.0)]
+    assert mass_share([_v(40, 50)], masses) == 0.5
 
 
 def test_every_commandment_sits_on_exactly_one_tablet():

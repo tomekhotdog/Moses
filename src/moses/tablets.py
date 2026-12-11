@@ -11,14 +11,14 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
-from .models import SourceFile, Unit, Violation
+from .models import FunctionMass, SourceFile, Violation
 
 
 @dataclass(frozen=True)
 class Tablet:
     name: str
     commandments: tuple[int, ...]
-    by_mass: bool = False  # population is function Units weighted by mass, not lines
+    by_mass: bool = False  # population is functions weighted by mass, not lines
 
 
 TABLETS: tuple[Tablet, ...] = (
@@ -62,16 +62,16 @@ def line_share(violations: Iterable[Violation], population: Sequence[SourceFile]
     return flagged / total
 
 
-def mass_share(violations: Iterable[Violation], units: Sequence[Unit]) -> float | None:
-    """Mass of flagged Units over the mass of all Units; ``None`` when there is
-    no mass to share."""
-    total = sum(u.mass for u in units)
+def mass_share(violations: Iterable[Violation], masses: Sequence[FunctionMass]) -> float | None:
+    """Mass of the flagged functions over the mass of all functions; ``None``
+    when there is no mass to share."""
+    total = sum(m.mass for m in masses)
     if total == 0:
         return None
     spans = _spans_by_file(violations)
     flagged = sum(
-        u.mass
-        for u in units
-        if any(start <= line <= end for start, end in spans.get(u.file, ()) for line in u.lines)
+        m.mass
+        for m in masses
+        if any(start <= line <= end for start, end in spans.get(m.file, ()) for line in m.lines)
     )
     return flagged / total

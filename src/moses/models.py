@@ -123,10 +123,10 @@ def fingerprinted(violations: list[Violation]) -> list[Violation]:
 
 
 @dataclass(frozen=True)
-class Unit:
+class FunctionMass:
     """One weighted member of a by-mass population: a function, together with
     any helpers folded into it. ``lines`` holds the ``def`` line of each member;
-    the Unit is flagged when any of them lies inside a Violation's Span."""
+    it is flagged when any of them lies inside a Violation's Span."""
 
     file: str
     lines: tuple[int, ...]
