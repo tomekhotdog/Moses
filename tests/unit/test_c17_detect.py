@@ -64,6 +64,20 @@ def test_prose_and_code_shown_in_strings_are_not_flagged(make_codebase):
     assert _found(make_codebase, source) == []
 
 
+def test_examples_and_notes_that_happen_to_parse_are_not_flagged(make_codebase):
+    source = """
+        # {userinfo}@    (optional)
+        # {host}
+        X = 1
+        # "2005-07-29 15:48:00.590358-05"
+        # "2005-07-29 09:56:00-05"
+        Y = 2
+        # note: this
+        # todo: that
+    """
+    assert _found(make_codebase, source) == []
+
+
 def test_two_blocks_are_two_violations(make_codebase):
     source = """
         # a = 1

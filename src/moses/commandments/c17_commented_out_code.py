@@ -54,7 +54,9 @@ def _comment_runs(text: str, min_run: int) -> list[tuple[int, str]]:
     return runs
 
 
-def _largest_code_subrun(block_lines: list[str], min_run: int) -> tuple[int, str] | None:
+def _largest_code_subrun(
+    block_lines: list[str], min_run: int, is_code=None
+) -> tuple[int, str] | None:
     """Return (offset, code) of the largest contiguous parseable sub-block.
 
     Tries the widest windows first so a leading prose header is skipped.
@@ -64,7 +66,7 @@ def _largest_code_subrun(block_lines: list[str], min_run: int) -> tuple[int, str
         for offset in range(0, n - width + 1):
             window = block_lines[offset : offset + width]
             code = "\n".join(window)
-            if _parses_as_code(code):
+            if (is_code or _parses_as_code)(code):
                 return offset, code
     return None
 
@@ -82,6 +84,22 @@ def _parses_as_code(code: str) -> bool:
         return False
     # An empty module or pure expression of a bare name is likely prose.
     return bool(tree.body)
+
+
+def _does_something(statement: ast.stmt) -> bool:
+    """Not a bare value (``"2005-07-29"``, ``{host}``) or a bare annotation
+    (``note: this``): prose and examples parse as those."""
+    if isinstance(statement, ast.Expr):
+        return isinstance(statement.value, (ast.Call, ast.Await, ast.Yield, ast.YieldFrom))
+    if isinstance(statement, ast.AnnAssign):
+        return statement.value is not None
+    return True
+
+
+def _reads_as_code(code: str) -> bool:
+    """Stricter than ``_parses_as_code``, which the v2 score keeps: some
+    statement has to do something."""
+    return _parses_as_code(code) and any(_does_something(s) for s in ast.parse(code).body)
 
 
 def _comment_blocks(comments: tuple[Comment, ...]) -> list[list[Comment]]:
@@ -106,7 +124,7 @@ def _code_spans(source: SourceFile, min_run: int) -> list[tuple[int, int]]:
     """(first line, last line) of each stretch of commented-out code."""
     spans = []
     for block in _comment_blocks(source.comments):
-        found = _largest_code_subrun([_uncommented(c) for c in block], min_run)
+        found = _largest_code_subrun([_uncommented(c) for c in block], min_run, _reads_as_code)
         if found is not None:
             offset, code = found
             first = block[offset].line
