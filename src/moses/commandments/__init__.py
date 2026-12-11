@@ -41,6 +41,7 @@ from .c29_composition import Composition
 from .c30_pattern_parsimony import PatternParsimony
 from .c31_class_complexity import ClassComplexity
 from .c32_defensive_noise import DefensiveNoise
+from .c33_dead_code import DeadCode
 
 ALL_COMMANDMENTS: list = [
     DeepModules(),
@@ -78,6 +79,7 @@ ALL_COMMANDMENTS: list = [
 
 PREVIEW_COMMANDMENTS: list = [
     DefensiveNoise(),
+    DeadCode(),
 ]
 
 
