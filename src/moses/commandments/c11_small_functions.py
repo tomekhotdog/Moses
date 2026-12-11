@@ -77,5 +77,5 @@ class SmallFunctions(Commandment):
                 detail={"loc": f.non_blank_loc},
             )
             for f in funcs
-            if f.non_blank_loc > config.loc_budget
+            if f.non_blank_loc > config.violation_threshold
         ]

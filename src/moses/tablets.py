@@ -113,7 +113,8 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
 
     Source Tablets see the Codebase without its test files; the Tests Tablet
     sees all of it. A Tablet with no migrated Commandment is omitted. A
-    Commandment that raises is reported on its row and left out of the share.
+    Commandment that raises is reported on its row and left out of the share;
+    a Tablet none of whose Commandments could run is itself an ``error``.
     """
     source = codebase.without_tests()
     by_number = {c.number: c for c in ALL_COMMANDMENTS}
@@ -145,7 +146,10 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
         if not rows:
             continue
         result = TabletResult(name=tablet.name, commandments=rows)
-        if any(row["status"] == "measured" for row in rows):
+        statuses = {row["status"] for row in rows}
+        if "measured" not in statuses and "error" in statuses:
+            result.status = "error"
+        if "measured" in statuses:
             share = _share(tablet, found_here, view, masses)
             if share is not None:
                 result.status = "measured"

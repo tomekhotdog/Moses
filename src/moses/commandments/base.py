@@ -36,8 +36,13 @@ class Commandment(ABC):
     def evaluate(self, codebase, config) -> CommandmentResult: ...
 
     def detect(self, codebase, config):
-        """Every Violation in ``codebase``, or ``None`` when there is nothing to
-        look at."""
+        """Every Violation in ``codebase``.
+
+        A list, even an empty one, means the Commandment measured the code;
+        ``None`` means there was nothing to look at. Each Violation names a file
+        of ``codebase`` and spans the whole unit judged — for a function, from
+        its ``def`` line to its last line.
+        """
         return UNMIGRATED
 
     def not_measured(self) -> CommandmentResult:

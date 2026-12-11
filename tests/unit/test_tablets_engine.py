@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import io
+from dataclasses import replace
 
 from rich.console import Console
 
+from moses.commandments import ALL_COMMANDMENTS
 from moses.commandments.c11_small_functions import SmallFunctions
+from moses.config import Config
 from moses.engine import run
 from moses.report.terminal import render_terminal
+from moses.tablets import tablet_of
 
 LONG = "def long_one():\n" + "".join(f"    x{i} = {i}\n" for i in range(60)) + "    return x0\n"
 SHORT = "def short():\n    return 1\n"
@@ -70,10 +74,61 @@ def test_a_raising_detector_is_isolated(tmp_path, monkeypatch):
     rows = {c["number"]: c for t in verdict.tablets for c in t.commandments}
     assert rows[11]["status"] == "error"
     assert rows[11]["error"] == "RuntimeError: boom"
-    assert _complexity(verdict).status == "not_measured"
+    assert rows[11]["violation_count"] == 0
+    assert not [v for v in verdict.violations if v.commandment == 11]
     out = io.StringIO()
     render_terminal(verdict, Console(file=out, width=120))
     assert "#11 (error)" in out.getvalue()
+
+
+def test_a_tablet_none_of_whose_detectors_could_run_is_an_error(tmp_path, monkeypatch):
+    # No score is better than a perfect score computed from nothing.
+    def boom(self, codebase, config):
+        raise RuntimeError("boom")
+
+    for commandment in ALL_COMMANDMENTS:
+        if commandment.number in tablet_of(11).commandments:
+            monkeypatch.setattr(type(commandment), "detect", boom)
+    tablet = _complexity(run(_write(tmp_path, {"pkg/a.py": LONG})))
+    assert (tablet.status, tablet.flagged_share, tablet.score) == ("error", None, None)
+
+
+def test_the_detector_flags_on_the_violation_threshold(make_codebase):
+    codebase = make_codebase({"pkg/a.py": LONG})
+    lenient = SmallFunctions.RuleConfig(violation_threshold=100)
+    strict = SmallFunctions.RuleConfig(violation_threshold=30, loc_budget=100)
+    assert SmallFunctions().detect(codebase, lenient) == []
+    assert len(SmallFunctions().detect(codebase, strict)) == 1
+
+
+def test_clean_code_is_measured_and_scores_full_marks(tmp_path):
+    tablet = _complexity(run(_write(tmp_path, {"pkg/a.py": SHORT})))
+    assert (tablet.status, tablet.flagged_share, tablet.score) == ("measured", 0.0, 100.0)
+
+
+def test_a_tree_with_only_tests_has_no_complexity_to_measure(tmp_path):
+    tablet = _complexity(run(_write(tmp_path, {"tests/test_a.py": LONG.replace("long_one", "test_long")})))
+    assert (tablet.status, tablet.score) == ("not_measured", None)
+
+
+def test_a_tablet_with_every_commandment_disabled_is_left_out(tmp_path):
+    config = Config().with_overrides(disable=list(tablet_of(11).commandments))
+    verdict = run(_write(tmp_path, {"pkg/a.py": LONG}), config)
+    assert [t for t in verdict.tablets if t.name == "Complexity"] == []
+
+
+def test_a_verdict_without_tablets_keeps_the_v2_shape(tmp_path):
+    verdict = run(_write(tmp_path, {"pkg/a.py": SHORT}))
+    assert "v3" in verdict.to_dict()
+    assert "v3" not in replace(verdict, tablets=[]).to_dict()
+
+
+def test_a_long_closure_and_its_holder_are_charged_once(tmp_path):
+    body = "".join(f"        y{i} = {i}\n" for i in range(60))
+    source = "def outer():\n    def inner():\n" + body + "        return y0\n    return inner\n"
+    verdict = run(_write(tmp_path, {"pkg/a.py": source + "\n\n" + SHORT}))
+    assert sorted(v.symbol for v in verdict.violations if v.commandment == 11) == ["outer", "outer.inner"]
+    assert 0.0 < _complexity(verdict).flagged_share < 1.0
 
 
 def test_terminal_report_shows_the_tablet(tmp_path):
