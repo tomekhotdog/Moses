@@ -20,6 +20,9 @@
 #   MOSES_MAX_HOURS       float, wall-clock budget (0 = unlimited)
 #   MOSES_COOLDOWN        seconds to sleep between iterations
 #   MOSES_PYTHON          interpreter that runs Moses and the checker
+#                         (always with -P where the script is not a file: the
+#                         harness runs inside the target, whose own modules
+#                         must not shadow what Moses imports)
 
 set -euo pipefail
 
@@ -53,7 +56,7 @@ write_status() {
   # $1=phase  $2=before_score(optional)  $3=before_violations(optional)
   # A status-write failure (disk full, state dir gone) must never abort the
   # campaign — this is cosmetic; `|| true` keeps set -e from killing the run.
-  "${MOSES_PYTHON}" - "${STATUS}" "${iteration}" "${MAX_ITERATIONS}" "$1" "${2:-}" "${3:-}" <<'PY' || true
+  "${MOSES_PYTHON}" -P - "${STATUS}" "${iteration}" "${MAX_ITERATIONS}" "$1" "${2:-}" "${3:-}" <<'PY' || true
 import json, os, sys, time
 path, it, mx, phase, score, viol = sys.argv[1:7]
 data = {
@@ -81,7 +84,7 @@ PY
 
 cd "${WORKTREE}"
 
-TARGET_PATH="$("${MOSES_PYTHON}" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("target_path","src/"))' "${CAMPAIGN}")"
+TARGET_PATH="$("${MOSES_PYTHON}" -P -c 'import json,sys; print(json.load(open(sys.argv[1])).get("target_path","src/"))' "${CAMPAIGN}")"
 
 resolve_engine() {
   if [ "${ENGINE}" != "auto" ]; then echo "${ENGINE}"; return; fi
@@ -99,25 +102,25 @@ log "engine=${ENGINE} target=${TARGET_PATH} max_iter=${MAX_ITERATIONS} max_hours
 
 judge_into() {
   # $1 = output json path
-  "${MOSES_PYTHON}" -m moses judge "${TARGET_PATH}" --json "$1" --quiet || true
+  "${MOSES_PYTHON}" -P -m moses judge "${TARGET_PATH}" --json "$1" --quiet || true
 }
 
-score_of()  { "${MOSES_PYTHON}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["score"])' "$1"; }
-grade_of()  { "${MOSES_PYTHON}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["grade"])' "$1"; }
+score_of()  { "${MOSES_PYTHON}" -P -c 'import json,sys; print(json.load(open(sys.argv[1]))["score"])' "$1"; }
+grade_of()  { "${MOSES_PYTHON}" -P -c 'import json,sys; print(json.load(open(sys.argv[1]))["grade"])' "$1"; }
 viol_of()   {
-  "${MOSES_PYTHON}" - "$1" <<'PY'
+  "${MOSES_PYTHON}" -P - "$1" <<'PY'
 import json, sys
 v = json.load(open(sys.argv[1]))
 print(sum(len(c.get("violations", [])) for c in v["commandments"] if c.get("status") == "measured"))
 PY
 }
 measured_of() {
-  "${MOSES_PYTHON}" -c 'import json,sys; print(",".join(str(c["number"]) for c in json.load(open(sys.argv[1]))["commandments"] if c.get("status")=="measured"))' "$1"
+  "${MOSES_PYTHON}" -P -c 'import json,sys; print(",".join(str(c["number"]) for c in json.load(open(sys.argv[1]))["commandments"] if c.get("status")=="measured"))' "$1"
 }
 
 time_exceeded() {
   local now budget_s elapsed
-  budget_s="$("${MOSES_PYTHON}" -c "print(int(float('${MAX_HOURS}')*3600))")"
+  budget_s="$("${MOSES_PYTHON}" -P -c "print(int(float('${MAX_HOURS}')*3600))")"
   # A budget of 0 (from "0", "0.0", any zero form) means "no time limit".
   [ "${budget_s}" -le 0 ] && return 1
   now="$(date +%s)"

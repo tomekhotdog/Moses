@@ -203,3 +203,16 @@ def test_cli_reports_a_loop_error_in_one_line(temp_repo):
     missing = CliRunner().invoke(cli.main, ["loop", "status", "--worktree", str(temp_repo)])
     assert missing.exit_code == 1
     assert missing.output.startswith("Error: ")
+
+
+def test_worktree_mode_refuses_a_subdirectory_target(temp_repo):
+    # A worktree is of the whole repository: the campaign would judge the
+    # repository's `src/`, not the subdirectory's, and say nothing about it.
+    sub = temp_repo / "pkg"
+    sub.mkdir()
+    with pytest.raises(LoopError, match="repository root"):
+        loop_init(target=sub, target_path="src/")
+    assert not (temp_repo / "pkg-moses-loop").exists()
+    assert "moses/loop" not in subprocess.run(
+        ["git", "branch", "--list"], cwd=temp_repo, capture_output=True, text=True
+    ).stdout

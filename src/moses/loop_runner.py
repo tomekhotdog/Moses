@@ -195,6 +195,13 @@ def loop_init(
             )
         worktree = target
     else:
+        prefix = _git_ok(["rev-parse", "--show-prefix"], target)
+        if prefix:
+            raise LoopError(
+                f"{target} is inside a repository, not its root. A worktree holds the "
+                f"whole repository: run from the repository root with "
+                f"--target-path {prefix}{target_path}, or use --in-place here."
+            )
         branch = branch or f"moses/loop-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
         worktree = (
             Path(worktree_path).resolve()

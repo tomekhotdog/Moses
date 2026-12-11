@@ -138,3 +138,28 @@ def test_state_dir_is_invisible_to_git(inited_repo):
     # the campaign ledger must survive the first and never enter the second.
     assert _git_out(["status", "--porcelain"], inited_repo) == ""
     assert (inited_repo / ".moses" / "campaign.json").exists()
+
+
+def test_a_module_in_the_target_cannot_shadow_what_the_harness_imports(tmp_path):
+    # A foreign repository may well have a `json.py` or `types.py` at its root.
+    # The harness runs from there; its own Python must not pick those up, or
+    # the target's code runs and every judgement comes back empty.
+    repo = tmp_path / "proj"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "m.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+    (repo / "json.py").write_text("raise SystemExit('target code ran')\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.email", "t@t"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "t"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "init"], cwd=repo, check=True)
+    loop_init(target=repo, target_path="src/", in_place=True)
+
+    code = loop_run(worktree=repo, engine="none", max_iterations=1, max_hours=0.0, cooldown=0)
+
+    log = (repo / ".moses" / "loop.log").read_text(encoding="utf-8")
+    assert "target code ran" not in log, log
+    assert "judge produced no verdict" not in log, log
+    assert code == 0, log
+    status = json.loads((repo / ".moses" / "status.json").read_text(encoding="utf-8"))
+    assert status["phase"] == "done"
