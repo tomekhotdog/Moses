@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from pathlib import Path
 
 
@@ -38,6 +39,13 @@ class SourceFile:
         parts = Path(self.relpath).parts
         return "tests" in parts or "test" in parts
 
+    @cached_property
+    def non_blank_lines(self) -> frozenset[int]:
+        """1-based numbers of the lines that are not blank."""
+        return frozenset(
+            number for number, line in enumerate(self.text.splitlines(), start=1) if line.strip()
+        )
+
 
 @dataclass
 class Codebase:
@@ -58,6 +66,10 @@ class Codebase:
         if include_tests:
             return list(self.files)
         return [f for f in self.files if not f.is_test]
+
+    def without_tests(self) -> "Codebase":
+        """The same tree minus test files: the population of every source Tablet."""
+        return Codebase(root=self.root, files=[f for f in self.files if not f.is_test])
 
 
 @dataclass(frozen=True)
@@ -108,6 +120,17 @@ def fingerprinted(violations: list[Violation]) -> list[Violation]:
         digest = hashlib.sha1("\x1f".join(map(str, (*key, ordinal))).encode("utf-8")).hexdigest()
         stamped.append(replace(v, fingerprint=digest[:16]))
     return stamped
+
+
+@dataclass(frozen=True)
+class Unit:
+    """One weighted member of a by-mass population: a function, together with
+    any helpers folded into it. ``lines`` holds the ``def`` line of each member;
+    the Unit is flagged when any of them lies inside a Violation's Span."""
+
+    file: str
+    lines: tuple[int, ...]
+    mass: float
 
 
 @dataclass

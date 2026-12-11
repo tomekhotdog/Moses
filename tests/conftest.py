@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import os
+import textwrap
 from pathlib import Path
 
 import pytest
 
 from moses.loader import load_codebase
-from moses.models import Codebase
+from moses.models import Codebase, SourceFile
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -43,3 +44,20 @@ def _subprocesses_import_the_working_tree():
         os.environ.pop("PYTHONPATH", None)
     else:
         os.environ["PYTHONPATH"] = previous
+
+
+@pytest.fixture
+def make_codebase(tmp_path):
+    """Build a Codebase from ``{relpath: source}``; sources are dedented."""
+
+    def _make(files: dict[str, str]) -> Codebase:
+        sources = []
+        for relpath, text in files.items():
+            body = textwrap.dedent(text).lstrip("\n")
+            path = tmp_path / relpath
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding="utf-8")
+            sources.append(SourceFile(path=path, relpath=relpath, text=body))
+        return Codebase(root=tmp_path, files=sources)
+
+    return _make
