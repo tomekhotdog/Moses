@@ -13,14 +13,24 @@ Gaming note (accepted residuals, pinned in test_adversarial_gaming.py): the
 five clusters are a deterministic subset of an open-ended synonym space, so
 renaming off-cluster (fetch_ -> acquire_) or privatizing (_fetch_) dodges the
 rule; the LLM Judge is the backstop for name semantics.
+
+Score v3 (``detect``) flags the functions instead of counting clusters:
+``mixed_synonyms`` for each public function (not private, not a dunder, not
+nested in another function) whose verb belongs to a mixed cluster and is not
+the cluster's convention, the verb most public functions use (on a tie, the
+alphabetically first). The Span is the ``def`` statement, the symbol the
+function, the detail ``verb`` and ``convention``. ``None`` when no verb of
+any cluster is used.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp, is_dunder, is_private, iter_functions
+from collections import Counter
+
+from ..models import CommandmentResult, Violation
+from ._ast_helpers import clamp, def_span, is_closure, is_dunder, is_private, iter_functions
 from .base import Commandment
 
 NUMBER = 10
@@ -92,3 +102,34 @@ class OneNamePerConcept(Commandment):
             detail={"clusters_present": present, "clusters_mixed": mixed},
             violations=violations,
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        cluster_of = {verb: cluster for cluster in _SYNONYM_CLUSTERS for verb in cluster}
+        named = [
+            (f, f.name.split("_")[0])
+            for f in iter_functions(codebase)
+            if not (f.file.is_test or is_private(f.name) or is_dunder(f.name) or is_closure(f))
+        ]
+        named = [(f, verb) for f, verb in named if verb in cluster_of]
+        if not named:
+            return None
+        uses = Counter(verb for _f, verb in named)
+        found = []
+        for f, verb in named:
+            used = sorted(cluster_of[verb] & uses.keys())
+            convention = min(used, key=lambda other: (-uses[other], other))
+            if verb == convention:
+                continue
+            line, end_line = def_span(f.node)
+            found.append(
+                Violation(
+                    commandment=NUMBER,
+                    reason="mixed_synonyms",
+                    file=f.file.relpath,
+                    line=line,
+                    end_line=end_line,
+                    symbol=f.qualname or f.name,
+                    detail={"verb": verb, "convention": convention},
+                )
+            )
+        return sorted(found, key=lambda v: (v.file, v.line))
