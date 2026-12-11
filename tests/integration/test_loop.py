@@ -184,3 +184,22 @@ def test_in_place_refuses_a_dirty_tree(temp_repo):
     with pytest.raises(LoopError, match="clean working tree"):
         loop_init(target=temp_repo, in_place=True, target_path="src/")
     assert not (temp_repo / ".moses").exists()
+    exclude = temp_repo / ".git" / "info" / "exclude"
+    assert not exclude.exists() or ".moses" not in exclude.read_text(encoding="utf-8")
+
+
+def test_cli_reports_a_loop_error_in_one_line(temp_repo):
+    # A refusal is an expected outcome for the person at the terminal, not a
+    # crash: they should read the reason, not a traceback.
+    from click.testing import CliRunner
+
+    from moses import cli
+
+    (temp_repo / "wip.py").write_text("x = 1\n", encoding="utf-8")
+    refused = CliRunner().invoke(cli.main, ["loop", "init", str(temp_repo), "--in-place"])
+    assert refused.exit_code == 1
+    assert "Error: --in-place needs a clean working tree" in refused.output
+
+    missing = CliRunner().invoke(cli.main, ["loop", "status", "--worktree", str(temp_repo)])
+    assert missing.exit_code == 1
+    assert missing.output.startswith("Error: ")

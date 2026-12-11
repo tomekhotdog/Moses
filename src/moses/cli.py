@@ -92,7 +92,19 @@ def prompt(number: int) -> None:
     click.echo(prompt_for(number))
 
 
-@main.group()
+class _LoopGroup(click.Group):
+    """Reports a LoopError as a one-line CLI error, not a traceback."""
+
+    def invoke(self, ctx: click.Context):
+        from .loop_runner import LoopError
+
+        try:
+            return super().invoke(ctx)
+        except LoopError as exc:
+            raise click.ClickException(str(exc)) from exc
+
+
+@main.group(cls=_LoopGroup)
 def loop() -> None:
     """Autonomous improvement loop (RALPH harness)."""
 
