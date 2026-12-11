@@ -4,7 +4,7 @@ Per local var: (last_use_line − first_assign_line) / function_LOC. Mean.
 Curve: 100 − 200·max(0, M − 0.3).
 
 Score v3 (``detect``) flags the local instead of averaging:
-``declared_far_from_use`` for a variable bound in a function's body (not a
+``long_lived_local`` for a variable bound in a function's body (not a
 parameter, not declared ``global`` or ``nonlocal``) whose live range is over
 ``gap_budget`` statements: the statements that begin after its first
 binding, up to its last use. A use in a closure or a comprehension is a use
@@ -177,7 +177,7 @@ def _far_locals(f: FunctionInfo, config: RuleConfig) -> tuple[bool, list[Violati
             found.append(
                 Violation(
                     commandment=NUMBER,
-                    reason="declared_far_from_use",
+                    reason="long_lived_local",
                     file=f.file.relpath,
                     line=line,
                     end_line=end_line,

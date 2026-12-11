@@ -26,7 +26,7 @@ def _steps(count: int, indent: str = "    ") -> str:
 def test_a_local_live_past_the_budget_is_flagged_where_it_is_bound(make_codebase):
     source = "def report(rows):\n    header = title(rows)\n" + _steps(10) + "    return header\n"
     assert _run(NarrowScope, make_codebase, source) == [
-        ("declared_far_from_use", "report", 2, 2, {"name": "header", "live_range": 11})
+        ("long_lived_local", "report", 2, 2, {"name": "header", "live_range": 11})
     ]
 
 
