@@ -66,6 +66,21 @@ def render_terminal(verdict: Verdict, console: Console | None = None) -> None:
         )
     console.print(table)
 
+    if verdict.tablets:
+        tablets = Table(
+            title="Tablets (Score v3 preview)", show_header=True, header_style="bold", expand=True
+        )
+        tablets.add_column("Tablet")
+        tablets.add_column("Flagged", justify="right")
+        tablets.add_column("Score", justify="right")
+        tablets.add_column("Commandments")
+        for t in verdict.tablets:
+            flagged = "—" if t.flagged_share is None else f"{100 * t.flagged_share:.1f}%"
+            score = "—" if t.score is None else f"{t.score:.1f}"
+            rules = ", ".join(f"#{c['number']}" for c in t.commandments)
+            tablets.add_row(t.name, flagged, score, rules)
+        console.print(tablets)
+
     if verdict.hotspots:
         hs = Table(title="Hotspots", show_header=True, header_style="bold red", expand=True)
         hs.add_column("File")

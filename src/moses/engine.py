@@ -19,6 +19,7 @@ from .commandments.descriptions import DESCRIPTIONS
 from .config import Config
 from .loader import load_codebase
 from .models import Codebase, CommandmentResult, Verdict, grade_for
+from .tablets import judge_tablets
 
 HOTSPOT_LIMIT = 15
 
@@ -150,6 +151,8 @@ def run(root, config: Config | None = None) -> Verdict:
         "deep": config.deep,
     }
 
+    tablets, violations = judge_tablets(codebase, config)
+
     return Verdict(
         score=score,
         grade=grade,
@@ -157,4 +160,6 @@ def run(root, config: Config | None = None) -> Verdict:
         hotspots=hotspots,
         overview=overview,
         meta=meta,
+        tablets=tablets,
+        violations=violations,
     )

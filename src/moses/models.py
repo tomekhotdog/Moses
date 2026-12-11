@@ -173,6 +173,27 @@ class CommandmentResult:
 
 
 @dataclass
+class TabletResult:
+    """One Tablet's outcome: its FlaggedShare, its score, and a row per
+    Commandment that ran (number, status, flagged_share, violation_count)."""
+
+    name: str
+    status: str = "not_measured"
+    flagged_share: float | None = None
+    score: float | None = None
+    commandments: list[dict] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "status": self.status,
+            "flagged_share": None if self.flagged_share is None else round(self.flagged_share, 4),
+            "score": None if self.score is None else round(self.score, 2),
+            "commandments": self.commandments,
+        }
+
+
+@dataclass
 class Verdict:
     """The full result object for a single Moses run."""
 
@@ -182,10 +203,12 @@ class Verdict:
     hotspots: list[dict] = field(default_factory=list)
     overview: dict = field(default_factory=dict)
     meta: dict = field(default_factory=dict)
+    tablets: list[TabletResult] = field(default_factory=list)
+    violations: list[Violation] = field(default_factory=list)
     schema_version: int = 1
 
     def to_dict(self) -> dict:
-        return {
+        payload = {
             "schema_version": self.schema_version,
             "score": round(self.score, 2),
             "grade": self.grade,
@@ -194,6 +217,13 @@ class Verdict:
             "overview": self.overview,
             "meta": self.meta,
         }
+        if self.tablets:
+            # Score v3 preview: becomes the top level when the Score is flipped.
+            payload["v3"] = {
+                "tablets": [t.to_dict() for t in self.tablets],
+                "violations": [v.to_dict() for v in self.violations],
+            }
+        return payload
 
 
 # Grade thresholds: A >= 80, B >= 65, C >= 50, D >= 35, E >= 20, F < 20

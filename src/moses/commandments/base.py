@@ -7,6 +7,10 @@ from typing import ClassVar
 
 from ..models import CommandmentResult
 
+# Returned by ``detect`` on a rule not yet moved to Score v3. Removed, with
+# ``evaluate``, when the last rule has moved.
+UNMIGRATED = object()
+
 
 class Commandment(ABC):
     """Every rule subclasses this. Set ``number``, ``name``, ``RuleConfig``;
@@ -30,6 +34,11 @@ class Commandment(ABC):
 
     @abstractmethod
     def evaluate(self, codebase, config) -> CommandmentResult: ...
+
+    def detect(self, codebase, config):
+        """Every Violation in ``codebase``, or ``None`` when there is nothing to
+        look at."""
+        return UNMIGRATED
 
     def not_measured(self) -> CommandmentResult:
         """Early-exit result when the rule's population is empty."""

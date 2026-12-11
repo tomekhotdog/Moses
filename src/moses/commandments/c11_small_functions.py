@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, iter_functions, percentile
 from .base import Commandment
 
@@ -61,3 +61,21 @@ class SmallFunctions(Commandment):
             detail={"p95_loc": round(p95, 2), "function_count": len(funcs)},
             violations=violations,
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        funcs = list(iter_functions(codebase))
+        if not funcs:
+            return None
+        return [
+            Violation(
+                commandment=NUMBER,
+                reason="over_length",
+                file=f.file.relpath,
+                line=f.lineno,
+                end_line=f.node.end_lineno or f.lineno,
+                symbol=f.qualname or f.name,
+                detail={"loc": f.non_blank_loc},
+            )
+            for f in funcs
+            if f.non_blank_loc > config.loc_budget
+        ]

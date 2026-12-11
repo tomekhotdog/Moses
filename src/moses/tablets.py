@@ -11,7 +11,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
-from .models import FunctionMass, SourceFile, Violation
+from .commandments import ALL_COMMANDMENTS
+from .commandments._complexity import function_masses
+from .commandments.base import UNMIGRATED
+from .models import Codebase, FunctionMass, SourceFile, TabletResult, Violation, fingerprinted
+from .normalisation import score_from_share
 
 
 @dataclass(frozen=True)
@@ -80,3 +84,68 @@ def mass_share(violations: Iterable[Violation], masses: Sequence[FunctionMass]) 
         if any(start <= line <= end for start, end in spans.get(m.file, ()) for line in m.lines)
     )
     return flagged / total
+
+
+def _run_detector(commandment, view: Codebase, config) -> tuple[str, list[Violation]]:
+    rule_config = config.commandments.config_for(commandment.number) or commandment.RuleConfig()
+    try:
+        found = commandment.detect(view, rule_config)
+    except Exception:  # noqa: BLE001 - one bad rule must not crash the run
+        return "error", []
+    if found is UNMIGRATED:
+        return "unmigrated", []
+    if found is None:
+        return "not_measured", []
+    return "measured", list(found)
+
+
+def _share(tablet: Tablet, violations: list[Violation], view: Codebase, masses) -> float | None:
+    if tablet.by_mass:
+        return mass_share(violations, masses)
+    return line_share(violations, view.files)
+
+
+def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[Violation]]:
+    """Run every migrated, enabled Commandment and score its Tablet.
+
+    Source Tablets see the Codebase without its test files; the Tests Tablet
+    sees all of it. A Tablet with no migrated Commandment is omitted.
+    """
+    source = codebase.without_tests()
+    by_number = {c.number: c for c in ALL_COMMANDMENTS}
+    results: list[TabletResult] = []
+    violations: list[Violation] = []
+    for tablet in TABLETS:
+        view = codebase if tablet.name == "Tests" else source
+        masses = function_masses(view) if tablet.by_mass else None
+        rows: list[dict] = []
+        found_here: list[Violation] = []
+        for number in tablet.commandments:
+            commandment = by_number.get(number)
+            if commandment is None or not config.is_enabled(number):
+                continue
+            status, found = _run_detector(commandment, view, config)
+            if status == "unmigrated":
+                continue
+            share = _share(tablet, found, view, masses) if status == "measured" else None
+            rows.append(
+                {
+                    "number": number,
+                    "status": status,
+                    "flagged_share": None if share is None else round(share, 4),
+                    "violation_count": len(found),
+                }
+            )
+            found_here.extend(found)
+        if not rows:
+            continue
+        result = TabletResult(name=tablet.name, commandments=rows)
+        if any(row["status"] == "measured" for row in rows):
+            share = _share(tablet, found_here, view, masses)
+            if share is not None:
+                result.status = "measured"
+                result.flagged_share = share
+                result.score = score_from_share(share)
+        results.append(result)
+        violations.extend(found_here)
+    return results, fingerprinted(violations)
