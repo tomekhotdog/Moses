@@ -108,9 +108,10 @@ with suppressed Violations counted.
 
 ### Anti-gaming properties
 
-- **Helper folding.** #12 folds single-use private helpers into their caller
-  before applying its Budget; splitting a function to dodge the Budget gains
-  nothing.
+- **Helper folding.** #12 folds a private helper into the one function that
+  uses it (however often that function calls it) before applying its Budget,
+  and flags the helper along with the function; splitting a function to dodge
+  the Budget gains nothing.
 - **No test dilution.** Test code is scored only in the Tests Tablet.
 - **Counted suppression.** `# moses: ignore[C30]` removes a Violation from
   `score` but not from the Verdict or `strict_score`.
@@ -222,7 +223,7 @@ with an LLM judge.
 | Spread | No Commandment fires in under 5% or over 95% of Benchmark repositories; each Tablet score has an inter-quartile range of at least 30 points. |
 | Beats size | On within-question tier pairs of the AoC Stratum, Score pairwise accuracy exceeds a LOC-only baseline and still orders the tiers after controlling for LOC. |
 | Reformat invariance | Reformatting leaves every FlaggedShare within 1%. |
-| Helper-split invariance | Extracting a single-use private helper does not improve Complexity. |
+| Helper-split invariance | Extracting a private helper that only its caller uses does not improve Complexity. |
 | Injection | An injected smell lowers its own Tablet and moves no other by more than 1 point. |
 | Idioms | Framework idiom fixtures produce no ModuleDesign Violations. |
 | Convergent | Spearman ≥ 0.6 against `scb-check` erosion and clone ratio across the Benchmark. |

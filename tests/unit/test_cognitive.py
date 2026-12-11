@@ -74,6 +74,25 @@ def _fn(source: str):
         ("def f(x, y):\n    return 1 if x else (2 if y else 3)\n", 3),
         # a lambda nests: ternary at nesting 1
         ("def f():\n    return lambda x: 1 if x else 2\n", 2),
+        # a decorator factory: neither wrapper level is charged
+        ("""
+         def deco(arg):
+             def decorator(fn):
+                 def wrapper(*a):
+                     if arg:
+                         return None
+                     return fn(*a)
+                 return wrapper
+             return decorator
+         """, 1),
+        ('def f():\n    """Doc."""\n    def g(x):\n        if x:\n            return 1\n    return g\n', 1),
+        # a class starts a new scope: its methods begin at level 0
+        ("def f():\n    class C:\n        def m(self, x):\n            if x:\n                return 1\n    return C\n", 1),
+        # parentheses the tree can prove: an `or` under an `and` is its own run
+        ("def f(a, b, c, d):\n    return a and (b or c) and d\n", 2),
+        ("def f(a, b, c):\n    while a or b:\n        assert a and c\n", 3),
+        ("async def f(xs, p):\n    async with p:\n        async for x in xs:\n            if x:\n                return x\n", 3),
+        ("def f():\n    try:\n        g()\n    except* E:\n        pass\n", 1),
     ],
 )
 def test_cognitive(source, expected):

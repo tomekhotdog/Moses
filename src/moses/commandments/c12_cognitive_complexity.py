@@ -14,7 +14,7 @@ from radon.complexity import cc_visit
 
 from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, iter_functions, mean, parse_file
-from ._complexity import folded_functions
+from ._complexity import FoldedFunction, folded_functions
 from .base import Commandment
 
 NUMBER = 12
@@ -161,30 +161,48 @@ class LowCognitiveComplexity(Commandment):
         )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
-        found = []
+        found: list[Violation] = []
         measured = False
         for source in codebase.files:
             tree = parse_file(source)
             if tree is None:
                 continue
-            for group in folded_functions(tree):
+            for function in folded_functions(tree):
                 measured = True
-                if max(group.cognitive, group.cyclomatic) < config.violation_threshold:
-                    continue
-                root = group.root
-                found.append(
-                    Violation(
-                        commandment=NUMBER,
-                        reason="over_budget",
-                        file=source.relpath,
-                        line=root.lineno,
-                        end_line=root.end_lineno or root.lineno,
-                        symbol=group.qualname,
-                        detail={
-                            "cognitive": group.cognitive,
-                            "cyclomatic": group.cyclomatic,
-                            "folded_helpers": len(group.members) - 1,
-                        },
-                    )
-                )
+                if max(function.cognitive, function.cyclomatic) >= config.violation_threshold:
+                    found.extend(_violations(function, source.relpath))
         return found if measured else None
+
+
+def _violations(function: FoldedFunction, relpath: str) -> list[Violation]:
+    """One Violation for the function and one for each helper folded into it,
+    so the whole of an over-budget function is flagged however it was split."""
+    (_name, root), *helpers = function.members
+    found = [
+        Violation(
+            commandment=NUMBER,
+            reason="over_budget",
+            file=relpath,
+            line=root.lineno,
+            end_line=root.end_lineno or root.lineno,
+            symbol=function.qualname,
+            detail={
+                "cognitive": function.cognitive,
+                "cyclomatic": function.cyclomatic,
+                "folded_helpers": len(helpers),
+            },
+        )
+    ]
+    found.extend(
+        Violation(
+            commandment=NUMBER,
+            reason="folded_into_over_budget",
+            file=relpath,
+            line=helper.lineno,
+            end_line=helper.end_lineno or helper.lineno,
+            symbol=name,
+            detail={"folded_into": function.qualname},
+        )
+        for name, helper in helpers
+    )
+    return found

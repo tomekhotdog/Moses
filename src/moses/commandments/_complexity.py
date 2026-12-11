@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import ast
 import math
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterator
 
@@ -81,22 +81,16 @@ def def_lines(function: FunctionNode) -> tuple[int, ...]:
 
 
 def function_masses(codebase: Codebase) -> list[FunctionMass]:
-    """The Complexity Tablet's population: one FunctionMass per FoldedFunction,
-    with mass CC·√SLOC taken over the function and its folded helpers."""
+    """The Complexity Tablet's population: one FunctionMass per top-level
+    function or method, with mass CC·√SLOC."""
     masses = []
     for source in codebase.files:
         tree = parse_file(source)
         if tree is None:
             continue
-        for group in folded_functions(tree):
-            lines = sum(sloc(node, source) for node in group.members)
-            masses.append(
-                FunctionMass(
-                    file=source.relpath,
-                    lines=tuple(line for node in group.members for line in def_lines(node)),
-                    mass=group.cyclomatic * math.sqrt(lines),
-                )
-            )
+        for _name, node in top_level_defs(tree):
+            mass = cyclomatic(node) * math.sqrt(sloc(node, source))
+            masses.append(FunctionMass(file=source.relpath, lines=def_lines(node), mass=mass))
     return masses
 
 
@@ -111,35 +105,49 @@ def _is_elif(node: ast.If) -> bool:
     )
 
 
-def _operator_runs(node: ast.BoolOp) -> tuple[int, list[ast.expr]]:
-    """(runs of like operators in source order, the non-boolean operands).
-    ``a or b and c or d`` reads as three runs; so does a parenthesised
-    ``a and (b and c)``, which is why a nested BoolOp of the same operator
-    breaks the run."""
-    tokens: list[type | None] = []
-    operands: list[ast.expr] = []
+def _read_operators(boolop: ast.BoolOp, tokens: list[type], operands: list[ast.expr]) -> int:
+    """Append ``boolop``'s operators to ``tokens`` in source order and collect
+    its non-boolean operands. Returns the runs found in parenthesised operands,
+    which are read on their own."""
+    aside = 0
+    for index, value in enumerate(boolop.values):
+        if index:
+            tokens.append(type(boolop.op))
+        if not isinstance(value, ast.BoolOp):
+            operands.append(value)
+        elif isinstance(boolop.op, ast.Or) and isinstance(value.op, ast.And):
+            # `a or b and c`: precedence alone nests it, so it reads in line.
+            aside += _read_operators(value, tokens, operands)
+        else:
+            # Same operator, or an `or` under an `and`: only parentheses do that.
+            aside += _operator_runs(value, operands)
+    return aside
 
-    def walk(boolop: ast.BoolOp) -> None:
-        for index, value in enumerate(boolop.values):
-            if index:
-                tokens.append(type(boolop.op))
-            if not isinstance(value, ast.BoolOp):
-                operands.append(value)
-                continue
-            parenthesised = type(value.op) is type(boolop.op)
-            if parenthesised:
-                tokens.append(None)
-            walk(value)
-            if parenthesised:
-                tokens.append(None)
 
-    walk(node)
-    runs = sum(
-        1
-        for index, token in enumerate(tokens)
-        if token is not None and (index == 0 or tokens[index - 1] is not token)
+def _operator_runs(boolop: ast.BoolOp, operands: list[ast.expr]) -> int:
+    """Runs of like boolean operators, in source order: ``a or b and c or d``
+    reads as three. The syntax tree cannot tell ``x or (a and b) or y`` from the
+    same without parentheses, so that also reads as three."""
+    tokens: list[type] = []
+    aside = _read_operators(boolop, tokens, operands)
+    runs = sum(1 for index, token in enumerate(tokens) if index == 0 or tokens[index - 1] is not token)
+    return aside + runs
+
+
+_DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _is_wrapper(function: FunctionNode) -> bool:
+    """The decorator idiom: nothing but nested functions and ``return name``.
+    The inner function is the real body, so it is not charged for nesting."""
+    body = list(function.body)
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        body = body[1:]  # docstring
+    return any(isinstance(statement, _DEFS) for statement in body) and all(
+        isinstance(statement, _DEFS)
+        or (isinstance(statement, ast.Return) and isinstance(statement.value, ast.Name))
+        for statement in body
     )
-    return runs, operands
 
 
 class _Cognitive(ast.NodeVisitor):
@@ -149,6 +157,14 @@ class _Cognitive(ast.NodeVisitor):
     def __init__(self) -> None:
         self.score = 0
         self._nesting = 0
+        self._unnested: set[int] = set()  # functions that do not raise the level
+
+    def enter(self, function: FunctionNode) -> None:
+        """Score the body of ``function`` at the current level."""
+        if _is_wrapper(function):
+            self._unnested.update(id(s) for s in function.body if isinstance(s, _DEFS))
+        for statement in function.body:
+            self.visit(statement)
 
     def _nested(self, nodes) -> None:
         self._nesting += 1
@@ -214,47 +230,44 @@ class _Cognitive(ast.NodeVisitor):
         self._nested([node.test, node.body, node.orelse])
 
     def visit_BoolOp(self, node: ast.BoolOp) -> None:
-        runs, operands = _operator_runs(node)
-        self.score += runs
+        operands: list[ast.expr] = []
+        self.score += _operator_runs(node, operands)
         for operand in operands:
             self.visit(operand)
 
-    def _closure(self, node) -> None:
-        self._nesting += 1
-        self.generic_visit(node)
-        self._nesting -= 1
+    def _closure(self, node: FunctionNode) -> None:
+        raised = 0 if id(node) in self._unnested else 1
+        self._nesting += raised
+        for expression in (*node.decorator_list, node.args):
+            self.visit(expression)
+        self.enter(node)
+        self._nesting -= raised
 
     visit_FunctionDef = _closure
     visit_AsyncFunctionDef = _closure
-    visit_Lambda = _closure
 
+    def visit_Lambda(self, node: ast.Lambda) -> None:
+        self._nested([node.args, node.body])
 
-def _is_wrapper(function: FunctionNode) -> bool:
-    """The decorator idiom: nothing but nested functions and ``return name``.
-    Its inner function is the real body, so it is not charged for nesting."""
-    body = list(function.body)
-    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
-        body = body[1:]  # docstring
-    if len(body) < 2 or not isinstance(body[-1], ast.Return):
-        return False
-    return isinstance(body[-1].value, ast.Name) and all(
-        isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) for statement in body[:-1]
-    )
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        # A class starts a new scope to read: its methods begin at level 0.
+        self._unnested.update(id(s) for s in node.body if isinstance(s, _DEFS))
+        outer, self._nesting = self._nesting, 0
+        self.generic_visit(node)
+        self._nesting = outer
 
 
 def cognitive(function: FunctionNode) -> int:
     """Cognitive complexity of a function's body, its closures included.
 
-    Follows SonarSource's increments, with two departures: recursion is not
-    charged (it needs a call graph), and a ``match`` is one break however many
-    cases, which is how the specification treats ``switch``.
+    Follows SonarSource's increments. Known departures: recursion is not
+    charged (it needs a call graph); a ``match`` is one break however many
+    cases, as the specification treats ``switch``; a lambda nests, as the
+    specification says, though SonarSource's Python analyser does not; the
+    function's own decorators and defaults are not part of its body.
     """
     visitor = _Cognitive()
-    for statement in function.body:
-        if _is_wrapper(function) and not isinstance(statement, ast.Return):
-            visitor.generic_visit(statement)
-        else:
-            visitor.visit(statement)
+    visitor.enter(function)
     return visitor.score
 
 
@@ -291,21 +304,23 @@ def nesting_depth(function: FunctionNode) -> int:
 
 @dataclass(frozen=True)
 class FoldedFunction:
-    """A function together with the single-use private helpers folded into it.
-    ``members`` starts with the function itself."""
+    """A function judged together with the private helpers that only it uses.
+    ``members`` holds (qualified name, node) pairs, the function itself first."""
 
     qualname: str
-    root: FunctionNode
-    members: tuple[FunctionNode, ...]
+    members: tuple[tuple[str, FunctionNode], ...]
     cognitive: int
     cyclomatic: int
+
+
+_Key = tuple[str, str]  # (owning class or "", name)
 
 
 def _is_private(name: str) -> bool:
     return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
 
 
-def _reference(node: ast.AST, owner: str, defs: dict) -> tuple[str, str] | None:
+def _reference(node: ast.AST, owner: str, defs: dict[_Key, FunctionNode]) -> _Key | None:
     """The definition ``node`` refers to, if any: a bare name for a module-level
     function, ``self.x`` or ``cls.x`` for a method of the class ``owner``."""
     if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
@@ -321,68 +336,78 @@ def _reference(node: ast.AST, owner: str, defs: dict) -> tuple[str, str] | None:
     return key if key in defs else None
 
 
-def _walk_outside(node: ast.AST, skip: set[int]) -> Iterator[ast.AST]:
-    for child in ast.iter_child_nodes(node):
-        if id(child) in skip:
-            continue
-        yield child
-        yield from _walk_outside(child, skip)
+def _users(tree: ast.Module, defs: dict[_Key, FunctionNode]) -> dict[_Key, set[_Key | None]]:
+    """Who refers to each definition: the functions whose bodies name it, and
+    ``None`` for any reference outside a function body (module or class level,
+    a decorator, a default)."""
+    users: dict[_Key, set[_Key | None]] = defaultdict(set)
+    in_a_body: set[int] = set()
+    for key, function in defs.items():
+        for statement in function.body:
+            for node in ast.walk(statement):
+                in_a_body.add(id(node))
+                target = _reference(node, key[0], defs)
+                if target is not None and target != key:
+                    users[target].add(key)
+    for node in ast.walk(tree):
+        if id(node) not in in_a_body:
+            target = _reference(node, "", defs)
+            if target is not None:
+                users[target].add(None)
+    return users
 
 
-def _standalone(qualname: str, node: FunctionNode) -> FoldedFunction:
-    return FoldedFunction(qualname, node, (node,), cognitive(node), cyclomatic(node))
+def _hosts(defs: dict[_Key, FunctionNode], users: dict[_Key, set[_Key | None]]) -> dict[_Key, _Key]:
+    """The function each helper folds into: a private function all of whose
+    references come from one other function. Helpers that only use each other
+    have no host."""
+    hosts: dict[_Key, _Key] = {}
+    for key in defs:
+        (user, *others) = users.get(key) or (None,)
+        if _is_private(key[1]) and user is not None and not others:
+            hosts[key] = user
+
+    def loops(key: _Key) -> bool:
+        seen, current = {key}, hosts.get(key)
+        while current is not None and current not in seen:
+            seen.add(current)
+            current = hosts.get(current)
+        return current == key
+
+    return {key: host for key, host in hosts.items() if not loops(key)}
 
 
 def folded_functions(tree: ast.Module) -> list[FoldedFunction]:
     """Group each top-level function with the private helpers that only it
-    references. Splitting a function into single-use helpers leaves its group's
-    complexity, and its mass, where they were."""
+    uses, however often it calls them and however deep the chain. Splitting a
+    function into such helpers leaves its group's complexity where it was."""
     named = [(name.rpartition(".")[::2], name, node) for name, node in top_level_defs(tree)]
-    defs = {key: node for key, _name, node in named}  # a redefinition wins
-    references: Counter = Counter()
-    calls: dict = defaultdict(Counter)
-    for key, node in defs.items():
-        for sub in ast.walk(node):
-            target = _reference(sub, key[0], defs)
-            if target is not None and target != key:
-                references[target] += 1
-                calls[key][target] += 1
-    for sub in _walk_outside(tree, {id(node) for node in defs.values()}):
-        target = _reference(sub, "", defs)
-        if target is not None:
-            references[target] += 1
+    defs: dict[_Key, FunctionNode] = {key: node for key, _name, node in named}  # a redefinition wins
+    hosts = _hosts(defs, _users(tree, defs))
 
-    def helpers_of(key) -> list:
-        return [h for h in calls[key] if _is_private(h[1]) and references[h] == 1]
+    def root_of(key: _Key) -> _Key:
+        while key in hosts:
+            key = hosts[key]
+        return key
 
-    folded = {h for key in defs for h in helpers_of(key)}
-
-    def members_of(key, seen: set) -> list:
-        keys = [key]
-        for helper in helpers_of(key):
-            if helper not in seen:
-                seen.add(helper)
-                keys.extend(members_of(helper, seen))
-        return keys
-
-    groups = []
+    groups: dict[int, list[tuple[str, FunctionNode]]] = defaultdict(list)
     for key, name, node in named:
-        if defs[key] is not node:
-            groups.append(_standalone(name, node))  # shadowed by a redefinition
-            continue
-        if key in folded:
-            continue
-        nodes = tuple(defs[k] for k in members_of(key, {key}))
-        groups.append(
+        shadowed = defs[key] is not node
+        root = node if shadowed else defs[root_of(key)]
+        groups[id(root)].append((name, node))
+
+    folded = []
+    for _key, name, node in named:
+        if id(node) not in groups:
+            continue  # a helper, listed under the function it folds into
+        helpers = [pair for pair in groups[id(node)] if pair[1] is not node]
+        nodes = [node, *(helper for _name, helper in helpers)]
+        folded.append(
             FoldedFunction(
                 qualname=name,
-                root=node,
-                members=nodes,
-                cognitive=sum(cognitive(n) for n in nodes),
-                cyclomatic=sum(cyclomatic(n) for n in nodes) - (len(nodes) - 1),
+                members=((name, node), *helpers),
+                cognitive=sum(cognitive(member) for member in nodes),
+                cyclomatic=sum(cyclomatic(member) for member in nodes) - (len(nodes) - 1),
             )
         )
-    # Private helpers that only reference each other belong to no caller.
-    covered = {id(n) for g in groups for n in g.members}
-    groups.extend(_standalone(name, node) for _key, name, node in named if id(node) not in covered)
-    return groups
+    return folded

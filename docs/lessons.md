@@ -88,6 +88,29 @@ non-obvious things worth remembering.
   reduce cognitive load, and SonarSource's own spec treats switch/match this way.
   The residual incentive for the Loop to prefer `match` is deemed legitimate
   refactoring, unlike the old zero-cost blind spot (fixed 2026-07-03).
+- **[decision] Helper folding keys on "one user", not "one call", and lives in
+  #12 only (2026-12-11).** A private function folds into its caller when every
+  reference to it in the module comes from that one function's body; a second
+  call from the same function does not make it shared (otherwise `_h(a)` twice,
+  or a stray `alias = _h`, buys back everything a split gained). The folded
+  function's complexity is the sum of its members', each counted once. #12
+  flags the helpers as well as the root (`folded_into_over_budget`), so the
+  Complexity Tablet's population stays one **FunctionMass** per function for
+  every rule: folding the *masses* instead made a #11/#13/#14 Violation on a
+  helper flag its whole group and moved Moses' own share from 56% to 89%.
+  Known limits: references from other modules or from a subclass are not seen;
+  a reference outside any function body (decorator, default, module level)
+  keeps the helper standalone.
+- **[decision] Cognitive complexity follows the SonarSource specification, with
+  named departures (2026-12-11).** `with` does not nest, plain
+  `break`/`continue` are free, boolean operators count runs in source order,
+  loop/`try` `else` is +1, wrapper functions (the decorator idiom) and class
+  bodies do not charge nesting. Departures: recursion is not charged; `match`
+  is one break; a lambda nests (the specification says so, sonar-python does
+  not); `x or (a and b) or y` reads as three runs because the syntax tree does
+  not record the parentheses. This is `_complexity.cognitive`, used by #12's
+  `detect`; the v2 `_CognitiveVisitor` behind `evaluate` is unchanged until
+  the flip.
 - **[decision] C5's population is every non-private function via `iter_functions` —
   methods AND nested functions.** Methods were the point (a classes-only codebase
   must not turn C5 `not_measured` and drop out of the Score denominator — a loop
