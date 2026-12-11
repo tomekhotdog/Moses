@@ -20,18 +20,27 @@ def _run(rule_class, make_codebase, files, **config):
 # --- #5 -------------------------------------------------------------------
 
 
-def test_three_required_parameters_are_flagged_on_the_def_statement(make_codebase):
+def test_four_required_parameters_are_flagged_on_the_def_statement(make_codebase):
     source = """
         def ship(
             order,
             address,
             carrier,
+            insurer,
         ):
-            return carrier.send(order, address)
+            return carrier.send(order, address, insurer)
     """
     assert _run(PullComplexityDown, make_codebase, source) == [
-        ("too_many_required", "ship", 1, 5, {"required": 3})
+        ("too_many_required", "ship", 1, 6, {"required": 4})
     ]
+
+
+def test_three_required_parameters_are_within_the_budget(make_codebase):
+    # Clean code splits work into small functions of about three parameters:
+    # at a Budget of two, #5 ordered the Corpus pairs 2 right and 7 wrong.
+    source = "def ship(order, address, carrier):\n    return order\n"
+    assert _run(PullComplexityDown, make_codebase, source) == []
+    assert len(_run(PullComplexityDown, make_codebase, source.replace("carrier", "carrier, insurer"))) == 1
 
 
 def test_defaults_are_the_complexity_pulled_down(make_codebase):
@@ -42,6 +51,9 @@ def test_defaults_are_the_complexity_pulled_down(make_codebase):
                 return order, address, carrier, express
 
             def label(self, order, address, carrier, *, express):
+                return order, address, carrier, express
+
+            def stamp(self, order, address, carrier=None, *, express):
                 return order, address, carrier, express
     """
     assert _run(PullComplexityDown, make_codebase, source) == [
@@ -58,14 +70,14 @@ def test_the_budget_is_a_rule_config_field(make_codebase):
 def test_private_and_dunder_functions_are_not_the_public_surface(make_codebase):
     source = """
         class Money:
-            def __init__(self, amount, currency, rounding):
+            def __init__(self, amount, currency, rounding, scale):
                 self.amount = amount
 
-        def _convert(amount, currency, rate):
+        def _convert(amount, currency, rate, scale):
             return amount * rate
 
-        def convert(amount, currency, rate):
-            return _convert(amount, currency, rate)
+        def convert(amount, currency, rate, scale):
+            return _convert(amount, currency, rate, scale)
     """
     assert [symbol for _r, symbol, *_ in _run(PullComplexityDown, make_codebase, source)] == ["convert"]
 
@@ -75,11 +87,11 @@ def test_a_closure_is_called_by_its_own_function_not_by_a_caller(make_codebase):
     # nobody outside has to know them.
     source = """
         def ship(order):
-            def send(order, address, carrier):
+            def send(order, address, carrier, insurer):
                 return carrier, order, address
-            return send(order, order.address, order.carrier)
+            return send(order, order.address, order.carrier, None)
 
-        def label(order, address, carrier):
+        def label(order, address, carrier, insurer):
             return order
     """
     assert [symbol for _r, symbol, *_ in _run(PullComplexityDown, make_codebase, source)] == ["label"]
@@ -91,17 +103,17 @@ def test_an_override_repeats_the_signature_its_base_chose(make_codebase):
     files = {
         "ops/base.py": """
             class Operation:
-                def backwards(self, app, editor, state):
+                def backwards(self, app, editor, old, new):
                     raise NotImplementedError
         """,
         "ops/fields.py": """
             from .base import Operation
 
             class AddField(Operation):
-                def backwards(self, app, editor, state):
+                def backwards(self, app, editor, old, new):
                     return app
 
-                def forwards(self, app, editor, state):
+                def forwards(self, app, editor, old, new):
                     return app
         """,
     }
@@ -112,7 +124,7 @@ def test_an_override_repeats_the_signature_its_base_chose(make_codebase):
 
 
 def test_a_codebase_without_a_public_function_is_not_measured(make_codebase):
-    assert _run(PullComplexityDown, make_codebase, "def _f(a, b, c):\n    return a\n") is None
+    assert _run(PullComplexityDown, make_codebase, "def _f(a, b, c, d):\n    return a\n") is None
     assert _run(PullComplexityDown, make_codebase, "def f(a):\n    return a\n") == []
 
 

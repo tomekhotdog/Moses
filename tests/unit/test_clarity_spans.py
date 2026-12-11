@@ -19,7 +19,7 @@ from moses.tablets import statement_share
 _STEPS = "".join(f"    step{i} = work({i})\n" for i in range(11))
 
 CASES = {
-    "#5": (PullComplexityDown, "def ship(a, b, c): return a\n"),
+    "#5": (PullComplexityDown, "def ship(a, b, c, d): return a\n"),
     "#27": (DataOverPrimitives, "def ship(a) -> 'Order': return a\n"),
     "#10": (OneNamePerConcept, "def get_a(): return 1\ndef get_b(): return 1\ndef fetch_c(): return 1\n"),
     "#9 short": (MeaningfulNames, "def go(): return 1\n"),

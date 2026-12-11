@@ -47,9 +47,11 @@ NAME = "Pull complexity downward"
 class RuleConfig:
     budget: float = 1.0
     slope: float = 20.0
-    # Score v3: flagged above this many required parameters (``evaluate``
-    # lists a function at 3 or more).
-    required_budget: int = 2
+    # Score v3: flagged above this many required parameters, so at four or
+    # more (``evaluate`` lists a function at 3 or more). At 2, #5 ordered the
+    # Corpus pairs 2 right and 7 wrong: clean solutions split the work into
+    # functions of three parameters, where the primitive ones do it inline.
+    required_budget: int = 3
 
 
 class PullComplexityDown(Commandment):
