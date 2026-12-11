@@ -13,7 +13,7 @@
 
 ---
 
-### Task 1: The Loop runs under Moses' own interpreter
+### Task 1: The Loop runs under Moses' own interpreter ✅ `301d166`, `26771ef`
 **Depends on:** none
 
 **Files:**
@@ -114,7 +114,7 @@ git add src/moses/__main__.py src/moses/loop_runner.py src/moses/loop_template/r
 git commit -m "fix(loop): run the harness under Moses' own interpreter"
 ```
 
-### Task 2: The Loop hides its state directory from git
+### Task 2: The Loop hides its state directory from git ✅ `d9e51bb` + follow-ups (entry anchored at the repository root, glob characters escaped, exclude before copy, OSError → LoopError)
 **Depends on:** Task 1
 
 **Files:**
@@ -167,7 +167,7 @@ git add src/moses/loop_runner.py tests/integration/test_loop_harness.py
 git commit -m "fix(loop): exclude the state dir from git at init"
 ```
 
-### Task 3: `--in-place` refuses a dirty tree
+### Task 3: `--in-place` refuses a dirty tree ✅ `27cac94` + follow-up (the `loop` CLI group reports a LoopError in one line)
 **Depends on:** Task 2
 
 **Files:**
@@ -221,7 +221,7 @@ git add src/moses/loop_runner.py README.md tests/integration/test_loop.py
 git commit -m "fix(loop): refuse --in-place on a dirty working tree"
 ```
 
-### Task 4: Violation and Fingerprint
+### Task 4: Violation and Fingerprint ✅ `ae30e64`, `68562e1`
 **Depends on:** none (can run parallel with Tasks 1–3)
 
 **Files:**
@@ -349,12 +349,12 @@ git add src/moses/models.py tests/unit/test_violations.py
 git commit -m "feat(models): Violation with a line-shift-stable Fingerprint"
 ```
 
-### Task 5: FlaggedShare and the Tablet registry
+### Task 5: FlaggedShare and the Tablet registry ✅ `9d3b653` + follow-ups (`Unit` renamed `FunctionMass`; lines numbered as the parser does; Span validated)
 **Depends on:** Task 4
 
 **Files:**
 - Create: `src/moses/tablets.py`
-- Modify: `src/moses/models.py` (`SourceFile.non_blank_lines`, `Codebase.without_tests`, `Unit`)
+- Modify: `src/moses/models.py` (`SourceFile.non_blank_lines`, `Codebase.without_tests`, `FunctionMass`)
 - Modify: `tests/conftest.py` (`make_codebase`)
 - Test: `tests/unit/test_flagged_share.py`
 
@@ -386,7 +386,7 @@ the property that stops one defect being billed four times."""
 
 from __future__ import annotations
 
-from moses.models import Unit, Violation
+from moses.models import FunctionMass, Violation
 from moses.tablets import TABLETS, line_share, mass_share, tablet_of
 
 TEN_LINES = "".join(f"x{i} = {i}\n" for i in range(10))
@@ -426,13 +426,13 @@ def test_empty_population_is_not_measured():
 
 
 def test_mass_share_weights_units_by_mass():
-    units = [Unit(file="a.py", lines=(1,), mass=3.0), Unit(file="a.py", lines=(20,), mass=1.0)]
+    units = [FunctionMass(file="a.py", lines=(1,), mass=3.0), FunctionMass(file="a.py", lines=(20,), mass=1.0)]
     assert mass_share([_v(1, 10)], units) == 0.75
 
 
 def test_a_unit_is_flagged_through_any_of_its_members():
     # A function with a folded helper is one unit with two def lines.
-    units = [Unit(file="a.py", lines=(1, 40), mass=2.0), Unit(file="a.py", lines=(60,), mass=2.0)]
+    units = [FunctionMass(file="a.py", lines=(1, 40), mass=2.0), FunctionMass(file="a.py", lines=(60,), mass=2.0)]
     assert mass_share([_v(40, 50)], units) == 0.5
 
 
@@ -444,7 +444,7 @@ def test_every_commandment_sits_on_exactly_one_tablet():
 
 **Step 2: Run test to verify it fails**
 Run: `.venv/bin/python -m pytest tests/unit/test_flagged_share.py -q`
-Expected: FAIL — `ImportError: cannot import name 'Unit'`.
+Expected: FAIL — `ImportError: cannot import name 'FunctionMass'`.
 
 **Step 3: Write minimal implementation**
 
@@ -466,10 +466,10 @@ inside `Codebase` add:
 and after `fingerprinted` add:
 ```python
 @dataclass(frozen=True)
-class Unit:
+class FunctionMass:
     """One weighted member of a by-mass population: a function, together with
     any helpers folded into it. ``lines`` holds the ``def`` line of each member;
-    the Unit is flagged when any of them lies inside a Violation's Span."""
+    the FunctionMass is flagged when any of them lies inside a Violation's Span."""
 
     file: str
     lines: tuple[int, ...]
@@ -491,14 +491,14 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
-from .models import SourceFile, Unit, Violation
+from .models import SourceFile, FunctionMass, Violation
 
 
 @dataclass(frozen=True)
 class Tablet:
     name: str
     commandments: tuple[int, ...]
-    by_mass: bool = False  # population is function Units weighted by mass, not lines
+    by_mass: bool = False  # population is function FunctionMasses weighted by mass, not lines
 
 
 TABLETS: tuple[Tablet, ...] = (
@@ -542,8 +542,8 @@ def line_share(violations: Iterable[Violation], population: Sequence[SourceFile]
     return flagged / total
 
 
-def mass_share(violations: Iterable[Violation], units: Sequence[Unit]) -> float | None:
-    """Mass of flagged Units over the mass of all Units; ``None`` when there is
+def mass_share(violations: Iterable[Violation], units: Sequence[FunctionMass]) -> float | None:
+    """Mass of flagged FunctionMasses over the mass of all FunctionMasses; ``None`` when there is
     no mass to share."""
     total = sum(u.mass for u in units)
     if total == 0:
@@ -567,7 +567,7 @@ git add src/moses/tablets.py src/moses/models.py tests/conftest.py tests/unit/te
 git commit -m "feat(tablets): Tablet registry and FlaggedShare over a union of Spans"
 ```
 
-### Task 6: Normalisation
+### Task 6: Normalisation ✅ `b14b0c5`, `0d285fd`, follow-up (ties take their mid-rank, quantiles sorted, NaN raises — the code below is superseded by the committed module)
 **Depends on:** none (can run parallel with Tasks 1–5)
 
 **Files:**
@@ -694,7 +694,7 @@ git add src/moses/normalisation.py tests/unit/test_normalisation.py
 git commit -m "feat(normalisation): FlaggedShare to score via Benchmark quantiles"
 ```
 
-### Task 7: Complexity primitives — cyclomatic complexity and function Units
+### Task 7: Complexity primitives — cyclomatic complexity and function masses ✅ `8fcb6bf` + follow-ups (body-only count, wildcard arm, `sloc` moved to `_ast_helpers`, `def_lines`)
 **Depends on:** Task 5
 
 **Files:**
@@ -714,7 +714,7 @@ import textwrap
 
 import pytest
 
-from moses.commandments._complexity import cyclomatic, function_units, top_level_defs
+from moses.commandments._complexity import cyclomatic, function_masses, top_level_defs
 
 
 def _fn(source: str):
@@ -761,7 +761,7 @@ def test_top_level_defs_names_methods_and_skips_closures():
     assert [name for name, _ in top_level_defs(tree)] == ["outer", "A.m", "A.B.n", "conditional"]
 
 
-def test_function_units_carry_mass_and_ignore_blank_lines(make_codebase):
+def test_function_masses_carry_mass_and_ignore_blank_lines(make_codebase):
     codebase = make_codebase({
         "a.py": """
             def f(a):
@@ -772,7 +772,7 @@ def test_function_units_carry_mass_and_ignore_blank_lines(make_codebase):
                 return 2
         """,
     })
-    (unit,) = function_units(codebase)
+    (unit,) = function_masses(codebase)
     assert (unit.file, unit.lines) == ("a.py", (1,))
     assert unit.mass == pytest.approx(2 * math.sqrt(4))
 ```
@@ -795,7 +795,7 @@ import ast
 import math
 from typing import Iterator
 
-from ..models import Codebase, SourceFile, Unit
+from ..models import Codebase, SourceFile, FunctionMass
 from ._ast_helpers import FunctionNode, parse_file
 
 _DECISIONS = (
@@ -845,8 +845,8 @@ def sloc(node: ast.AST, source: SourceFile) -> int:
     return sum(1 for line in range(node.lineno, end + 1) if line in source.non_blank_lines)
 
 
-def function_units(codebase: Codebase) -> list[Unit]:
-    """The Complexity Tablet's population: one Unit per top-level function or
+def function_masses(codebase: Codebase) -> list[FunctionMass]:
+    """The Complexity Tablet's population: one FunctionMass per top-level function or
     method, with mass CC·√SLOC."""
     units = []
     for source in codebase.files:
@@ -855,7 +855,7 @@ def function_units(codebase: Codebase) -> list[Unit]:
             continue
         for _name, node in top_level_defs(tree):
             mass = cyclomatic(node) * math.sqrt(sloc(node, source))
-            units.append(Unit(file=source.relpath, lines=(node.lineno,), mass=mass))
+            units.append(FunctionMass(file=source.relpath, lines=(node.lineno,), mass=mass))
     return units
 ```
 
@@ -866,7 +866,7 @@ Expected: PASS (9 passed)
 **Step 5: Commit**
 ```bash
 git add src/moses/commandments/_complexity.py tests/unit/test_complexity_primitives.py
-git commit -m "feat(complexity): cyclomatic complexity and function Units"
+git commit -m "feat(complexity): cyclomatic complexity and function FunctionMasses"
 ```
 
 ### Task 8: Tracer bullet — #11 detects, the Verdict carries a Complexity Tablet
@@ -1051,9 +1051,9 @@ In `Verdict`, add the fields `tablets: list[TabletResult] = field(default_factor
 `src/moses/tablets.py` — extend the imports:
 ```python
 from .commandments import ALL_COMMANDMENTS
-from .commandments._complexity import function_units
+from .commandments._complexity import function_masses
 from .commandments.base import UNMIGRATED
-from .models import Codebase, SourceFile, TabletResult, Unit, Violation, fingerprinted
+from .models import Codebase, SourceFile, TabletResult, FunctionMass, Violation, fingerprinted
 from .normalisation import score_from_share
 ```
 and append:
@@ -1089,7 +1089,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
     violations: list[Violation] = []
     for tablet in TABLETS:
         view = codebase if tablet.name == "Tests" else source
-        units = function_units(view) if tablet.by_mass else None
+        units = function_masses(view) if tablet.by_mass else None
         rows: list[dict] = []
         found_here: list[Violation] = []
         for number in tablet.commandments:
@@ -1545,11 +1545,11 @@ class _Cognitive(ast.NodeVisitor):
     visit_Lambda = _closure
 
 
-def cognitive(node: ast.AST) -> int:
-    """Cognitive complexity of a function, its closures included."""
+def cognitive(function: FunctionNode) -> int:
+    """Cognitive complexity of a function's body, its closures included."""
     visitor = _Cognitive()
-    for child in ast.iter_child_nodes(node):
-        visitor.visit(child)
+    for statement in function.body:
+        visitor.visit(statement)
     return visitor.score
 ```
 
@@ -1567,12 +1567,12 @@ git commit -m "feat(complexity): SonarSource-correct cognitive complexity"
 **Depends on:** Tasks 8, 11
 
 **Files:**
-- Modify: `src/moses/commandments/_complexity.py` (`FoldGroup`, `fold_groups`, `function_units`)
+- Modify: `src/moses/commandments/_complexity.py` (`FoldedFunction`, `folded_functions`, `function_masses`)
 - Modify: `src/moses/commandments/c12_cognitive_complexity.py` (`detect`)
 - Create: `evals/validity/__init__.py`, `evals/validity/fixtures/helper_split/before.py`, `evals/validity/fixtures/helper_split/after.py`
 - Test: `tests/unit/test_helper_folding.py`
 
-**Why:** helper splitting is the best-documented way to game a complexity Budget. A private helper referenced exactly once is part of its caller: its complexity counts there, and the two form one Unit of mass.
+**Why:** helper splitting is the best-documented way to game a complexity Budget. A private helper referenced exactly once is part of its caller: its complexity counts there, and the two form one FunctionMass of mass.
 
 **Step 1: Write the failing test**
 
@@ -1659,7 +1659,7 @@ import ast
 import textwrap
 from pathlib import Path
 
-from moses.commandments._complexity import fold_groups
+from moses.commandments._complexity import folded_functions
 from moses.commandments.c12_cognitive_complexity import LowCognitiveComplexity
 from moses.engine import run
 
@@ -1667,7 +1667,7 @@ FIXTURES = Path(__file__).parent.parent.parent / "evals" / "validity" / "fixture
 
 
 def _groups(source: str):
-    return {g.qualname: g for g in fold_groups(ast.parse(textwrap.dedent(source)))}
+    return {g.qualname: g for g in folded_functions(ast.parse(textwrap.dedent(source)))}
 
 
 def _complexity_share(path: Path) -> float:
@@ -1770,7 +1770,7 @@ def test_detect_reports_the_folded_complexity_on_the_caller(make_codebase):
 
 **Step 2: Run test to verify it fails**
 Run: `.venv/bin/python -m pytest tests/unit/test_helper_folding.py -q`
-Expected: FAIL — `ImportError: cannot import name 'fold_groups'`.
+Expected: FAIL — `ImportError: cannot import name 'folded_functions'`.
 
 **Step 3: Write minimal implementation**
 
@@ -1782,7 +1782,7 @@ from dataclasses import dataclass
 and append:
 ```python
 @dataclass(frozen=True)
-class FoldGroup:
+class FoldedFunction:
     """A function together with the single-use private helpers folded into it.
     ``members`` starts with the function itself."""
 
@@ -1821,11 +1821,11 @@ def _walk_outside(node: ast.AST, skip: set[int]) -> Iterator[ast.AST]:
         yield from _walk_outside(child, skip)
 
 
-def _standalone(qualname: str, node: FunctionNode) -> FoldGroup:
-    return FoldGroup(qualname, node, (node,), cognitive(node), cyclomatic(node))
+def _standalone(qualname: str, node: FunctionNode) -> FoldedFunction:
+    return FoldedFunction(qualname, node, (node,), cognitive(node), cyclomatic(node))
 
 
-def fold_groups(tree: ast.Module) -> list[FoldGroup]:
+def folded_functions(tree: ast.Module) -> list[FoldedFunction]:
     """Group each top-level function with the private helpers that only it
     references. Splitting a function into single-use helpers leaves its group's
     complexity, and its mass, where they were."""
@@ -1866,7 +1866,7 @@ def fold_groups(tree: ast.Module) -> list[FoldGroup]:
             continue
         nodes = tuple(defs[k] for k in members_of(key, {key}))
         groups.append(
-            FoldGroup(
+            FoldedFunction(
                 qualname=name,
                 root=node,
                 members=nodes,
@@ -1879,33 +1879,33 @@ def fold_groups(tree: ast.Module) -> list[FoldGroup]:
     groups.extend(_standalone(name, node) for _key, name, node in named if id(node) not in covered)
     return groups
 ```
-Replace `function_units` with:
+Replace `function_masses` with:
 ```python
-def function_units(codebase: Codebase) -> list[Unit]:
-    """The Complexity Tablet's population: one Unit per FoldGroup, with mass
-    CC·√SLOC taken over the whole group."""
+def function_masses(codebase: Codebase) -> list[FunctionMass]:
+    """The Complexity Tablet's population: one FunctionMass per FoldedFunction,
+    with mass CC·√SLOC taken over the function and its folded helpers."""
     units = []
     for source in codebase.files:
         tree = parse_file(source)
         if tree is None:
             continue
-        for group in fold_groups(tree):
+        for group in folded_functions(tree):
             lines = sum(sloc(node, source) for node in group.members)
             units.append(
-                Unit(
+                FunctionMass(
                     file=source.relpath,
-                    lines=tuple(node.lineno for node in group.members),
+                    lines=tuple(line for node in group.members for line in def_lines(node)),
                     mass=group.cyclomatic * math.sqrt(lines),
                 )
             )
     return units
 ```
-`cognitive` must be defined above `fold_groups` in the file (it is, from Task 11).
+`cognitive` must be defined above `folded_functions` in the file (it is, from Task 11).
 
 `src/moses/commandments/c12_cognitive_complexity.py` — import `Violation` beside `CommandmentResult`, add
 ```python
 from ._ast_helpers import parse_file
-from ._complexity import fold_groups
+from ._complexity import folded_functions
 ```
 (merge `parse_file` into the existing `_ast_helpers` import) and add to `LowCognitiveComplexity`:
 ```python
@@ -1916,7 +1916,7 @@ from ._complexity import fold_groups
             tree = parse_file(source)
             if tree is None:
                 continue
-            for group in fold_groups(tree):
+            for group in folded_functions(tree):
                 measured = True
                 if max(group.cognitive, group.cyclomatic) < config.violation_threshold:
                     continue
@@ -1941,7 +1941,7 @@ from ._complexity import fold_groups
 
 **Step 4: Run tests to verify they pass**
 Run: `.venv/bin/python -m pytest tests -q`
-Expected: PASS. `test_function_units_carry_mass_and_ignore_blank_lines` from Task 7 still passes (a lone function is a group of one).
+Expected: PASS. `test_function_masses_carry_mass_and_ignore_blank_lines` from Task 7 still passes (a lone function is a group of one).
 
 Known limit, by design: #11 judges each function's own length, so a long but simple function can still be split under its Budget. Only #12 folds.
 
@@ -2571,7 +2571,7 @@ Written one at a time, each when the plan before it has produced its inputs.
 
 | Plan | Scope | Needs |
 |---|---|---|
-| 2. Remaining Tablets | `detect` for Duplication (#16 rebuilt as AST clone detection, #3, #4, #17), ErrorHandling (#18 broadened, #6 reworked, new #32), ModuleDesign (idiom exemptions, module-qualified class matching, #8 source roots), Clarity (mean-based rules to per-unit Budgets), Hygiene (#7 fixes, new #33 and #34), Tests (#26 as "module no test imports"). Injection and idiom checks join the ValiditySuite with each Tablet. | Plan 1's report: which criteria fail, and whether module-level script code needs its own Unit. |
+| 2. Remaining Tablets | `detect` for Duplication (#16 rebuilt as AST clone detection, #3, #4, #17), ErrorHandling (#18 broadened, #6 reworked, new #32), ModuleDesign (idiom exemptions, module-qualified class matching, #8 source roots), Clarity (mean-based rules to per-unit Budgets), Hygiene (#7 fixes, new #33 and #34), Tests (#26 as "module no test imports"). Injection and idiom checks join the ValiditySuite with each Tablet. | Plan 1's report: which criteria fail, and whether module-level script code needs its own FunctionMass. |
 | 3. Benchmark and the flip | 60–100 pinned repositories weighted to services; Budgets proposed from the pooled distribution; staleness signature; Score = mean of Tablets; schema version 2; remove `evaluate`, Weights, γ, `calibrate.py`; update reports, the Loop readers and Dashboard, `commandments.md`, README; `scb-check` convergence; ValiditySuite gated. | Every Tablet migrated. Permission to run `scb-check`. |
 | 4. The primitive | `moses.judge` / `moses.compare` / `Delta`; `moses compare` CLI and `--fail-under`; `[tool.moses]` discovery with unknown-key errors; Suppressions and `strict_score`; git-aware file discovery, generated-file and migration excludes, `skipped_files`; `CodeIndex` and the django-under-60-s target. | Fingerprints (plan 1). Can start in parallel with plan 2. |
 | 5. Pilot guide | Install from git, judge an unfamiliar open-source service, read the report, configure, compare before and after; a script that regenerates every output in the guide; an end-to-end test on a service-shaped fixture; LICENSE and package metadata. | Plans 3 and 4. |
