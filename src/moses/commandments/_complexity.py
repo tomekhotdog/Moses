@@ -130,7 +130,8 @@ def _operator_runs(boolop: ast.BoolOp, operands: list[ast.expr]) -> int:
     same without parentheses, so that also reads as three."""
     tokens: list[type] = []
     aside = _read_operators(boolop, tokens, operands)
-    runs = sum(1 for index, token in enumerate(tokens) if index == 0 or tokens[index - 1] is not token)
+    changes = sum(1 for before, after in zip(tokens, tokens[1:]) if before is not after)
+    runs = changes + 1 if tokens else 0
     return aside + runs
 
 
@@ -322,27 +323,28 @@ def _is_private(name: str) -> bool:
 
 def _reference(node: ast.AST, owner: str, defs: dict[_Key, FunctionNode]) -> _Key | None:
     """The definition ``node`` refers to, if any: a bare name for a module-level
-    function, ``self.x`` or ``cls.x`` for a method of the class ``owner``."""
+    function; ``self.x`` or ``cls.x`` for a method of the class ``owner``;
+    ``Name.x`` for a method of the class ``Name``."""
     if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
         key = ("", node.id)
-    elif (
-        isinstance(node, ast.Attribute)
-        and isinstance(node.value, ast.Name)
-        and node.value.id in ("self", "cls")
-    ):
-        key = (owner, node.attr)
+    elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        base = node.value.id
+        key = (owner, node.attr) if owner and base in ("self", "cls") else (base, node.attr)
     else:
         return None
     return key if key in defs else None
 
 
-def _users(tree: ast.Module, defs: dict[_Key, FunctionNode]) -> dict[_Key, set[_Key | None]]:
+_Named = list[tuple[_Key, str, FunctionNode]]
+
+
+def _users(tree: ast.Module, named: _Named, defs: dict[_Key, FunctionNode]) -> dict[_Key, set]:
     """Who refers to each definition: the functions whose bodies name it, and
     ``None`` for any reference outside a function body (module or class level,
     a decorator, a default)."""
-    users: dict[_Key, set[_Key | None]] = defaultdict(set)
+    users: dict[_Key, set[_Key | None]] = {key: set() for key in defs}
     in_a_body: set[int] = set()
-    for key, function in defs.items():
+    for key, _name, function in named:
         for statement in function.body:
             for node in ast.walk(statement):
                 in_a_body.add(id(node))
@@ -357,33 +359,68 @@ def _users(tree: ast.Module, defs: dict[_Key, FunctionNode]) -> dict[_Key, set[_
     return users
 
 
-def _hosts(defs: dict[_Key, FunctionNode], users: dict[_Key, set[_Key | None]]) -> dict[_Key, _Key]:
-    """The function each helper folds into: a private function all of whose
-    references come from one other function. Helpers that only use each other
-    have no host."""
-    hosts: dict[_Key, _Key] = {}
-    for key in defs:
-        (user, *others) = users.get(key) or (None,)
-        if _is_private(key[1]) and user is not None and not others:
-            hosts[key] = user
+def _entries(defs: dict[_Key, FunctionNode], users: dict[_Key, set]) -> set[_Key]:
+    """The functions a reader can arrive at from outside: public ones, ones
+    referenced outside any function body, and private ones nothing here uses
+    (another module, or a base class, may). Every function is reachable from
+    one: of private functions that only use each other, the first is an entry."""
+    uses: dict[_Key, list[_Key]] = defaultdict(list)
+    for target, by in users.items():
+        for user in by - {None}:
+            uses[user].append(target)
+    reached: set[_Key] = set()
 
-    def loops(key: _Key) -> bool:
-        seen, current = {key}, hosts.get(key)
-        while current is not None and current not in seen:
-            seen.add(current)
-            current = hosts.get(current)
-        return current == key
+    def reach(key: _Key) -> None:
+        pending = [key]
+        while pending:
+            current = pending.pop()
+            if current not in reached:
+                reached.add(current)
+                pending.extend(uses[current])
 
-    return {key: host for key, host in hosts.items() if not loops(key)}
+    entries = {
+        key for key in defs if not _is_private(key[1]) or None in users[key] or not users[key]
+    }
+    for key in entries:
+        reach(key)
+    for key in defs:  # in source order
+        if key not in reached:
+            entries.add(key)
+            reach(key)
+    return entries
+
+
+def _hosts(defs: dict[_Key, FunctionNode], users: dict[_Key, set]) -> dict[_Key, _Key]:
+    """The function each helper folds into: the nearest one that every use of
+    the helper passes through (its immediate dominator among the module's
+    references, counted from the entries)."""
+    entries = _entries(defs, users)
+    everything = set(defs)
+    through = {key: {key} if key in entries else everything for key in defs}
+    changed = True
+    while changed:
+        changed = False
+        for key in defs:
+            if key in entries:
+                continue
+            shared = set.intersection(*(through[user] for user in users[key]))
+            if through[key] != shared | {key}:
+                through[key] = shared | {key}
+                changed = True
+    return {
+        key: max(passed - {key}, key=lambda other: len(through[other]))
+        for key, passed in through.items()
+        if len(passed) > 1
+    }
 
 
 def folded_functions(tree: ast.Module) -> list[FoldedFunction]:
-    """Group each top-level function with the private helpers that only it
-    uses, however often it calls them and however deep the chain. Splitting a
-    function into such helpers leaves its group's complexity where it was."""
+    """Group each function with the private helpers used only on its behalf,
+    however often and however indirectly. Splitting a function into such
+    helpers leaves its complexity where it was."""
     named = [(name.rpartition(".")[::2], name, node) for name, node in top_level_defs(tree)]
-    defs: dict[_Key, FunctionNode] = {key: node for key, _name, node in named}  # a redefinition wins
-    hosts = _hosts(defs, _users(tree, defs))
+    defs = {key: node for key, _name, node in named}  # a redefinition wins
+    hosts = _hosts(defs, _users(tree, named, defs))
 
     def root_of(key: _Key) -> _Key:
         while key in hosts:

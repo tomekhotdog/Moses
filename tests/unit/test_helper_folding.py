@@ -7,11 +7,31 @@ import ast
 import textwrap
 from pathlib import Path
 
-from moses.commandments._complexity import folded_functions
+from moses.commandments._complexity import cognitive, cyclomatic, folded_functions
 from moses.commandments.c12_cognitive_complexity import LowCognitiveComplexity
 from moses.engine import run
 
 FIXTURES = Path(__file__).parent.parent.parent / "evals" / "validity" / "fixtures" / "helper_split"
+
+_PROPERTY = """
+class A:
+    @property
+    def v(self):
+        return self._read()
+
+    @v.setter
+    def v(self, value):
+        self._write(value)
+
+    def other(self):
+        return self._read()
+
+    def _read(self):
+        return 1
+
+    def _write(self, value):
+        pass
+"""
 
 
 def _folded(source: str):
@@ -167,8 +187,117 @@ def test_helpers_that_only_use_each_other_are_not_lost():
             return 1
         """
     )
-    assert sorted(folded) == ["_ping", "_pong"]
-    assert _member_names(folded["_pong"]) == ["_pong", "_extra"]
+    assert list(folded) == ["_ping"]
+    assert _member_names(folded["_ping"]) == ["_ping", "_pong", "_extra"]
+
+
+def test_a_helper_shared_by_two_helpers_of_one_function_folds_into_it():
+    # Every use of `_leaf` is on `root`'s behalf, though two functions name it.
+    folded = _folded(
+        """
+        def root(x):
+            return _left(x) + _right(x)
+
+        def _left(x):
+            return _leaf(x)
+
+        def _right(x):
+            return _leaf(x)
+
+        def _leaf(x):
+            return x
+        """
+    )
+    assert list(folded) == ["root"]
+
+
+def test_a_reference_back_into_the_group_does_not_break_it_up():
+    # A helper that calls its caller, or itself, is still only used by it.
+    folded = _folded(
+        """
+        def root(x):
+            return _a(x)
+
+        def _a(x):
+            return _b(x) if x else _a(x - 1)
+
+        def _b(x):
+            return _a(x) or root(x)
+        """
+    )
+    assert list(folded) == ["root"]
+
+
+def test_a_private_function_nothing_here_uses_keeps_its_own_helpers():
+    # It may be called from another module or by a base class, so what it
+    # shares with a second function really is shared.
+    folded = _folded(
+        """
+        def public(x):
+            return _shared(x)
+
+        def _hook(x):
+            return _shared(x) + _own(x)
+
+        def _shared(x):
+            return x
+
+        def _own(x):
+            return x
+        """
+    )
+    assert sorted(folded) == ["_hook", "_shared", "public"]
+    assert _member_names(folded["_hook"]) == ["_hook", "_own"]
+
+
+def test_methods_referenced_through_cls_or_the_class_name():
+    folded = _folded(
+        """
+        class A:
+            @classmethod
+            def build(cls):
+                return cls._make()
+
+            @classmethod
+            def _make(cls):
+                return 1
+
+            def run(self):
+                return A._step()
+
+            @staticmethod
+            def _step():
+                return 2
+
+            def _kept(self):
+                return 3
+
+        def outside():
+            return A._kept
+        """
+    )
+    assert sorted(folded) == ["A.build", "A.run", "outside"]
+    assert _member_names(folded["outside"]) == ["outside", "A._kept"]
+
+
+def test_self_in_a_module_function_is_not_a_reference_to_a_module_function():
+    folded = _folded(
+        """
+        def f(self):
+            return self._h()
+
+        def _h():
+            return 1
+        """
+    )
+    assert sorted(folded) == ["_h", "f"]
+
+
+def test_both_halves_of_a_property_count_as_users():
+    # The getter and the setter share a name; neither's references may be lost:
+    # `_read` is used by the getter and by `other`, so it stands alone.
+    names = [f.qualname for f in folded_functions(ast.parse(textwrap.dedent(_PROPERTY)))]
+    assert names == ["A.v", "A.v", "A.other", "A._read"]
 
 
 def test_every_piece_of_an_over_budget_function_is_flagged(make_codebase):
@@ -184,11 +313,17 @@ def test_every_piece_of_an_over_budget_function_is_flagged(make_codebase):
     assert all(v.detail == {"folded_into": "settle"} for v in found[1:])
 
 
-def test_folding_is_what_flags_the_split_version(make_codebase):
-    # Judged alone, no piece of the split function is over the Budget.
+def test_folding_is_what_flags_the_split_version():
+    # Judged alone, no piece of the split function reaches the Budget.
     tree = ast.parse((FIXTURES / "after.py").read_text(encoding="utf-8"))
     (settle,) = folded_functions(tree)
-    rule, config = LowCognitiveComplexity(), LowCognitiveComplexity.RuleConfig()
+    budget = LowCognitiveComplexity.RuleConfig().violation_threshold
     for _name, node in settle.members:
-        assert rule.detect(make_codebase({"one.py": ast.unparse(node)}), config) == []
-    assert settle.cognitive >= config.violation_threshold
+        assert max(cognitive(node), cyclomatic(node)) < budget
+    assert settle.cognitive >= budget
+
+
+def test_a_codebase_without_functions_is_not_measured(make_codebase):
+    rule, config = LowCognitiveComplexity(), LowCognitiveComplexity.RuleConfig()
+    assert rule.detect(make_codebase({"a.py": "X = 1\n", "b.py": "def broken(:\n"}), config) is None
+    assert rule.detect(make_codebase({"a.py": "def f():\n    return 1\n"}), config) == []

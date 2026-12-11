@@ -108,10 +108,11 @@ with suppressed Violations counted.
 
 ### Anti-gaming properties
 
-- **Helper folding.** #12 folds a private helper into the one function that
-  uses it (however often that function calls it) before applying its Budget,
-  and flags the helper along with the function; splitting a function to dodge
-  the Budget gains nothing.
+- **Helper folding.** #12 folds a private helper into the function on whose
+  behalf alone it is used (however often, however indirectly) before applying
+  its Budget, and flags the helper along with the function; splitting a
+  function into private helpers to dodge the Budget gains nothing. Public
+  helpers and helpers moved to another module are not folded.
 - **No test dilution.** Test code is scored only in the Tests Tablet.
 - **Counted suppression.** `# moses: ignore[C30]` removes a Violation from
   `score` but not from the Verdict or `strict_score`.

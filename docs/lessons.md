@@ -88,19 +88,28 @@ non-obvious things worth remembering.
   reduce cognitive load, and SonarSource's own spec treats switch/match this way.
   The residual incentive for the Loop to prefer `match` is deemed legitimate
   refactoring, unlike the old zero-cost blind spot (fixed 2026-07-03).
-- **[decision] Helper folding keys on "one user", not "one call", and lives in
-  #12 only (2026-12-11).** A private function folds into its caller when every
-  reference to it in the module comes from that one function's body; a second
-  call from the same function does not make it shared (otherwise `_h(a)` twice,
-  or a stray `alias = _h`, buys back everything a split gained). The folded
-  function's complexity is the sum of its members', each counted once. #12
-  flags the helpers as well as the root (`folded_into_over_budget`), so the
-  Complexity Tablet's population stays one **FunctionMass** per function for
-  every rule: folding the *masses* instead made a #11/#13/#14 Violation on a
-  helper flag its whole group and moved Moses' own share from 56% to 89%.
-  Known limits: references from other modules or from a subclass are not seen;
-  a reference outside any function body (decorator, default, module level)
-  keeps the helper standalone.
+- **[decision] Helper folding follows uses, not call counts, and lives in #12
+  only (2026-12-11).** A private function folds into the nearest function that
+  every use of it in the module passes through (its immediate dominator in the
+  module's reference graph, counted from the entries: public functions,
+  functions referenced outside any function body, and private functions
+  nothing in the module uses). So a helper called twice, shared by two helpers
+  of the same function, or caught in a cycle with them still folds; a helper
+  two entries reach independently stands alone. The folded function's
+  complexity is the sum of its members', each counted once. #12 flags the
+  helpers as well as the root (`folded_into_over_budget`), so the Complexity
+  Tablet's population stays one **FunctionMass** per function for every rule:
+  folding the *masses* instead made a #11/#13/#14 Violation on a helper flag
+  its whole group and moved Moses' own share from 56% to 89%.
+  Known limits, each of which un-folds a helper and so lowers #12: making the
+  helper public; a second entry that uses it (even a trivial or dead one); a
+  reference outside a function body (module alias, default argument,
+  decorator); moving it to another module; reaching a method through an
+  instance other than `self`. Folding stops the split an agent makes by
+  default, not one made to evade the rule. Rejected: counting a helper as
+  folded whenever it has one *caller* (un-folds on a second call from the same
+  function), and treating unused private functions as dead code (template
+  methods called by a base class in another module are common).
 - **[decision] Cognitive complexity follows the SonarSource specification, with
   named departures (2026-12-11).** `with` does not nest, plain
   `break`/`continue` are free, boolean operators count runs in source order,
