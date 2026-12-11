@@ -33,7 +33,7 @@ class SourceFile:
 
     @property
     def non_blank_loc(self) -> int:
-        return sum(1 for line in self.text.splitlines() if line.strip())
+        return len(self.non_blank_lines)
 
     @property
     def is_test(self) -> bool:
@@ -94,10 +94,10 @@ class Violation:
     suppressed: bool = False
 
     def __post_init__(self) -> None:
-        if self.end_line < self.line:
+        if not 1 <= self.line <= self.end_line:
             raise ValueError(
-                f"Span ends before it starts: #{self.commandment} {self.file}:"
-                f"{self.line}-{self.end_line}"
+                f"Span must run forward from line 1 or later: #{self.commandment} "
+                f"{self.file}:{self.line}-{self.end_line}"
             )
 
     def to_dict(self) -> dict:

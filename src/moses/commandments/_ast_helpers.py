@@ -1,5 +1,5 @@
 """Shared AST primitives. Commandment files import only from helper modules
-(`_ast_helpers`, `_import_graph`) + models.
+(`_ast_helpers`, `_complexity`, `_import_graph`) + models.
 
 The only shared toolkit: parse_file, iter_functions, FunctionInfo, the
 class-shape predicates (base_names, decorator_names, is_abstraction,
@@ -55,11 +55,10 @@ class FunctionInfo:
         return "." in self.qualname
 
 
-def _node_non_blank_loc(node: FunctionNode, source: SourceFile) -> int:
-    start = node.lineno
-    end = getattr(node, "end_lineno", node.lineno) or node.lineno
-    lines = source.text.splitlines()[start - 1 : end]
-    return sum(1 for line in lines if line.strip())
+def sloc(node: ast.AST, source: SourceFile) -> int:
+    """Non-blank lines spanned by ``node``."""
+    end = getattr(node, "end_lineno", None) or node.lineno
+    return sum(1 for line in range(node.lineno, end + 1) if line in source.non_blank_lines)
 
 
 def iter_functions(codebase: Codebase) -> Iterator[FunctionInfo]:
@@ -80,7 +79,7 @@ def _iter_functions_in_tree(tree: ast.Module, source: SourceFile) -> Iterator[Fu
                     file=source,
                     node=child,
                     name=child.name,
-                    non_blank_loc=_node_non_blank_loc(child, source),
+                    non_blank_loc=sloc(child, source),
                     qualname=qual,
                 )
                 yield from walk(child, f"{qual}.")

@@ -65,7 +65,11 @@ def line_share(violations: Iterable[Violation], population: Sequence[SourceFile]
 
 def mass_share(violations: Iterable[Violation], masses: Sequence[FunctionMass]) -> float | None:
     """Mass of the flagged functions over the mass of all functions; ``None``
-    when there is no mass to share."""
+    when there is no mass to share.
+
+    A function is flagged through its ``def`` line, so a Violation meant to
+    flag a function must span it whole, not only the offending lines inside.
+    """
     total = sum(m.mass for m in masses)
     if total == 0:
         return None

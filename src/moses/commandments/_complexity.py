@@ -11,8 +11,8 @@ import ast
 import math
 from typing import Iterator
 
-from ..models import Codebase, FunctionMass, SourceFile
-from ._ast_helpers import FunctionNode, parse_file
+from ..models import Codebase, FunctionMass
+from ._ast_helpers import FunctionNode, parse_file, sloc
 
 _DECISIONS = (
     ast.If,
@@ -51,7 +51,10 @@ def cyclomatic(function: FunctionNode) -> int:
 
 def top_level_defs(tree: ast.Module) -> Iterator[tuple[str, FunctionNode]]:
     """(qualified name, node) for every function and method that is not nested
-    inside another function. Closures belong to the function that holds them."""
+    inside another function. Closures belong to the function that holds them.
+
+    Unlike ``iter_functions`` this needs only a tree, and never yields closures.
+    """
 
     def walk(node: ast.AST, prefix: str) -> Iterator[tuple[str, FunctionNode]]:
         for child in ast.iter_child_nodes(node):
@@ -65,15 +68,19 @@ def top_level_defs(tree: ast.Module) -> Iterator[tuple[str, FunctionNode]]:
     yield from walk(tree, "")
 
 
-def sloc(node: ast.AST, source: SourceFile) -> int:
-    """Non-blank lines spanned by ``node``."""
-    end = getattr(node, "end_lineno", None) or node.lineno
-    return sum(1 for line in range(node.lineno, end + 1) if line in source.non_blank_lines)
+def def_lines(function: FunctionNode) -> tuple[int, ...]:
+    """The ``def`` line of a function and of every closure inside it, so a
+    Violation whose Span is a closure flags the function that holds it."""
+    return tuple(
+        node.lineno
+        for node in ast.walk(function)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    )
 
 
 def function_masses(codebase: Codebase) -> list[FunctionMass]:
-    """The Complexity Tablet's population: one FunctionMass per top-level function or
-    method, with mass CC·√SLOC."""
+    """The Complexity Tablet's population: one FunctionMass per top-level
+    function or method, with mass CC·√SLOC."""
     masses = []
     for source in codebase.files:
         tree = parse_file(source)
@@ -81,5 +88,5 @@ def function_masses(codebase: Codebase) -> list[FunctionMass]:
             continue
         for _name, node in top_level_defs(tree):
             mass = cyclomatic(node) * math.sqrt(sloc(node, source))
-            masses.append(FunctionMass(file=source.relpath, lines=(node.lineno,), mass=mass))
+            masses.append(FunctionMass(file=source.relpath, lines=def_lines(node), mass=mass))
     return masses

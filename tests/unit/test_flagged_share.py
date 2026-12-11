@@ -91,6 +91,8 @@ def test_a_span_running_past_the_file_costs_nothing_extra(make_codebase):
 def test_a_span_that_ends_before_it_starts_is_a_detector_bug():
     with pytest.raises(ValueError, match="Span"):
         _v(10, 9)
+    with pytest.raises(ValueError, match="Span"):
+        _v(0, 3)
 
 
 def test_every_commandment_sits_on_exactly_one_tablet():

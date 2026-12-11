@@ -100,3 +100,20 @@ def test_every_function_gets_its_own_mass_and_unparsable_files_are_skipped(make_
     masses = function_masses(codebase)
     assert [(m.file, m.lines) for m in masses] == [("a.py", (3,)), ("a.py", (6,))]
     assert [m.mass for m in masses] == [pytest.approx(1 * math.sqrt(2)), pytest.approx(2 * math.sqrt(4))]
+
+
+def test_a_closure_belongs_to_the_mass_of_the_function_that_holds_it(make_codebase):
+    # A Violation on the closure alone must still flag real mass.
+    codebase = make_codebase({
+        "a.py": """
+            def outer():
+                x = 1
+
+                def inner(a, b, c, d, e):
+                    return a
+
+                return inner
+        """,
+    })
+    (mass,) = function_masses(codebase)
+    assert mass.lines == (1, 4)
