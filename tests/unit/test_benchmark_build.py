@@ -102,7 +102,7 @@ def test_measure_records_shares_per_tablet_and_commandment(tmp_path):
     repo = Repo("demo", "https://example.com/demo.git", "a" * 40, "library", ".")
     entry = measure(repo, tmp_path)
     assert entry["name"] == "demo" and entry["sha"] == "a" * 40
-    assert entry["tablets"] == {"Complexity": 0.0}
+    assert entry["tablets"]["Complexity"] == 0.0
     assert entry["commandments"]["12"] == 0.0
 
 
@@ -139,13 +139,19 @@ def test_the_shipped_benchmark_is_the_one_the_recorded_metrics_give():
     assert complexity[0] < complexity[-1]
 
 
+def _complexity(judged):
+    results, _violations = judged
+    (tablet,) = [t for t in results if t.name == "Complexity"]
+    return tablet
+
+
 def test_tablets_and_commandments_are_scored_against_the_benchmark(make_codebase, monkeypatch):
     # The same FlaggedShare is the median of this Benchmark for the Tablet and
     # its best repository for #11: one share, two scores.
     long_body = "\n".join(f"    x{i} = {i}" for i in range(60))
     codebase = make_codebase({"a.py": f"def long():\n{long_body}\n\ndef short():\n    return 1\n"})
     monkeypatch.setattr(tablets, "load_benchmark", Benchmark)
-    (linear,), _violations = tablets.judge_tablets(codebase, Config())
+    linear = _complexity(tablets.judge_tablets(codebase, Config()))
     share = linear.flagged_share
     assert 0.5 < share < 1.0 and linear.score == pytest.approx(100 * (1 - share))
 
@@ -154,7 +160,7 @@ def test_tablets_and_commandments_are_scored_against_the_benchmark(make_codebase
         "commandments": {"11": [share, (1 + share) / 2]},
     }
     monkeypatch.setattr(tablets, "load_benchmark", lambda: Benchmark.from_table(table))
-    (result,), _violations = tablets.judge_tablets(codebase, Config())
+    result = _complexity(tablets.judge_tablets(codebase, Config()))
     scores = {row["number"]: row["score"] for row in result.commandments}
     assert result.score == pytest.approx(50.0)
     assert scores[11] == pytest.approx(95.0, abs=0.01)

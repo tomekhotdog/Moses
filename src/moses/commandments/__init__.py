@@ -2,6 +2,10 @@
 
 ``ALL_COMMANDMENTS`` holds one instance per implemented rule. Rules not present
 here are filled in by the engine as ``not_measured`` placeholders.
+
+``PREVIEW_COMMANDMENTS`` holds the rules minted for Score v3. They only detect:
+the Tablets judge them, and the v2 engine, its Weights and its reports never
+see them.
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ from .c28_program_to_interfaces import ProgramToInterfaces
 from .c29_composition import Composition
 from .c30_pattern_parsimony import PatternParsimony
 from .c31_class_complexity import ClassComplexity
+from .c32_defensive_noise import DefensiveNoise
 
 ALL_COMMANDMENTS: list = [
     DeepModules(),
@@ -68,6 +73,11 @@ ALL_COMMANDMENTS: list = [
     Composition(),
     PatternParsimony(),
     ClassComplexity(),
+]
+
+
+PREVIEW_COMMANDMENTS: list = [
+    DefensiveNoise(),
 ]
 
 

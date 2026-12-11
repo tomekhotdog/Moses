@@ -11,7 +11,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
-from .commandments import ALL_COMMANDMENTS
+from .commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
 from .commandments._complexity import function_masses
 from .commandments.base import UNMIGRATED
 from .models import Codebase, FunctionMass, SourceFile, TabletResult, Violation, fingerprinted
@@ -118,7 +118,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
     """
     benchmark = load_benchmark()
     source = codebase.without_tests()
-    by_number = {c.number: c for c in ALL_COMMANDMENTS}
+    by_number = {c.number: c for c in (*ALL_COMMANDMENTS, *PREVIEW_COMMANDMENTS)}
     results: list[TabletResult] = []
     violations: list[Violation] = []
     for tablet in TABLETS:
@@ -128,7 +128,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
         found_here: list[Violation] = []
         for number in tablet.commandments:
             commandment = by_number.get(number)
-            if commandment is None or not config.is_enabled(number):
+            if commandment is None or not config.detects(number):
                 continue
             status, found, error = _run_detector(commandment, view, config)
             if status == "unmigrated":

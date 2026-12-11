@@ -161,7 +161,7 @@ def test_reformat_invariance_passes_when_nothing_moves(tmp_path):
 
 def test_reformat_invariance_does_not_pass_on_nothing(tmp_path):
     assert reformat_invariance(tmp_path).passed is False
-    assert reformat_invariance(_corpus(tmp_path, [("X = 1\n", "Y = 2\n")])).passed is False
+    assert reformat_invariance(_corpus(tmp_path, [("\n", "\n\n")])).passed is False
 
 
 def test_a_check_that_raises_is_a_failure_and_the_rest_still_report():

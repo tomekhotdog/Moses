@@ -9,8 +9,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp, parse_file
+from ..models import CommandmentResult, Violation
+from ._ast_helpers import clamp, own_nodes, parse_file, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 18
@@ -32,6 +32,54 @@ def _is_empty_handler(handler: ast.ExceptHandler) -> bool:
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant):
         return stmt.value.value is Ellipsis
     return False
+
+
+_LOG_METHODS = frozenset(
+    {"debug", "info", "warning", "warn", "error", "exception", "critical", "log"}
+)
+_BROAD = frozenset({"Exception", "BaseException"})
+
+
+def _is_log_call(statement: ast.stmt) -> bool:
+    if not (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call)):
+        return False
+    func = statement.value.func
+    if isinstance(func, ast.Name):
+        return func.id == "print"
+    return isinstance(func, ast.Attribute) and func.attr in _LOG_METHODS
+
+
+def _returns_literal(statement: ast.stmt) -> bool:
+    """``return`` of nothing, a constant or an empty container: a stand-in
+    value the caller cannot tell from a real one."""
+    if not isinstance(statement, ast.Return):
+        return False
+    value = statement.value
+    if value is None or isinstance(value, ast.Constant):
+        return True
+    if isinstance(value, ast.Dict):
+        return not value.keys
+    return isinstance(value, (ast.List, ast.Tuple, ast.Set)) and not value.elts
+
+
+def _is_broad(handler: ast.ExceptHandler) -> bool:
+    caught = handler.type
+    if caught is None:
+        return True
+    names = caught.elts if isinstance(caught, ast.Tuple) else [caught]
+    return any(isinstance(name, ast.Name) and name.id in _BROAD for name in names)
+
+
+def _swallows(handler: ast.ExceptHandler) -> str | None:
+    """How ``handler`` makes the failure disappear, or ``None`` if it does not."""
+    if _is_empty_handler(handler):
+        return "empty_handler"
+    body = handler.body
+    if all(_is_log_call(s) or _returns_literal(s) for s in body):
+        return "returns_default" if any(_returns_literal(s) for s in body) else "only_logs"
+    if _is_broad(handler) and not any(isinstance(n, ast.Raise) for n in own_nodes(handler)):
+        return "broad_no_reraise"
+    return None
 
 
 class NoEmptyCatch(Commandment):
@@ -72,3 +120,26 @@ class NoEmptyCatch(Commandment):
             detail={"empty_handlers": len(violations), "loc": total_loc},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        found: list[Violation] = []
+        measured = False
+        for source in codebase.files:
+            tree = parse_file(source)
+            if tree is None:
+                continue
+            measured = True
+            for symbol, node in walk_with_symbol(tree):
+                reason = _swallows(node) if isinstance(node, ast.ExceptHandler) else None
+                if reason:
+                    found.append(
+                        Violation(
+                            commandment=NUMBER,
+                            reason=reason,
+                            file=source.relpath,
+                            line=node.lineno,
+                            end_line=node.end_lineno or node.lineno,
+                            symbol=symbol,
+                        )
+                    )
+        return sorted(found, key=lambda v: (v.file, v.line)) if measured else None

@@ -67,6 +67,11 @@ MVP_COMMANDMENTS: set[int] = {
 }
 
 
+# Judged by the Tablets although the v2 Score does not count them: #4 was never
+# promoted to the MVP set, and #32-#34 were minted for Score v3.
+PREVIEW_ONLY: frozenset[int] = frozenset({4, 32, 33, 34})
+
+
 def _to_jsonable(value):
     if isinstance(value, (set, frozenset)):
         return sorted(value)
@@ -149,6 +154,8 @@ class Config:
     """Runtime configuration for a Moses run."""
 
     enabled: set[int] = field(default_factory=lambda: set(MVP_COMMANDMENTS))
+    # Commandments only the Tablets judge; see PREVIEW_ONLY.
+    preview: set[int] = field(default_factory=lambda: set(PREVIEW_ONLY))
     excludes: list[str] = field(default_factory=list)
     deep: bool = False  # enables opt-in #20 mutation
     jscpd_path: str | None = None  # external duplication tool for #16
@@ -163,14 +170,20 @@ class Config:
             return False
         return True
 
+    def detects(self, number: int) -> bool:
+        """Whether the Tablets judge Commandment ``number``."""
+        return self.is_enabled(number) or number in self.preview
+
     @classmethod
     def from_file(cls, path: str | Path) -> "Config":
         data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
         cfg = cls()
         if "enabled" in data:
             cfg.enabled = set(int(n) for n in data["enabled"])
+            cfg.preview &= cfg.enabled  # an explicit list is the whole list
         if "disabled" in data:
             cfg.enabled -= set(int(n) for n in data["disabled"])
+            cfg.preview -= set(int(n) for n in data["disabled"])
         if "excludes" in data:
             cfg.excludes = list(data["excludes"])
         if "deep" in data:
@@ -195,6 +208,7 @@ class Config:
             enabled -= set(disable)
         return Config(
             enabled=enabled,
+            preview=self.preview - set(disable or []),
             excludes=self.excludes + list(exclude or []),
             deep=self.deep if deep is None else deep,
             jscpd_path=self.jscpd_path,

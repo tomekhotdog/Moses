@@ -32,8 +32,10 @@ class Commandment(ABC):
             if not isinstance(value, kind):
                 raise TypeError(f"{cls.__name__} must define {attr!r} as a {kind.__name__}")
 
-    @abstractmethod
-    def evaluate(self, codebase, config) -> CommandmentResult: ...
+    def evaluate(self, codebase, config) -> CommandmentResult:
+        """The v2 result. A Commandment minted for Score v3 has none: it only
+        detects, and the v2 engine never runs it."""
+        return self.not_measured()
 
     def detect(self, codebase, config):
         """Every Violation in ``codebase``.

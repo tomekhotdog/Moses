@@ -218,3 +218,33 @@ def percentile(values: list[float], q: float) -> float:
     high = min(low + 1, len(ordered) - 1)
     frac = rank - low
     return ordered[low] * (1 - frac) + ordered[high] * frac
+
+
+_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def walk_with_symbol(tree: ast.Module) -> Iterator[tuple[str, ast.AST]]:
+    """Every node under ``tree`` with the qualified name of the innermost
+    function, method or class around it ("" at module level). A definition is
+    yielded under its own name. Not in source order."""
+    pending: list[tuple[str, ast.AST]] = [("", tree)]
+    while pending:
+        symbol, node = pending.pop()
+        for child in ast.iter_child_nodes(node):
+            inner = symbol
+            if isinstance(child, _SCOPES):
+                inner = f"{symbol}.{child.name}" if symbol else child.name
+            yield inner, child
+            pending.append((inner, child))
+
+
+def own_nodes(block) -> Iterator[ast.AST]:
+    """The nodes in the body of ``block`` (a function, a handler, any node with
+    a ``body``) that belong to it and not to a function, lambda or class
+    defined inside it."""
+    pending: list[ast.AST] = list(block.body)
+    while pending:
+        node = pending.pop()
+        yield node
+        if not isinstance(node, (*_SCOPES, ast.Lambda)):
+            pending.extend(ast.iter_child_nodes(node))

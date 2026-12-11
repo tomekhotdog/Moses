@@ -10,8 +10,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp, is_private, iter_functions, mean
+from ..models import CommandmentResult, Violation
+from ._ast_helpers import clamp, is_private, iter_functions, mean, own_nodes
 from .base import Commandment
 
 NUMBER = 6
@@ -21,6 +21,8 @@ NAME = "Define errors out of existence"
 @dataclass(frozen=True)
 class RuleConfig:
     slope: float = 50.0
+    # Distinct exception types at which a function's callers have too much to handle.
+    raise_budget: int = 3
 
 
 def _raised_types(node) -> set[str]:
@@ -47,6 +49,29 @@ def _has_nullable_return_mix(node) -> bool:
             else:
                 returns_value = True
     return returns_value and returns_none
+
+
+def _own_raised_types(nodes: list[ast.AST]) -> set[str]:
+    types: set[str] = set()
+    for node in nodes:
+        exc = node.exc if isinstance(node, ast.Raise) else None
+        if isinstance(exc, ast.Call):
+            exc = exc.func
+        if isinstance(exc, ast.Name):
+            types.add(exc.id)
+        elif isinstance(exc, ast.Attribute):
+            types.add(exc.attr)
+    return types
+
+
+def _mixes_none_and_values(nodes: list[ast.AST]) -> bool:
+    """Some ``return`` gives a value and another gives None. A generator's bare
+    ``return`` only ends the stream."""
+    if any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in nodes):
+        return False
+    returned = [node.value for node in nodes if isinstance(node, ast.Return)]
+    nones = [v for v in returned if v is None or (isinstance(v, ast.Constant) and v.value is None)]
+    return bool(nones) and len(nones) < len(returned)
 
 
 class DefineErrorsOut(Commandment):
@@ -90,3 +115,30 @@ class DefineErrorsOut(Commandment):
             detail={"mean_failure_modes": round(m, 2), "function_count": len(scores)},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        functions = list(iter_functions(codebase))
+        if not functions:
+            return None
+        found = []
+        for f in functions:
+            nodes = list(own_nodes(f.node))
+            raised = _own_raised_types(nodes)
+            reasons: list[tuple[str, dict]] = []
+            if _mixes_none_and_values(nodes):
+                reasons.append(("mixed_none_return", {}))
+            if len(raised) >= config.raise_budget:
+                reasons.append(("wide_raise_surface", {"raises": sorted(raised)}))
+            found.extend(
+                Violation(
+                    commandment=NUMBER,
+                    reason=reason,
+                    file=f.file.relpath,
+                    line=f.lineno,
+                    end_line=f.node.end_lineno or f.lineno,
+                    symbol=f.qualname or f.name,
+                    detail=detail,
+                )
+                for reason, detail in reasons
+            )
+        return sorted(found, key=lambda v: (v.file, v.line))
