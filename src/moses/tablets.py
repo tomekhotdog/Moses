@@ -55,9 +55,10 @@ def line_share(violations: Iterable[Violation], population: Sequence[SourceFile]
     spans = _spans_by_file(violations)
     flagged = 0
     for f in population:
+        last = max(f.non_blank_lines, default=0)
         covered: set[int] = set()
         for start, end in spans.get(f.relpath, ()):
-            covered.update(range(start, end + 1))
+            covered.update(range(start, min(end, last) + 1))
         flagged += len(covered & f.non_blank_lines)
     return flagged / total
 

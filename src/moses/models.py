@@ -8,10 +8,14 @@ Fingerprint.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
+
+
+_NEWLINE = re.compile(r"\r\n|\r|\n")
 
 
 @dataclass
@@ -41,10 +45,11 @@ class SourceFile:
 
     @cached_property
     def non_blank_lines(self) -> frozenset[int]:
-        """1-based numbers of the lines that are not blank."""
-        return frozenset(
-            number for number, line in enumerate(self.text.splitlines(), start=1) if line.strip()
-        )
+        """1-based numbers of the lines that are not blank, numbered as the
+        parser numbers them: ``str.splitlines`` also breaks on form feeds and
+        Unicode separators, which would shift every Span after one."""
+        lines = _NEWLINE.split(self.text)
+        return frozenset(number for number, line in enumerate(lines, start=1) if line.strip())
 
 
 @dataclass
@@ -87,6 +92,13 @@ class Violation:
     detail: dict = field(default_factory=dict, compare=False)
     fingerprint: str = ""
     suppressed: bool = False
+
+    def __post_init__(self) -> None:
+        if self.end_line < self.line:
+            raise ValueError(
+                f"Span ends before it starts: #{self.commandment} {self.file}:"
+                f"{self.line}-{self.end_line}"
+            )
 
     def to_dict(self) -> dict:
         return {
