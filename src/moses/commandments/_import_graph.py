@@ -187,10 +187,12 @@ def rooted_module_name(relpath: str, roots: set[str], top: str = "") -> str:
 
 
 def rooted_modules(codebase) -> dict:
-    """Map each rooted module name to its SourceFile. When two files under
-    different roots claim one name, the first keeps it and the other goes by
-    its path, a name no import can spell: it stays in the graph, and nothing
-    is said to import it."""
+    """Map each rooted module name to its SourceFile. When two files claim one
+    name (under two roots, or ``a.py`` beside ``a/__init__.py``), the first
+    keeps it and the other goes by ``./`` and its path, ``.py`` and all: a
+    name no import can spell and no other file can claim, since a rooted
+    name holds no ``/`` and paths are unique. It stays in the graph, and
+    nothing is said to import it."""
     roots = source_roots(codebase)
     top = ""
     if OUTSIDE in roots:
@@ -200,7 +202,7 @@ def rooted_modules(codebase) -> dict:
     for source in codebase.files:
         name = rooted_module_name(source.relpath, roots, top)
         if name in modules:
-            name = source.relpath.replace("\\", "/")[:-3]
+            name = "./" + source.relpath.replace("\\", "/")
         modules[name] = source
     return modules
 
@@ -209,16 +211,24 @@ def is_package_file(source) -> bool:
     return source.relpath.replace("\\", "/").rpartition("/")[2] == "__init__.py"
 
 
-def absolute_module(imp: ast.ImportFrom, current: str, is_package: bool) -> str:
+def absolute_module(imp: ast.ImportFrom, current: str, is_package: bool) -> str | None:
     """The dotted name of the module ``imp`` imports from, as seen from the
     rooted module ``current``. A relative import climbs one package per dot;
-    inside a package's ``__init__`` the first dot is the package itself."""
+    inside a package's ``__init__`` the first dot is the package itself.
+
+    ``None`` for a relative import that climbs above the top package, which
+    Python refuses: it reaches no module, not a top-level one. A top-level
+    module that imports relatively shows that its directory is a namespace
+    package (one without ``__init__.py``, which is then its root): its dot
+    is that directory, and its siblings are top-level names."""
     if not imp.level:
         return imp.module or ""
     climb = imp.level - 1 if is_package else imp.level
     base = current.split(".") if current else []
-    base = base[: len(base) - climb] if len(base) >= climb else []
-    return ".".join(base + ([imp.module] if imp.module else []))
+    in_package = len(base) > 1 or is_package
+    if climb > len(base) or (climb == len(base) and in_package):
+        return None
+    return ".".join(base[: len(base) - climb] + ([imp.module] if imp.module else []))
 
 
 def _longest_known(name: str, known: set[str]) -> str | None:
@@ -237,6 +247,8 @@ def _rooted_targets(imp: ast.stmt, current: str, known: set[str], is_package: bo
         candidates = [alias.name for alias in imp.names]
     else:
         prefix = absolute_module(imp, current, is_package)
+        if prefix is None:
+            return set()
         candidates = [
             f"{prefix}.{alias.name}" if prefix and f"{prefix}.{alias.name}" in known else prefix
             for alias in imp.names

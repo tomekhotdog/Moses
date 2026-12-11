@@ -7,7 +7,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import ast
+
 from moses.commandments._import_graph import (
+    absolute_module,
     build_graph,
     build_rooted_graph,
     rooted_imports,
@@ -145,7 +148,17 @@ def test_two_modules_of_one_name_under_two_roots_both_stay_in_the_graph():
     graph = build_rooted_graph(codebase)
     assert len(graph) == 3
     assert graph["util"] == {"helper"}
-    assert graph["two/util"] == set()  # a name no import can spell
+    assert graph["./two/util.py"] == set()  # a name no import can spell
+
+
+def test_a_module_and_a_package_of_one_name_under_one_root_both_stay():
+    # `a.py` beside `a/__init__.py`: the second used to take the first's
+    # name again and drop it from the Codebase without a word.
+    for order in (["a/__init__.py", "a.py"], ["a.py", "a/__init__.py"]):
+        files = {relpath: "" for relpath in order}
+        modules = rooted_modules(_cb(files))
+        assert sorted(source.relpath for source in modules.values()) == ["a.py", "a/__init__.py"], order
+        assert modules["a"].relpath == order[0]
 
 
 def test_a_file_that_does_not_parse_is_a_module_without_imports():
@@ -182,3 +195,23 @@ def test_a_lone_init_file_judged_by_itself_is_named_after_its_directory():
         files=[SourceFile(path=Path("/work/src/requests/__init__.py"), relpath="__init__.py", text="")],
     )
     assert set(rooted_modules(codebase)) == {"requests"}
+
+
+def test_a_relative_import_above_the_top_package_reaches_nothing():
+    # Python refuses it ("beyond top-level package"); it must not land on a
+    # top-level module that happens to share the name.
+    def resolved(statement: str, current: str, is_package: bool = False):
+        return absolute_module(ast.parse(statement).body[0], current, is_package)
+
+    assert resolved("from . import x", "pkg.a") == "pkg"
+    assert resolved("from .. import x", "pkg.sub.a") == "pkg"
+    assert resolved("from .. import x", "pkg.a") is None
+    assert resolved("from ..b import y", "pkg.a") is None
+    assert resolved("from .. import x", "pkg", is_package=True) is None
+    assert resolved("from . import x", "pkg", is_package=True) == "pkg"
+    assert resolved("from ... import x", "pkg.a") is None
+    # a top-level module importing relatively lives in a namespace package
+    assert resolved("from .base import x", "fields") == "base"
+    assert resolved("from ..base import x", "fields") is None
+    codebase = _cb({"pkg/__init__.py": "", "pkg/a.py": "from ..b import y\nfrom .c import z\n", "pkg/c.py": "", "b.py": ""})
+    assert build_rooted_graph(codebase)["pkg.a"] == {"pkg.c"}
