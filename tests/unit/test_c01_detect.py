@@ -296,3 +296,43 @@ def test_a_new_public_method_of_a_subclass_is_still_surface(make_codebase):
         ("MemoryStore.flush", 2)
     ]
 
+
+PROTOCOL = """
+    from typing import Protocol
+
+
+    class SupportsClose(Protocol):
+        def close(self, force):
+            ...
+
+
+    class Resource:
+        def __init__(self, name):
+            self.name = name
+
+        def close(self, force):
+            self.closed = force
+
+
+    def close_all(things):
+        for thing in things:
+            thing.close(True)
+"""
+
+
+def test_a_protocol_is_a_contract_as_an_abstract_base_is(make_codebase):
+    # A Protocol's methods are declarations a class fills in, like abstract
+    # methods, and a class implements it by defining its methods without
+    # naming it: `typing`'s own example. Judged as an ABC is judged, the
+    # structural idiom costs no more surface than the nominal one.
+    found = _detect(make_codebase, {"a.py": PROTOCOL}, RuleConfig(depth_budget=100.0))
+    assert {v.symbol for v in found} == {"Resource.__init__", "close_all"}
+    assert found[0].detail["surface"] == 2 + 2
+
+
+def test_a_class_implements_a_protocol_only_with_all_of_its_methods(make_codebase):
+    # Guard: a `close` on a class that does not satisfy the Protocol is that
+    # class's own surface; a name shared by chance is not an implementation.
+    wider = PROTOCOL.replace("def close(self, force):\n            ...", "def close(self, force):\n            ...\n\n        def flush(self):\n            ...")
+    found = _detect(make_codebase, {"a.py": wider}, RuleConfig(depth_budget=100.0))
+    assert {v.symbol for v in found} == {"Resource.__init__", "Resource.close", "close_all"}

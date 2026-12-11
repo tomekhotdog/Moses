@@ -25,7 +25,10 @@ module's size (httpx's 2,000-line client, fastapi's 5,000-line
 - a method that implements or overrides a method of a class of the Codebase
   above its own adds nothing either: its signature is the contract's, counted
   once, in the contract's module (an exception hierarchy, the implementations
-  of a store). A method the subclass adds is surface;
+  of a store). A method the subclass adds is surface. A ``Protocol`` is
+  judged as an abstract base is: its methods are declarations, and a class
+  that defines all of them implements it without naming it (``typing``'s
+  own idiom), so its versions of them add nothing;
 - a module with no public function is not judged, and ``None`` is returned
   when no module is.
 
@@ -43,6 +46,7 @@ from dataclasses import dataclass
 from ..models import CommandmentResult, Violation
 from ._class_index import ClassIndex
 from ._ast_helpers import (
+    base_names,
     clamp,
     decorator_names,
     def_span,
@@ -142,11 +146,35 @@ def _surface_defs(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.Asy
     return found
 
 
-def _contract_free_defs(tree: ast.Module, source, index: ClassIndex):
-    """``_surface_defs`` less the methods that implement or override a method
-    of a class of the Codebase above their own: their signature is the
-    contract's, and the contract's module counts it, once."""
-    return [(symbol, node) for symbol, node in _surface_defs(tree) if not index.overrides(source, symbol)]
+def _method_names(cls: ast.ClassDef) -> frozenset[str]:
+    return frozenset(member.name for member in cls.body if isinstance(member, _DEFS))
+
+
+def _protocols(index: ClassIndex) -> list[frozenset[str]]:
+    """The method names of each ``Protocol`` of the Codebase that has any."""
+    found = (_method_names(entry.node) for entry in index.classes if "Protocol" in base_names(entry.node))
+    return [names for names in found if names]
+
+
+def _contract_free_defs(tree: ast.Module, source, index: ClassIndex, protocols: list[frozenset[str]]):
+    """``_surface_defs`` less the methods whose signature a contract of the
+    Codebase chose: one that implements or overrides a method of a class
+    above its own (counted once, in the contract's module), and, as for an
+    abstract base, a Protocol's own methods and the methods of a class that
+    implements a Protocol by defining all of them."""
+    kept = []
+    for symbol, node in _surface_defs(tree):
+        owner, _, name = symbol.rpartition(".")
+        key = index.defined(source, owner) if owner else None
+        cls = index.get(key).node if key is not None else None
+        if cls is not None:
+            if index.overrides(source, symbol) or "Protocol" in base_names(cls):
+                continue
+            methods = _method_names(cls)
+            if any(name in protocol and protocol <= methods for protocol in protocols):
+                continue
+        kept.append((symbol, node))
+    return kept
 
 
 def _public_surface(defs) -> int:
@@ -200,11 +228,12 @@ class DeepModules(Commandment):
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         index = ClassIndex.of(codebase)
+        protocols = _protocols(index)
         found = []
         judged = False
         for source in codebase.files:
             tree = parse_file(source)
-            defs = _contract_free_defs(tree, source, index) if tree is not None else []
+            defs = _contract_free_defs(tree, source, index, protocols) if tree is not None else []
             surface = _public_surface(defs)
             if not surface:
                 continue
