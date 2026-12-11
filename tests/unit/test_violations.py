@@ -61,3 +61,9 @@ def test_fingerprint_is_sixteen_hex_characters():
     # Stored in baselines once a ratchet exists, so the format is a contract.
     fingerprint = fingerprinted([_v(10)])[0].fingerprint
     assert len(fingerprint) == 16 and set(fingerprint) <= set("0123456789abcdef")
+
+
+def test_a_column_names_one_statement_of_the_span_s_line_and_is_reported():
+    v = Violation(commandment=25, reason="r", file="a.py", line=2, end_line=2, column=6)
+    assert v.to_dict()["column"] == 6
+    assert "column" not in _v(2).to_dict()

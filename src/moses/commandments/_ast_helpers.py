@@ -94,6 +94,26 @@ def statement_lines(source: SourceFile) -> list[tuple[int, int]]:
     return cached
 
 
+def statement_columns(source: SourceFile) -> list[int]:
+    """The column each statement of ``statement_lines(source)`` begins at,
+    in the same order: statements sharing their lines are ordered by
+    column. Memoised on the SourceFile."""
+    cached = getattr(source, "_moses_statement_columns", None)
+    if cached is None:
+        tree = parse_file(source)
+        nodes = ast.walk(tree) if tree is not None else ()
+        cached = [
+            column
+            for *_lines, column in sorted(
+                (*_own_lines(node), node.col_offset)
+                for node in nodes
+                if isinstance(node, ast.stmt) and not is_string_statement(node)
+            )
+        ]
+        source._moses_statement_columns = cached  # type: ignore[attr-defined]
+    return cached
+
+
 def sloc(node: ast.AST, source: SourceFile) -> int:
     """Non-blank lines spanned by ``node``."""
     end = getattr(node, "end_lineno", None) or node.lineno
@@ -428,3 +448,22 @@ def scope_names(function: FunctionNode) -> list[ast.Name]:
             found.append(node)
         pending.extend((child, hidden) for child in ast.iter_child_nodes(node))
     return found
+
+
+def binding_statements(source: SourceFile) -> dict[int, ast.stmt]:
+    """For each name bound in ``source`` (a ``Name`` in a store context, by
+    id), the innermost statement binding it. Memoised on the SourceFile."""
+    cached = getattr(source, "_moses_binding_statements", None)
+    if cached is None:
+        cached = {}
+        tree = parse_file(source)
+        pending: list[tuple[ast.AST, ast.stmt | None]] = [(tree, None)] if tree is not None else []
+        while pending:
+            node, statement = pending.pop()
+            if isinstance(node, ast.stmt):
+                statement = node
+            elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and statement is not None:
+                cached[id(node)] = statement
+            pending.extend((child, statement) for child in ast.iter_child_nodes(node))
+        source._moses_binding_statements = cached  # type: ignore[attr-defined]
+    return cached

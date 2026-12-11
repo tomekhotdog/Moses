@@ -112,6 +112,7 @@ class PullComplexityDown(Commandment):
                         end_line=end_line,
                         symbol=f.qualname or f.name,
                         detail={"required": required},
+                        column=f.node.col_offset,
                     )
                 )
         return sorted(found, key=lambda v: (v.file, v.line)) if judged else None

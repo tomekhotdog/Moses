@@ -119,7 +119,12 @@ class Codebase:
 class Violation:
     """One located breach of a Commandment. ``line``..``end_line`` is its Span:
     the unit the detector judged (a line, a function, a class, a module).
-    ``detail`` is diagnostic only: it takes no part in equality or hashing."""
+    ``detail`` is diagnostic only: it takes no part in equality or hashing.
+
+    ``column``, when given, says the Span is one statement: the one beginning
+    at ``line`` and ``column``. Lines alone cannot tell apart the statements
+    that share one (``if ready: send()``), and a smell of one of them must not
+    flag the other."""
 
     commandment: int
     reason: str
@@ -130,6 +135,7 @@ class Violation:
     detail: dict = field(default_factory=dict, compare=False)
     fingerprint: str = ""
     suppressed: bool = False
+    column: int | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         if not 1 <= self.line <= self.end_line:
@@ -137,6 +143,8 @@ class Violation:
                 f"Span must run forward from line 1 or later: #{self.commandment} "
                 f"{self.file}:{self.line}-{self.end_line}"
             )
+        if self.column is not None and self.column < 0:
+            raise ValueError(f"A column counts from 0: #{self.commandment} {self.file}:{self.line}")
 
     def to_dict(self) -> dict:
         return {
@@ -149,7 +157,7 @@ class Violation:
             "detail": self.detail,
             "fingerprint": self.fingerprint,
             "suppressed": self.suppressed,
-        }
+        } | ({} if self.column is None else {"column": self.column})
 
 
 def fingerprinted(violations: list[Violation]) -> list[Violation]:

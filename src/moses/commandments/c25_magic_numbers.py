@@ -184,6 +184,7 @@ def _magic_statements(tree: ast.Module, relpath: str, allowed: frozenset) -> lis
                 end_line=end_line,
                 symbol=symbol,
                 detail={"values": [number for *_position, number in sorted(numbers)]},
+                column=statement.col_offset,
             )
         )
     return found

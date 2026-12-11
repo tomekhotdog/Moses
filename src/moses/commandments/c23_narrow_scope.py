@@ -9,8 +9,8 @@ parameter, not declared ``global`` or ``nonlocal``) whose live range is over
 ``gap_budget`` statements: the statements that begin after its first
 binding, up to its last use. A use in a closure or a comprehension is a use
 (so is a closure's ``nonlocal`` write); a nested scope that binds the name
-has its own. The Span is the first binding, the symbol the function, the
-detail ``name`` and ``live_range``.
+has its own. The Span is the statement of the first binding (its line and
+column), the symbol the function, the detail ``name`` and ``live_range``.
 
 The plan also asked for the gap before the first read (``measure =
 "first_read"``, detail ``gap``), and for the definition that orders more
@@ -29,9 +29,11 @@ from dataclasses import dataclass
 from ..models import CommandmentResult, Violation
 from ._ast_helpers import (
     FunctionInfo,
+    binding_statements,
     clamp,
     iter_functions,
     mean,
+    own_lines,
     own_nodes,
     scope_names,
     statement_lines,
@@ -170,15 +172,18 @@ def _far_locals(f: FunctionInfo, config: RuleConfig) -> tuple[bool, list[Violati
                 continue
             key, size = "gap", statements_between(binding.lineno, read.lineno)
         if size > config.gap_budget:
+            statement = binding_statements(f.file)[id(binding)]
+            line, end_line = own_lines(statement)
             found.append(
                 Violation(
                     commandment=NUMBER,
                     reason="declared_far_from_use",
                     file=f.file.relpath,
-                    line=binding.lineno,
-                    end_line=binding.end_lineno or binding.lineno,
+                    line=line,
+                    end_line=end_line,
                     symbol=f.qualname or f.name,
                     detail={"name": name, key: size},
+                    column=statement.col_offset,
                 )
             )
     return bound_any, found

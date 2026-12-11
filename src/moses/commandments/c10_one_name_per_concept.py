@@ -130,6 +130,7 @@ class OneNamePerConcept(Commandment):
                     end_line=end_line,
                     symbol=f.qualname or f.name,
                     detail={"verb": verb, "convention": convention},
+                    column=f.node.col_offset,
                 )
             )
         return sorted(found, key=lambda v: (v.file, v.line))

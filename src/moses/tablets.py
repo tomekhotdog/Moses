@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Iterable, Sequence
 
 from .commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
-from .commandments._ast_helpers import statement_lines
+from .commandments._ast_helpers import statement_columns, statement_lines
 from .commandments._complexity import function_masses
 from .commandments.base import UNMIGRATED
 from .models import Codebase, FunctionMass, SourceFile, TabletResult, Violation, fingerprinted
@@ -44,11 +44,11 @@ def tablet_of(number: int) -> Tablet:
     return _TABLET_BY_COMMANDMENT[number]
 
 
-def _spans_by_file(violations: Iterable[Violation]) -> dict[str, list[tuple[int, int]]]:
-    spans: dict[str, list[tuple[int, int]]] = defaultdict(list)
+def _spans_by_file(violations: Iterable[Violation]) -> dict[str, list[tuple[int, int, int | None]]]:
+    spans: dict[str, list[tuple[int, int, int | None]]] = defaultdict(list)
     for v in violations:
         if not v.suppressed:
-            spans[v.file].append((v.line, v.end_line))
+            spans[v.file].append((v.line, v.end_line, v.column))
     return spans
 
 
@@ -74,17 +74,32 @@ def statement_share(
     weighs nothing, one that is flagged weighs what a statement does. Counting
     statements, not lines, is what keeps the share still when code is
     re-wrapped, spaced out or commented.
+
+    A Span with a column names one statement, the one beginning there, and
+    flags it alone: lines cannot tell apart statements that share one.
     """
     spans = _spans_by_file(violations)
     total = flagged = 0
     for f in population:
         statements = statement_lines(f)
         total += len(statements)
+        firsts = [first for first, _last in statements]
         lasts = [last for _first, last in statements]
+        columns = statement_columns(f)
         touched: set[int] = set()
         on_code: list[tuple[int, int]] = []
         on_comments: list[tuple[int, int]] = []
-        for start, end in spans.get(f.relpath, ()):
+        for start, end, column in spans.get(f.relpath, ()):
+            if column is not None:
+                named = [
+                    index
+                    for index in range(bisect_left(firsts, start), bisect_right(firsts, start))
+                    if columns[index] == column
+                ]
+                if named:
+                    touched.add(named[0])
+                    on_code.append((start, end))
+                    continue
             index = at = bisect_left(lasts, start)
             while index < len(statements) and statements[index][0] <= end:
                 touched.add(index)
@@ -110,7 +125,7 @@ def mass_share(violations: Iterable[Violation], masses: Sequence[FunctionMass]) 
     flagged = sum(
         m.mass
         for m in masses
-        if any(start <= line <= end for start, end in spans.get(m.file, ()) for line in m.lines)
+        if any(start <= line <= end for start, end, _column in spans.get(m.file, ()) for line in m.lines)
     )
     return flagged / total
 

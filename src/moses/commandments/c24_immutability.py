@@ -242,6 +242,7 @@ def _reassignments(f: FunctionInfo) -> tuple[bool, list[Violation]]:
                     end_line=statement.end_lineno or statement.lineno,
                     symbol=f.qualname or f.name,
                     detail={"names": again},
+                    column=statement.col_offset,
                 )
             )
     return bool(seen), found

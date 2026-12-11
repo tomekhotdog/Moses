@@ -25,7 +25,7 @@ Gaming note (accepted residual, pinned in test_adversarial_gaming.py): renaming
 analysis cannot judge name *meaning*; the LLM Judge is the backstop.
 
 Score v3 (``detect``) flags the same two shapes, each spanning the statement
-that binds the name:
+that binds the name (its line and column):
 
 - ``cryptic_name``: a one-letter local whose live range, counted in
   statements (those that begin after its first binding, up to its last use),
@@ -49,11 +49,13 @@ from dataclasses import dataclass
 from ..models import CommandmentResult, Violation
 from ._ast_helpers import (
     FunctionInfo,
+    binding_statements,
     clamp,
     def_span,
     is_dunder,
     is_private,
     iter_functions,
+    own_lines,
     parse_file,
     scope_names,
     statement_lines,
@@ -214,6 +216,7 @@ class MeaningfulNames(Commandment):
                             end_line=end_line,
                             symbol=node.name,
                             detail={"name": node.name},
+                            column=node.col_offset,
                         )
                     )
         if not nameable:
@@ -238,20 +241,24 @@ def _cryptic_names(f: FunctionInfo, budget: int) -> list[Violation]:
             if first is None or (node.lineno, node.col_offset) < (first.lineno, first.col_offset):
                 bindings[node.id] = node
     starts = [first for first, _last in statement_lines(f.file)]
+    statements = binding_statements(f.file)
     found = []
     for name, binding in bindings.items():
         last_use = max(node.lineno for node in names if node.id == name)
         live_range = bisect_right(starts, last_use) - bisect_right(starts, binding.lineno)
         if live_range > budget:
+            statement = statements[id(binding)]
+            line, end_line = own_lines(statement)
             found.append(
                 Violation(
                     commandment=NUMBER,
                     reason="cryptic_name",
                     file=f.file.relpath,
-                    line=binding.lineno,
-                    end_line=binding.end_lineno or binding.lineno,
+                    line=line,
+                    end_line=end_line,
                     symbol=f.qualname or f.name,
                     detail={"name": name, "live_range": live_range},
+                    column=statement.col_offset,
                 )
             )
     return found

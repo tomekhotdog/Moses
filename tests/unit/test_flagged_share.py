@@ -165,6 +165,29 @@ def test_statements_sharing_a_line_are_each_counted(make_codebase):
     assert statement_share([_v(2, 2)], files) == pytest.approx(2 / 5)
 
 
+def test_a_span_naming_a_statement_flags_that_statement_alone(make_codebase):
+    # A smell found in one statement of a shared line must weigh what it
+    # weighs once a formatter has put every statement on its own line.
+    files = make_codebase({"a.py": "a = 1; b = 2\nif a: c = 3\nd = 4\n"}).files
+    named = [Violation(commandment=25, reason="r", file="a.py", line=2, end_line=2, column=6)]
+    assert statement_share(named, files) == pytest.approx(1 / 5)
+    header = [Violation(commandment=25, reason="r", file="a.py", line=2, end_line=2, column=0)]
+    assert statement_share(header, files) == pytest.approx(1 / 5)
+    both = named + header + [Violation(commandment=25, reason="r", file="a.py", line=1, end_line=1, column=7)]
+    assert statement_share(both, files) == pytest.approx(3 / 5)
+    # a column where no statement begins names nothing: the line is flagged
+    stray = [Violation(commandment=25, reason="r", file="a.py", line=2, end_line=2, column=3)]
+    assert statement_share(stray, files) == pytest.approx(2 / 5)
+
+
+def test_a_named_statement_weighs_the_same_on_one_line_or_two(make_codebase):
+    one = make_codebase({"a.py": "if a: c = 3\n"}).files
+    two = make_codebase({"b.py": "if a:\n    c = 3\n"}).files
+    in_one = [Violation(commandment=25, reason="r", file="a.py", line=1, end_line=1, column=0)]
+    in_two = [Violation(commandment=25, reason="r", file="b.py", line=1, end_line=1, column=0)]
+    assert statement_share(in_one, one) == statement_share(in_two, two) == 0.5
+
+
 def test_many_comment_spans_are_counted_in_linear_time(make_codebase):
     import time
 

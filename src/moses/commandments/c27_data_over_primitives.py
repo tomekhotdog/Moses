@@ -390,4 +390,5 @@ def _signature_violation(f: FunctionInfo, slots: list[ast.expr], config: RuleCon
         end_line=end_line,
         symbol=f.qualname or f.name,
         detail=detail,
+        column=f.node.col_offset,
     )
