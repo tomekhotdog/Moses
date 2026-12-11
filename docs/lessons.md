@@ -17,6 +17,28 @@ non-obvious things worth remembering.
   file can legitimately out-score a tiny clean one. Don't force every rule into a
   "bad < good" test; assert on the behaviour the rule actually measures.
 
+- **[decision] Score v3 replaces Weights, γ and per-rule curves with FlaggedShare
+  per Tablet, normalised against a Benchmark (2026-12-11).** Evidence: on
+  requests, httpx, flask, fastapi and django, 12 of 28 rules read ~100 and the
+  Score sat in a 71–82 band; means dilute (fastapi repo root +7.6 over its
+  package); one branchy function was charged by #11, #12, #14 and #31. The union
+  of Spans charges overlap once, the Benchmark sets the scale, and the Score is
+  the plain mean of Tablets. Scores are not comparable with v2. Do not
+  reintroduce per-Commandment weights or hand-set curves; entries below that
+  mention Weights describe the pre-v3 engine. Design:
+  `docs/plans/2026-12-11-score-v3-tablets-design.md`.
+- **[decision] The ValiditySuite, not agreement with the Judge, is Moses'
+  evidence.** Weight calibration moved held-out agreement from 0.816 to 0.816,
+  on single-file AoC scripts that never exercise #4, #8, #19, #20 or #28, against
+  one unrecorded single-shot LLM judge. A Score must beat a plain-LOC baseline,
+  survive metamorphic transforms and agree with an independent metric
+  (`scb-check`). Judge scores stay as history; nothing is tuned against them.
+- **[decision] #12 folds single-use private helpers into their caller.** Helper
+  splitting is the best-documented way to game a complexity budget (after
+  inlining single-use helpers only 3–46% of metric gains remain — Chapados et
+  al., arXiv 2611.23817). This takes the Ousterhout side against Clean Code:
+  a helper used once is not a simplification. Owner-approved 2026-12-11.
+
 ## Rule implementation
 
 - **[decision] Rule tunables are explicit `RuleConfig`, owned by a master
@@ -81,9 +103,17 @@ non-obvious things worth remembering.
 - **uv venv creation and sync can hang under a sandbox** that blocks the
   interpreter symlink pointing outside the working directory. Run uv commands
   (venv, sync, run, pytest) with the sandbox disabled.
-- **`dev-mode-dirs` in pyproject can emit a `.pth` without a trailing newline**,
-  which Python's `site` module silently refuses to process. Prefer
-  `[tool.pytest.ini_options] pythonpath = ["src"]` for test imports.
+- **A venv under `~/Documents` can lose its editable install to the macOS
+  `hidden` flag.** Python ≥ 3.12 `site.py` skips `.pth` files flagged
+  `UF_HIDDEN` (`python -v` prints "Skipping hidden .pth file"), so `moses`
+  fails with `No module named 'moses.cli'` while in-process pytest still passes
+  via `pythonpath`. Something re-applies the flag within seconds of
+  `chflags nohidden` (`~/Documents` is a File Provider domain — the likely
+  source, not proven), so clearing it is not a fix. Work around with
+  `PYTHONPATH=src` and the venv's `bin/` on `PATH`, or keep the venv outside
+  `~/Documents` (`UV_PROJECT_ENVIRONMENT`). Diagnosed 2026-12-11; the earlier
+  "`.pth` without a trailing newline" explanation was probably this defect.
+  Keep `[tool.pytest.ini_options] pythonpath = ["src"]` for test imports.
 - **Racing `uv run` invocations during a build can corrupt the venv.** If imports
   start failing in odd ways (e.g. a dependency's submodule goes missing), recreate
   the environment cleanly rather than debugging the corruption.

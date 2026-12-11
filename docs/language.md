@@ -5,16 +5,23 @@ use them consistently in code, docs, and reports.
 
 | Term | Meaning |
 |------|---------|
-| **Commandment** | One of the 31 rules. Identified by a stable number 1–31. Slots 7/8/26 were re-purposed in v2 (their original rules were never implemented or measured); each new rule is the measurable heir of its predecessor. |
+| **Commandment** | One of the 34 rules. Identified by a stable number 1–34. A Commandment detects Violations; it belongs to exactly one Tablet. Slots 7/8/26 were re-purposed in v2 (never implemented or measured before); 32–34 were minted in v3 because every earlier slot had been measured. |
+| **Tablet** | A group of Commandments scored once: Complexity, Duplication, ErrorHandling, ModuleDesign, Clarity, Hygiene, Tests. The Score is the mean of measured Tablet scores. |
+| **Violation** | One located breach of a Commandment: reason tag, file, Span, enclosing symbol, Fingerprint, suppressed flag. |
+| **Span** | The lines a Violation covers — the unit the detector judged: a line, a function, a class or a module. |
+| **FlaggedShare** | A Tablet's (or Commandment's) Metric: the share of its population covered by the union of unsuppressed Spans. Complexity weights by function mass `CC·√SLOC`. |
+| **Fingerprint** | A Violation's identity across runs: a hash of Commandment, reason, relative path, enclosing symbol and ordinal. Survives line shifts. |
+| **Suppression** | A `# moses: ignore[CNN]` comment. The Violation leaves the Score but stays in the Verdict and in the strict Score. |
+| **Budget** | A per-unit threshold in a RuleConfig above which a unit is flagged (e.g. cognitive complexity per function). Proposed from the Benchmark, then fixed. |
+| **Benchmark** | The pinned set of open-source repositories (`evals/benchmark/repos.toml`) whose FlaggedShare distribution defines Normalisation and proposes Budgets. Distinct from the Corpus. |
+| **Delta** | The result of comparing two Verdicts: new, fixed and persisting Violations by Fingerprint, per-Tablet movement, and whether the two are comparable. |
 | **ImportGraph** | The directed graph of in-codebase module imports built by #8 (Dependency Architecture); cycles, excess fan-out, and god modules are its violation shapes. |
-| **Score** | The overall quality measure in [0, 100]. |
-| **ScoreContribution** | A single Commandment's per-rule score in [0, 100]. |
+| **Score** | The overall quality measure in [0, 100]: the unweighted mean of measured Tablet scores. The *strict* Score counts suppressed Violations. |
 | **Grade** | The letter A–F derived from the Score. |
-| **Metric** | The raw measured quantity for a Commandment before normalisation (e.g. p95 LOC, mean chain depth). |
-| **Normalisation** | The curve mapping a Metric to a ScoreContribution. |
-| **Weight** | The integer importance of a Commandment; all Weights sum to 100. |
-| **Verdict** | The full result object: Score, Grade, per-Commandment results, Hotspots, overview, meta. |
-| **Hotspot** | A file ranked by how much it drags the Score down. |
+| **Metric** | The raw measured quantity before Normalisation. Since v3 this is always a FlaggedShare. |
+| **Normalisation** | The mapping from a FlaggedShare to a score in [0, 100]: its position among the Benchmark repositories, piecewise linear between quantiles. One mechanism for every Tablet and Commandment. |
+| **Verdict** | The full result object: Score, Grade, per-Tablet and per-Commandment results, Violations, Hotspots, skipped files, overview, meta. |
+| **Hotspot** | A file ranked by its contribution to Tablet FlaggedShares. |
 | **Codebase** | The loaded source tree: a root plus a list of SourceFiles. |
 | **SourceFile** | One Python file with its text and derived line counts. |
 | **Loop** | An autonomous improvement campaign (the RALPH harness). |
@@ -25,23 +32,33 @@ use them consistently in code, docs, and reports.
 | **Slot** | An annotated point on the public type surface that C27 scores: a parameter, a return annotation, or a class attribute. |
 | **DomainSurfaceRatio** | C27's Metric: the mean domain-richness (`Concept` = 1, weak = 0.5, `Primitive` = 0) across qualifying Slots. |
 
-## Calibration vocabulary
+## Evaluation and model vocabulary
 
 | Term | Meaning |
 |------|---------|
-| **Corpus** | The labelled solution set used to calibrate rules, under `evals/corpus/`. Two Strata: AoC (single-file; 2024 trains, 2022/23 tests) and Projects (multi-file). |
-| **Stratum** | A Corpus subset with its own solution convention: the AoC Stratum (one `.py` file = one solution) and the Projects Stratum (one subdirectory = one solution, scored as a unit) — the latter exists to calibrate architecture/testing-scale rules (#7, #8, #26). |
-| **Judge** | The LLM-as-judge: a holistic code-quality % (0–100) with justification, assigned independently of Moses. The proxy for "the Truth". |
+| **Corpus** | The solution set of known quality tiers under `evals/corpus/`, used by the ValiditySuite as known-groups data. Two Strata: AoC (single-file; 2024 trains, 2022/23 tests) and Projects (multi-file). |
+| **Stratum** | A Corpus subset with its own solution convention: the AoC Stratum (one `.py` file = one solution) and the Projects Stratum (one subdirectory = one solution, scored as a unit). |
+| **ValiditySuite** | The checks under `evals/validity/` that are Moses' evidence of measuring quality: spread, beats-size, metamorphic invariance, injection, idioms, convergence with `scb-check`. Replaces Calibration. |
+| **Judge** | The LLM-as-judge: a holistic code-quality % (0–100) with justification, assigned independently of Moses. Historical secondary signal since v3; nothing is tuned against it. |
 | **Comparison** | The single file (`evals/corpus/comparison.md`, backed by `comparison.json`) laying each solution's Moses Score beside its Judge score. |
-| **Calibration** | Tuning rule parameters (weights, curves, thresholds) until the Moses Score tracks the Judge score across the Corpus. (Phase 2.) |
-| **RuleConfig** | A single rule's configuration — the knobs that tweak *how* that heuristic scores (budgets, thresholds, curve slopes), as an explicit frozen dataclass passed into its `evaluate(codebase, config)`. Defaults live with the rule. |
+| **RuleConfig** | A single Commandment's configuration — its Budgets and detection thresholds — as an explicit frozen dataclass passed into the rule. Defaults live with the rule; `[tool.moses.rules.CNN]` overrides them. |
 | **LoneAbstraction** | A nominal abstraction (ABC / `@abstractmethod` class) with ≤1 in-codebase subclass — YAGNI indirection. A C30 over-engineering signal. |
 | **TinyClass** | A class with ≤1 non-dunder method — excluding TinyTypes (dataclasses/Enums/NamedTuples/Exceptions/Protocols), implementers of an in-codebase ABC/Protocol (Strategy-shaped indirection is load-bearing), and abstractions themselves (judged by loneliness only). A C30 over-engineering signal. |
 | **TinyType** | A small domain data type — a Concept with little or no behavior (dataclass, NewType, Enum, NamedTuple, small value class). Rewarded by C27, exempt from C30's TinyClass signal: tiny *data* types are vocabulary, tiny *behavior* classes are indirection. |
 | **DelegationWrapper** | A class that stores an injected object and forwards ≥3 public methods to it by the same name — a layer adding no abstraction. The C4 signal. |
-| **CommandmentsConfig** | The master scoring config: every rule's RuleConfig plus the Weights. The single object calibration tunes and serializes; carried on `Config.commandments`. |
+| **CommandmentsConfig** | The master scoring config: every Commandment's RuleConfig; carried on `Config.commandments`. |
 | **Dashboard** | The live Textual view of a running campaign (`moses loop watch`); a read-only renderer of `campaign.json` / `loop.log`. Distinct from the headless `moses loop run`. |
 | **MeasuredSet** | The set of Commandment numbers with status `measured` in a Verdict. An accepted Iteration requires `measured_after ⊇ measured_before` (recorded per-Iteration as `measured_rules`); dropping a rule from the Score's denominator must never count as an improvement. Enforced by `check_invariants.py accept`. |
+
+## Retired terms
+
+Found in plans and Campaigns from before v3; do not use in new work.
+
+| Term | Was | Replaced by |
+|------|-----|-------------|
+| **Weight** | The integer importance of a Commandment; Weights summed to 100. | Unweighted mean of Tablets. |
+| **ScoreContribution** | A Commandment's own score from its hand-set curve. | The Commandment's Benchmark-relative score. |
+| **Calibration** | Tuning Weights until the Score tracked the Judge. | The ValiditySuite and Benchmark-derived Budgets. |
 
 ## Status vocabulary
 
