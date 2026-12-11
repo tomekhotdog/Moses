@@ -30,6 +30,10 @@ INJECTIONS = {
     "a swallowed failure": ("swallowed_failure.py", "ErrorHandling"),
     "dead code": ("dead_code.py", "Hygiene"),
     "a narration comment": ("narration_comment.py", "Hygiene"),
+    "a train wreck": ("train_wreck.py", "ModuleDesign"),
+    "a class of unrelated methods": ("unrelated_methods.py", "ModuleDesign"),
+    "magic numbers": ("magic_numbers.py", "Clarity"),
+    "a mixed command and query": ("command_query.py", "Clarity"),
 }
 MAX_SIDE_EFFECT = 1.0  # points another Tablet's score may move
 TOLERANCE = 0.01
