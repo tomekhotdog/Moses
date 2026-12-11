@@ -1,0 +1,110 @@
+"""#1 flags the shallow module: one whose interface is nearly as large as
+what it hides, so that using it costs about as much as doing the work."""
+
+from __future__ import annotations
+
+import pytest
+
+from moses.commandments.c01_deep_modules import DeepModules, RuleConfig
+
+SHALLOW = """
+    def get_name(user):
+        return user.name
+
+    def get_email(user):
+        return user.email
+
+    def get_age(user, today):
+        return today - user.born
+"""
+
+DEEP = """
+    def report(orders):
+        totals = {}
+        for order in orders:
+            key = order.customer
+            if key not in totals:
+                totals[key] = 0
+            totals[key] += order.amount
+        lines = []
+        for key in sorted(totals):
+            lines.append(f"{key}: {totals[key]}")
+        return lines
+"""
+
+
+def _detect(make_codebase, files, config=RuleConfig()):
+    return DeepModules().detect(make_codebase(files), config)
+
+
+def test_a_module_of_thin_public_functions_is_flagged_whole(make_codebase):
+    found = _detect(make_codebase, {"shallow.py": SHALLOW, "deep.py": DEEP})
+    assert [(v.reason, v.file, v.line, v.end_line, v.symbol) for v in found] == [
+        ("shallow_module", "shallow.py", 1, 8, "")
+    ]
+    # 6 statements behind 3 functions and 4 parameters
+    assert found[0].detail == {"depth": 0.86, "statements": 6, "surface": 7}
+
+
+def test_depth_counts_statements_so_layout_cannot_buy_it(make_codebase):
+    # The v2 rule divides lines by surface: wrapping every call deepens it.
+    wrapped = SHALLOW.replace("user.name", "(\n            user\n            .name\n        )")
+    padded = wrapped.replace("def get_email", "# a comment\n    # another\n\n\n    def get_email")
+    assert [v.detail["depth"] for v in _detect(make_codebase, {"a.py": padded, "b.py": DEEP})] == [0.86]
+
+
+def test_private_helpers_and_closures_are_depth_not_surface(make_codebase):
+    source = """
+        def public(a):
+            def inner(x, y, z):
+                return x + y + z
+            return _helper(a, 1, 2) + inner(a, a, a)
+
+        def _helper(a, b, c):
+            return a + b + c
+
+        class _Hidden:
+            def method(self, a, b, c, d):
+                return a
+    """
+    found = _detect(make_codebase, {"a.py": source}, RuleConfig(depth_budget=100.0))
+    assert found[0].detail == {"depth": 4.5, "statements": 9, "surface": 2}
+
+
+def test_public_methods_of_public_classes_are_surface(make_codebase):
+    source = """
+        class Account:
+            def __init__(self, owner, balance):
+                self.owner = owner
+                self.balance = balance
+
+            def deposit(self, amount):
+                self.balance += amount
+
+            def _audit(self, entry):
+                return entry
+
+            class Statement:
+                def lines(self):
+                    return []
+    """
+    found = _detect(make_codebase, {"a.py": source}, RuleConfig(depth_budget=100.0))
+    # __init__(2) + deposit(1) + Statement.lines(0), one each for the names
+    assert found[0].detail["surface"] == 3 + 2 + 1
+
+
+def test_the_budget_is_exclusive_and_configurable(make_codebase):
+    files = {"a.py": "def f(a):\n    x = a\n    y = x\n    return y\n"}  # 4 statements / 2
+    assert _detect(make_codebase, files, RuleConfig(depth_budget=2.0)) == []
+    assert [v.detail["depth"] for v in _detect(make_codebase, files, RuleConfig(depth_budget=2.01))] == [2.0]
+
+
+def test_a_module_without_a_public_function_is_not_judged(make_codebase):
+    constants = {"settings.py": "DEBUG = True\nNAME = 'x'\n", "_impl.py": "def _f(a, b, c):\n    return a\n"}
+    assert _detect(make_codebase, constants) is None
+    assert _detect(make_codebase, {**constants, "deep.py": DEEP}) == []
+    assert _detect(make_codebase, {**constants, "shallow.py": SHALLOW}) != []
+
+
+def test_a_file_that_does_not_parse_is_skipped(make_codebase):
+    assert _detect(make_codebase, {"a.py": "def broken(:\n"}) is None

@@ -42,7 +42,9 @@ def test_sign_test_is_the_exact_two_sided_binomial():
     assert sign_test(9, 1) == pytest.approx(22 / 1024)
 
 
-TIDY = "def tidy(x):\n    return x + 1\n"
+# Tidy under every Tablet: a function with something behind its signature. A
+# one-line function alone in its module is what #1 calls a shallow module.
+TIDY = "def tidy(xs):\n    kept = [x for x in xs if x]\n    kept.sort()\n    return kept\n"
 TANGLED = """
 def tangled(xs):
     total = 0
