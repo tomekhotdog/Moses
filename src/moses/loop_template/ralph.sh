@@ -19,7 +19,7 @@
 #   MOSES_MAX_ITERATIONS  integer, max iterations this run
 #   MOSES_MAX_HOURS       float, wall-clock budget (0 = unlimited)
 #   MOSES_COOLDOWN        seconds to sleep between iterations
-#   MOSES_BIN             path to the `moses` executable (or a python fallback)
+#   MOSES_PYTHON          interpreter that runs Moses and the checker
 
 set -euo pipefail
 
@@ -33,7 +33,7 @@ ENGINE="${MOSES_ENGINE:-auto}"
 MAX_ITERATIONS="${MOSES_MAX_ITERATIONS:-10}"
 MAX_HOURS="${MOSES_MAX_HOURS:-0}"
 COOLDOWN="${MOSES_COOLDOWN:-5}"
-MOSES_BIN="${MOSES_BIN:-moses}"
+MOSES_PYTHON="${MOSES_PYTHON:-python3}"
 
 CAMPAIGN="${STATE_DIR}/campaign.json"
 PROMPT="${STATE_DIR}/prompt.md"
@@ -53,7 +53,7 @@ write_status() {
   # $1=phase  $2=before_score(optional)  $3=before_violations(optional)
   # A status-write failure (disk full, state dir gone) must never abort the
   # campaign — this is cosmetic; `|| true` keeps set -e from killing the run.
-  python3 - "${STATUS}" "${iteration}" "${MAX_ITERATIONS}" "$1" "${2:-}" "${3:-}" <<'PY' || true
+  "${MOSES_PYTHON}" - "${STATUS}" "${iteration}" "${MAX_ITERATIONS}" "$1" "${2:-}" "${3:-}" <<'PY' || true
 import json, os, sys, time
 path, it, mx, phase, score, viol = sys.argv[1:7]
 data = {
@@ -81,7 +81,7 @@ PY
 
 cd "${WORKTREE}"
 
-TARGET_PATH="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("target_path","src/"))' "${CAMPAIGN}")"
+TARGET_PATH="$("${MOSES_PYTHON}" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("target_path","src/"))' "${CAMPAIGN}")"
 
 resolve_engine() {
   if [ "${ENGINE}" != "auto" ]; then echo "${ENGINE}"; return; fi
@@ -99,25 +99,25 @@ log "engine=${ENGINE} target=${TARGET_PATH} max_iter=${MAX_ITERATIONS} max_hours
 
 judge_into() {
   # $1 = output json path
-  "${MOSES_BIN}" judge "${TARGET_PATH}" --json "$1" --quiet || true
+  "${MOSES_PYTHON}" -m moses judge "${TARGET_PATH}" --json "$1" --quiet || true
 }
 
-score_of()  { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["score"])' "$1"; }
-grade_of()  { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["grade"])' "$1"; }
+score_of()  { "${MOSES_PYTHON}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["score"])' "$1"; }
+grade_of()  { "${MOSES_PYTHON}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["grade"])' "$1"; }
 viol_of()   {
-  python3 - "$1" <<'PY'
+  "${MOSES_PYTHON}" - "$1" <<'PY'
 import json, sys
 v = json.load(open(sys.argv[1]))
 print(sum(len(c.get("violations", [])) for c in v["commandments"] if c.get("status") == "measured"))
 PY
 }
 measured_of() {
-  python3 -c 'import json,sys; print(",".join(str(c["number"]) for c in json.load(open(sys.argv[1]))["commandments"] if c.get("status")=="measured"))' "$1"
+  "${MOSES_PYTHON}" -c 'import json,sys; print(",".join(str(c["number"]) for c in json.load(open(sys.argv[1]))["commandments"] if c.get("status")=="measured"))' "$1"
 }
 
 time_exceeded() {
   local now budget_s elapsed
-  budget_s="$(python3 -c "print(int(float('${MAX_HOURS}')*3600))")"
+  budget_s="$("${MOSES_PYTHON}" -c "print(int(float('${MAX_HOURS}')*3600))")"
   # A budget of 0 (from "0", "0.0", any zero form) means "no time limit".
   [ "${budget_s}" -le 0 ] && return 1
   now="$(date +%s)"
@@ -187,7 +187,7 @@ while [ "${iteration}" -lt "${MAX_ITERATIONS}" ]; do
   # Acceptance: score must not drop, violations must not rise, and the set of
   # measured commandments must not shrink. On reject the reason lands in the
   # log via the accept command's stderr.
-  if python3 "${CHECKER}" accept --before "${VERDICT}" --after "${AFTER}" >>"${LOG}" 2>&1; then
+  if "${MOSES_PYTHON}" "${CHECKER}" accept --before "${VERDICT}" --after "${AFTER}" >>"${LOG}" 2>&1; then
     log "improved: score ${before_score} -> ${after_score}, violations ${before_viol} -> ${after_viol}"
   else
     regressed="true"
@@ -207,7 +207,7 @@ while [ "${iteration}" -lt "${MAX_ITERATIONS}" ]; do
   after_commit="$(git rev-parse HEAD)"
 
   # 6. Record the audit trail.
-  python3 "${CHECKER}" record \
+  "${MOSES_PYTHON}" "${CHECKER}" record \
     --campaign "${CAMPAIGN}" \
     --iteration "${iteration}" \
     --commit "${after_commit}" \
@@ -226,7 +226,7 @@ done
 
 # Final validation of the whole campaign.
 write_status done
-python3 "${CHECKER}" validate --campaign "${CAMPAIGN}" --repo "${WORKTREE}"
+"${MOSES_PYTHON}" "${CHECKER}" validate --campaign "${CAMPAIGN}" --repo "${WORKTREE}"
 status=$?
 log "campaign complete: ${iteration} iteration(s), check_invariants exit=${status}"
 exit "${status}"

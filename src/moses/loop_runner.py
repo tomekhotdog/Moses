@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -224,6 +223,9 @@ def _loop_env(
     cooldown: int,
 ) -> dict[str, str]:
     env = dict(os.environ)
+    # The coding engine is told to run `moses …`; make the console script that
+    # sits beside this interpreter resolvable even when PATH lacks it.
+    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
     env.update(
         {
             "MOSES_WORKTREE": str(paths.worktree),
@@ -232,7 +234,7 @@ def _loop_env(
             "MOSES_MAX_ITERATIONS": str(max_iterations),
             "MOSES_MAX_HOURS": str(max_hours),
             "MOSES_COOLDOWN": str(cooldown),
-            "MOSES_BIN": shutil.which("moses") or sys.executable,
+            "MOSES_PYTHON": sys.executable,
         }
     )
     return env

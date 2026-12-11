@@ -124,3 +124,16 @@ def test_reject_path_reverts_and_records_nothing(inited_repo, tmp_path, monkeypa
     assert campaign["iterations"] == []  # regressions are never recorded
     assert _git_out(["rev-parse", "HEAD"], inited_repo).strip() == head_before
     assert _git_out(["status", "--porcelain"], inited_repo) == ""  # revert ran
+
+
+def test_harness_runs_without_moses_on_path(inited_repo, monkeypatch):
+    # A work laptop may have neither `moses` nor a suitable `python3` on PATH.
+    # The harness must judge with the interpreter that is running Moses.
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    code = loop_run(
+        worktree=inited_repo, engine="none",
+        max_iterations=1, max_hours=0.0, cooldown=0,
+    )
+    log = (inited_repo / ".moses" / "loop.log").read_text(encoding="utf-8")
+    assert "judge produced no verdict" not in log, log
+    assert code == 0, log

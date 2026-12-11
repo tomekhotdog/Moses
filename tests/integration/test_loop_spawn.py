@@ -52,7 +52,7 @@ def test_loop_spawn_builds_env_and_is_nonblocking(inited_repo, monkeypatch):
     assert captured["args"][0] == "bash"
     assert captured["env"]["MOSES_MAX_ITERATIONS"] == "7"
     assert captured["env"]["MOSES_ENGINE"] == "claude"
-    assert "MOSES_BIN" in captured["env"]
+    assert "MOSES_PYTHON" in captured["env"]
     # the harness must not share the terminal with the dashboard
     assert captured["stdin"] == subprocess.DEVNULL
     assert captured["stdout"] == subprocess.DEVNULL
