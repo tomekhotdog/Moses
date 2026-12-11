@@ -127,3 +127,167 @@ def cycles(graph: dict[str, set[str]]) -> list[set[str]]:
         if m not in index:
             strongconnect(m)
     return sccs
+
+
+# --- Score v3: rooted module names -----------------------------------------
+#
+# ``module_name`` above names a module by its path from the Codebase root, so
+# an absolute import inside a ``src/`` layout (``src/pkg/a.py`` importing
+# ``pkg.b``), or inside a package judged on its own (``moses src/requests``),
+# reaches nothing. The functions below name a module as Python imports it.
+# ``detect`` uses them; ``evaluate`` keeps the functions above.
+
+OUTSIDE = ".."  # the root of a Codebase whose top directory is itself a package
+
+
+def _directory(relpath: str) -> str:
+    return relpath.replace("\\", "/").rpartition("/")[0]
+
+
+def _root_of(directory: str, packages: set[str]) -> str:
+    """The directory above the outermost package that holds ``directory``, or
+    ``directory`` itself when no package does."""
+    if "" in packages:
+        return OUTSIDE
+    parts = directory.split("/") if directory else []
+    for stop in range(1, len(parts) + 1):
+        if "/".join(parts[:stop]) in packages:
+            return "/".join(parts[: stop - 1])
+    return directory
+
+
+def source_roots(codebase) -> set[str]:
+    """The directories that hold top-level packages or modules, relative to
+    the Codebase root. A file's root is the directory above the outermost
+    package (a directory with an ``__init__.py`` among the Codebase's files)
+    on the way down to it, and its own directory when there is none. A
+    directory without ``__init__.py`` inside a package is therefore part of
+    that package (``flask/sansio``), not a root. ``""`` is the top directory;
+    ``".."`` stands for the directory above it, when the top directory is
+    itself a package."""
+    packages = {_directory(f.relpath) for f in codebase.files if is_package_file(f)}
+    return {_root_of(_directory(f.relpath), packages) for f in codebase.files}
+
+
+def rooted_module_name(relpath: str, roots: set[str], top: str = "") -> str:
+    """The dotted name ``relpath`` is imported by: its path from its root (the
+    longest of ``roots`` above it). ``top`` is the name of the Codebase's top
+    directory, which leads the name of a module whose root is ``".."``."""
+    path = relpath.replace("\\", "/")[:-3]  # strip .py
+    inside = [r for r in roots if r != OUTSIDE and (not r or path.startswith(f"{r}/"))]
+    if inside:
+        root = max(inside, key=len)
+        path = path[len(root) + 1 :] if root else path
+    elif top:
+        path = f"{top}/{path}"
+    parts = path.split("/")
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts)
+
+
+def rooted_modules(codebase) -> dict:
+    """Map each rooted module name to its SourceFile. When two files under
+    different roots claim one name, the first keeps it and the other goes by
+    its path, a name no import can spell: it stays in the graph, and nothing
+    is said to import it."""
+    roots = source_roots(codebase)
+    top = codebase.root.resolve().name if OUTSIDE in roots else ""
+    modules: dict = {}
+    for source in codebase.files:
+        name = rooted_module_name(source.relpath, roots, top)
+        if name in modules:
+            name = source.relpath.replace("\\", "/")[:-3]
+        modules[name] = source
+    return modules
+
+
+def is_package_file(source) -> bool:
+    return source.relpath.replace("\\", "/").rpartition("/")[2] == "__init__.py"
+
+
+def absolute_module(imp: ast.ImportFrom, current: str, is_package: bool) -> str:
+    """The dotted name of the module ``imp`` imports from, as seen from the
+    rooted module ``current``. A relative import climbs one package per dot;
+    inside a package's ``__init__`` the first dot is the package itself."""
+    if not imp.level:
+        return imp.module or ""
+    climb = imp.level - 1 if is_package else imp.level
+    base = current.split(".") if current else []
+    base = base[: len(base) - climb] if len(base) >= climb else []
+    return ".".join(base + ([imp.module] if imp.module else []))
+
+
+def _longest_known(name: str, known: set[str]) -> str | None:
+    while name and name not in known:
+        name = name.rpartition(".")[0]
+    return name or None
+
+
+def _rooted_targets(imp: ast.stmt, current: str, known: set[str], is_package: bool) -> set[str]:
+    """The modules of the Codebase one import statement reaches. ``from p
+    import x`` reaches the module ``p.x`` when there is one and ``p`` when
+    ``x`` is a name inside it: unlike ``_resolve`` it does not also charge
+    ``p`` for handing out its submodule, which would close a cycle between
+    every package and the modules it gathers."""
+    if isinstance(imp, ast.Import):
+        candidates = [alias.name for alias in imp.names]
+    else:
+        prefix = absolute_module(imp, current, is_package)
+        candidates = [
+            f"{prefix}.{alias.name}" if prefix and f"{prefix}.{alias.name}" in known else prefix
+            for alias in imp.names
+        ]
+    return {target for name in candidates if (target := _longest_known(name, known))}
+
+
+def _is_type_checking(test: ast.expr) -> bool:
+    name = test.id if isinstance(test, ast.Name) else getattr(test, "attr", None)
+    return name == "TYPE_CHECKING"
+
+
+def _runtime_imports(tree: ast.Module) -> list[ast.stmt]:
+    """Every ``import`` of ``tree`` that can run, in source order: those under
+    ``if TYPE_CHECKING:`` exist for the type checker alone."""
+    found = []
+    pending: list[ast.AST] = [tree]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            found.append(node)
+        elif isinstance(node, ast.If) and _is_type_checking(node.test):
+            pending.extend(node.orelse)
+        elif isinstance(node, ast.stmt) or isinstance(node, (ast.Module, ast.ExceptHandler, ast.match_case)):
+            pending.extend(
+                child
+                for child in ast.iter_child_nodes(node)
+                if isinstance(child, (ast.stmt, ast.ExceptHandler, ast.match_case))
+            )
+    return sorted(found, key=lambda node: (node.lineno, node.col_offset))
+
+
+def rooted_imports(codebase) -> dict[str, list[tuple[ast.stmt, set[str]]]]:
+    """For each rooted module, its import statements that reach another module
+    of the Codebase, each with the modules it reaches. Imports made only for
+    the type checker are left out, and so is a module's import of itself."""
+    modules = rooted_modules(codebase)
+    known = set(modules)
+    imports: dict[str, list[tuple[ast.stmt, set[str]]]] = {}
+    for name, source in modules.items():
+        tree = parse_file(source)
+        listed = []
+        for node in _runtime_imports(tree) if tree is not None else ():
+            targets = _rooted_targets(node, name, known, is_package_file(source)) - {name}
+            if targets:
+                listed.append((node, targets))
+        imports[name] = listed
+    return imports
+
+
+def build_rooted_graph(codebase) -> dict[str, set[str]]:
+    """As ``build_graph``, over rooted module names and without the imports
+    made only for the type checker."""
+    return {
+        name: set().union(*(targets for _node, targets in listed))
+        for name, listed in rooted_imports(codebase).items()
+    }

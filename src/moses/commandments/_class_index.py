@@ -1,0 +1,226 @@
+"""ClassIndex — the classes of a Codebase, each under its module and name.
+
+Rules that ask "is this base, or this annotation, one of our classes?" must
+not match bare names: two unrelated classes called ``Node`` are two classes,
+and ``Model`` imported from a framework is not the ``Model`` defined three
+packages away. A class is keyed by ``(rooted module name, qualified name)``,
+and a name in a file is resolved the way Python would: to a class defined in
+that file, or through the file's imports to the module that defines it.
+
+Built for Score v3's ``detect``; ``evaluate`` keeps its bare names.
+"""
+
+from __future__ import annotations
+
+import ast
+from collections import Counter
+from dataclasses import dataclass
+
+from ..models import Codebase, SourceFile
+from ._ast_helpers import parse_file, walk_with_symbol
+from ._import_graph import absolute_module, is_package_file, rooted_modules
+
+ClassKey = tuple[str, str]  # (rooted module name, qualified name)
+
+_MODULE, _CLASS = "module", "class"
+
+
+@dataclass(frozen=True)
+class ClassEntry:
+    """One class definition. ``nested`` marks a class defined inside another
+    class or inside a function."""
+
+    key: ClassKey
+    source: SourceFile
+    node: ast.ClassDef
+    nested: bool
+
+
+@dataclass(frozen=True)
+class _Namespace:
+    """What the names of one module mean."""
+
+    classes: dict[str, ClassKey]  # qualified name -> the class defined here
+    lone: dict[str, ClassKey]  # bare name -> the only class here that has it
+    # local name -> (module, name inside it); the name is None when the local
+    # name is the module itself (`import pkg.m as pm`)
+    imports: dict[str, tuple[str, str | None]]
+
+
+def _dotted(node: ast.AST) -> list[str] | None:
+    """``a.b.c`` as ``["a", "b", "c"]``; ``None`` for any other expression."""
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    parts.append(node.id)
+    return parts[::-1]
+
+
+def _imports(tree: ast.Module, module: str, is_package: bool) -> dict[str, tuple[str, str | None]]:
+    """The names ``tree`` binds by importing. A name imported twice means what
+    the import nearest the top of the module says."""
+    bound: dict[str, tuple[str, str | None]] = {}
+    for node in ast.walk(tree):  # breadth first: outer statements come first
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.asname:
+                    bound.setdefault(alias.asname, (alias.name, None))
+                else:
+                    top = alias.name.partition(".")[0]
+                    bound.setdefault(top, (top, None))
+        elif isinstance(node, ast.ImportFrom):
+            origin = absolute_module(node, module, is_package)
+            for alias in node.names:
+                if origin and alias.name != "*":
+                    bound.setdefault(alias.asname or alias.name, (origin, alias.name))
+    return bound
+
+
+def _base_expression(base: ast.expr) -> ast.expr:
+    """``Box[int]`` inherits from ``Box``."""
+    return base.value if isinstance(base, ast.Subscript) else base
+
+
+def _text(expression: ast.expr) -> str:
+    parts = _dotted(expression)
+    if parts:
+        return ".".join(parts)
+    try:
+        return ast.unparse(expression)
+    except RecursionError:
+        return "<expression>"
+
+
+class ClassIndex:
+    """Every class of a Codebase, and what a name in one of its files refers to."""
+
+    def __init__(self, classes: list[ClassEntry], namespaces: dict[str, _Namespace],
+                 module_of: dict[str, str]) -> None:
+        self.classes = classes
+        self._namespaces = namespaces
+        self._module_of = module_of  # relpath -> rooted module name
+        self._by_key: dict[ClassKey, ClassEntry] = {}
+        for entry in classes:
+            self._by_key.setdefault(entry.key, entry)  # a redefinition is listed, not indexed
+        self._module_like = {
+            ".".join(parts[: stop + 1])
+            for parts in (name.split(".") for name in namespaces)
+            for stop in range(len(parts))
+        }
+        self._subclasses: dict[ClassKey, list[ClassKey]] = {}
+        for key in self._by_key:
+            for base in self.bases(key):
+                self._subclasses.setdefault(base, []).append(key)
+
+    @classmethod
+    def of(cls, codebase: Codebase) -> "ClassIndex":
+        classes: list[ClassEntry] = []
+        namespaces: dict[str, _Namespace] = {}
+        module_of: dict[str, str] = {}
+        for module, source in rooted_modules(codebase).items():
+            module_of[source.relpath] = module
+            tree = parse_file(source)
+            if tree is None:
+                namespaces[module] = _Namespace({}, {}, {})
+                continue
+            found = sorted(
+                (
+                    ClassEntry((module, symbol), source, node, nested="." in symbol)
+                    for symbol, node in walk_with_symbol(tree)
+                    if isinstance(node, ast.ClassDef)
+                ),
+                key=lambda entry: (entry.node.lineno, entry.node.col_offset),
+            )
+            classes.extend(found)
+            defined: dict[str, ClassKey] = {}
+            for entry in found:
+                defined.setdefault(entry.key[1], entry.key)
+            names = Counter(qualified.rpartition(".")[2] for qualified in defined)
+            lone = {
+                qualified.rpartition(".")[2]: key
+                for qualified, key in defined.items()
+                if names[qualified.rpartition(".")[2]] == 1
+            }
+            namespaces[module] = _Namespace(defined, lone, _imports(tree, module, is_package_file(source)))
+        return cls(classes, namespaces, module_of)
+
+    def _lookup(self, module: str, name: str) -> tuple[str, object] | None:
+        """What ``name`` means at the top of ``module``: a class, a module, or
+        nothing this index knows. Follows a name handed on from module to
+        module (``from .base import Thing`` in a package's ``__init__``)."""
+        seen: set[tuple[str, str]] = set()
+        while (module, name) not in seen:
+            seen.add((module, name))
+            namespace = self._namespaces.get(module)
+            if namespace is None:
+                return None
+            if name in namespace.classes:
+                return _CLASS, namespace.classes[name]
+            bound = namespace.imports.get(name)
+            if bound is None:
+                return None
+            origin, inner = bound
+            if inner is None:
+                return _MODULE, origin
+            if f"{origin}.{inner}" in self._module_like:
+                return _MODULE, f"{origin}.{inner}"
+            module, name = origin, inner
+        return None  # imports that chase each other
+
+    def _member(self, owner: tuple[str, object] | None, name: str) -> tuple[str, object] | None:
+        if owner is None:
+            return None
+        kind, value = owner
+        if kind == _MODULE:
+            if f"{value}.{name}" in self._module_like:
+                return _MODULE, f"{value}.{name}"
+            return self._lookup(value, name)
+        nested = (value[0], f"{value[1]}.{name}")
+        return (_CLASS, nested) if nested in self._by_key else None
+
+    def resolve(self, node: ast.AST, source: SourceFile) -> ClassKey | None:
+        """The class of the Codebase that a ``Name`` or dotted ``Attribute``
+        in ``source`` refers to: one defined in that file, or reached through
+        its imports. ``None`` for anything else. A nested class is also found
+        by its bare name inside its own file, while only one class has it."""
+        parts = _dotted(node)
+        module = self._module_of.get(source.relpath)
+        if parts is None or module is None:
+            return None
+        found = self._lookup(module, parts[0])
+        if found is None and len(parts) == 1:
+            return self._namespaces[module].lone.get(parts[0])
+        for name in parts[1:]:
+            found = self._member(found, name)
+        return found[1] if found is not None and found[0] == _CLASS else None
+
+    def _split_bases(self, key: ClassKey) -> tuple[list[ClassKey], list[str]]:
+        entry = self._by_key.get(key)
+        inside: list[ClassKey] = []
+        outside: list[str] = []
+        for base in entry.node.bases if entry else ():
+            expression = _base_expression(base)
+            resolved = self.resolve(expression, entry.source)
+            if resolved is None:
+                outside.append(_text(expression))
+            elif resolved not in inside and resolved != key:
+                inside.append(resolved)
+        return inside, outside
+
+    def get(self, key: ClassKey) -> ClassEntry | None:
+        return self._by_key.get(key)
+
+    def bases(self, key: ClassKey) -> list[ClassKey]:
+        """The bases of ``key`` that are classes of the Codebase."""
+        return self._split_bases(key)[0]
+
+    def external_bases(self, key: ClassKey) -> list[str]:
+        """The bases of ``key`` from outside the Codebase, as written."""
+        return self._split_bases(key)[1]
+
+    def subclasses(self, key: ClassKey) -> list[ClassKey]:
+        """The classes of the Codebase that name ``key`` as a base."""
+        return list(self._subclasses.get(key, ()))
