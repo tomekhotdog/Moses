@@ -42,6 +42,7 @@ from .c30_pattern_parsimony import PatternParsimony
 from .c31_class_complexity import ClassComplexity
 from .c32_defensive_noise import DefensiveNoise
 from .c33_dead_code import DeadCode
+from .c34_comments import CommentsEarnTheirPlace
 
 ALL_COMMANDMENTS: list = [
     DeepModules(),
@@ -80,6 +81,7 @@ ALL_COMMANDMENTS: list = [
 PREVIEW_COMMANDMENTS: list = [
     DefensiveNoise(),
     DeadCode(),
+    CommentsEarnTheirPlace(),
 ]
 
 

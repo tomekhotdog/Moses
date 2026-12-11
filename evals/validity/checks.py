@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
+from moses.config import Config
 from moses.engine import run
 
 HERE = Path(__file__).parent
@@ -158,8 +159,14 @@ def without_comments(source: str) -> str:
 TRANSFORMS = {"comments removed": without_comments, "re-printed from the AST": reformatted}
 
 
+# Both transforms delete comments, so the Commandments that judge comments
+# would report a real change, not a change of layout.
+JUDGES_COMMENTS = [17, 34]
+
+
 def _shares(path: Path) -> dict[str, float]:
-    return {t.name: t.flagged_share for t in run(path).tablets if t.flagged_share is not None}
+    verdict = run(path, Config().with_overrides(disable=JUDGES_COMMENTS))
+    return {t.name: t.flagged_share for t in verdict.tablets if t.flagged_share is not None}
 
 
 def _largest_changes(files: list[Path], transform) -> list[tuple[float, str, str]]:

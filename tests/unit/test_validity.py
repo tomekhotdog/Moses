@@ -250,3 +250,11 @@ def test_beats_size_fails_instead_of_crashing_on_a_corpus_without_pairs(tmp_path
     result = beats_size(tmp_path)
     assert result.passed is False
     assert "no tier pairs" in result.summary
+
+
+def test_reformat_invariance_leaves_out_the_commandments_that_judge_comments(tmp_path):
+    # The transforms delete comments: a flagged comment that disappears is a
+    # real change, and must not be reported as sensitivity to layout.
+    noisy = TIDY + "\n\n# TODO: tidy\n# ---------------\nX = 1\n"
+    result = reformat_invariance(_corpus(tmp_path, [(noisy, noisy)]))
+    assert result.passed is True, result.summary

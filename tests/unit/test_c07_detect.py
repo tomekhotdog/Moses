@@ -30,11 +30,16 @@ def test_each_finding_is_one_line_named_after_what_it_is_about(make_codebase):
     assert [(v.reason, v.symbol, v.line, v.end_line) for v in found] == [
         ("unused_import", "os", 1, 1),
         ("dangerous_construct", "load", 4, 4),
-        ("missing_docstring", "load", 4, 4),
         ("resource_unsafe", "load", 5, 5),
         ("dangerous_construct", "load", 6, 6),
         ("import_side_effect", "", 8, 8),
     ]
+
+
+def test_a_missing_docstring_is_not_a_violation(make_codebase):
+    # Demanding one on every public name rewards docstrings that repeat the
+    # name, and on the corpus it marked the clean tier down.
+    assert _found(make_codebase, "def area(width, height):\n    return width * height\n") == []
 
 
 def test_wiring_an_object_the_module_made_is_not_import_time_work(make_codebase):

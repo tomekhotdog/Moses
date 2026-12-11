@@ -316,8 +316,10 @@ class CodeHygiene(Commandment):
                 continue
             measured = True
             enclosing = symbol_at(tree)
+            # No ``missing_docstring`` here: on the corpus it flagged the clean
+            # tier more than the primitive one, and it rewards docstrings that
+            # only repeat the name (docs/lessons.md, 2026-12-11).
             findings = [
-                ("missing_docstring", _missing_docstrings(tree, source.relpath)),
                 ("resource_unsafe", _unsafe_opens(tree)),
                 ("import_side_effect", _import_work(tree)),
                 ("unused_import", _unexported_unused_imports(tree, source.relpath)),
