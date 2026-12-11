@@ -12,11 +12,15 @@ Span is the call's own lines, the symbol the function around it, the detail
 imported name, chains through a fluent name, and chains broken by a call
 (``a.b().c()``). Also left alone: a chain rooted on a class the file defines
 (``Colour.RED.value.upper()``), which names a thing and does not reach
-through one. ``None`` when the Codebase has no call.
+through one. Also left alone: a chain that ends in a method of a plain
+value, a ``dict``, ``str``, ``bytes`` or ``list`` (``get``, ``items``,
+``append``, ``decode``, ``strip``…: ``self._r.headers.get("Host")``,
+``request.url.query.decode("ascii")``). It reads a value two attributes
+away and asks the value for something; 18 of 35 sampled hits were such
+tails. ``None`` when the Codebase has no call.
 
-What is flagged and may be argued with: a chain that ends in a method of a
-plain value two attributes away (``self._r.headers.get("Host")``,
-``request.url.query.decode("ascii")``). The types are not known here.
+The types are not known here: a class of the Codebase with a method named
+``get`` or ``update`` is let off too.
 """
 
 from __future__ import annotations
@@ -90,6 +94,15 @@ def _collect_imports(tree: ast.Module) -> set[str]:
 
 
 VIOLATION_DEPTH = 2  # intermediate attributes at which ``evaluate`` lists a call
+
+# Methods of plain values (dict, str, bytes, list): a chain ending in one asks
+# a value for something, it does not reach into an object's behaviour.
+_VALUE_METHODS = frozenset({
+    "get", "setdefault", "pop", "items", "keys", "values", "update", "extend", "append",
+    "insert", "remove", "copy", "encode", "decode", "split", "rsplit", "join", "strip",
+    "lstrip", "rstrip", "lower", "upper", "title", "startswith", "endswith", "replace",
+    "format",
+})
 
 
 def _chain_text(call: ast.Call) -> str:
@@ -165,6 +178,8 @@ class LawOfDemeter(Commandment):
                 if not isinstance(node, ast.Call):
                     continue
                 measured = True
+                if isinstance(node.func, ast.Attribute) and node.func.attr in _VALUE_METHODS:
+                    continue
                 depth = _chain_depth(node, namespaces)
                 if depth is not None and depth >= VIOLATION_DEPTH:
                     found.append(

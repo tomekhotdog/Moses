@@ -91,10 +91,35 @@ def test_a_path_through_a_class_of_this_file_is_naming_not_reaching(make_codebas
                 root = "/srv"
 
         def f(colour):
-            Colour.RED.value.upper()
-            Settings.Paths.root.strip()
-            return colour.RED.value.upper()
+            Colour.RED.value.paint()
+            Settings.Paths.root.resolve()
+            return colour.RED.value.paint()
     """
     assert [detail["chain"] for *_rest, detail in _found(make_codebase, source)] == [
-        "colour.RED.value.upper"
+        "colour.RED.value.paint"
+    ]
+
+
+def test_a_method_of_a_plain_value_at_the_end_is_not_reaching_through_objects(make_codebase):
+    # `self._r.headers.get("Host")` reads a value two attributes away and asks
+    # a dict, a str or a list for something: what is called is the value's,
+    # not a part of a part's behaviour. 18 of 35 sampled hits were such tails.
+    source = """
+        def f(self, request, order):
+            self._r.headers.get("Host")
+            request.url.query.decode("ascii")
+            request.form.data.items()
+            order.lines.items.append(1)
+            order.meta.name.strip().lower()
+            "-".join(order.meta.parts.split())
+            return order.customer.wallet.charge()
+    """
+    assert [detail["chain"] for *_rest, detail in _found(make_codebase, source)] == [
+        "order.customer.wallet.charge"
+    ]
+    reached = source.replace(".get(", ".fetch(").replace(".decode(", ".parse(")
+    assert [detail["chain"] for *_rest, detail in _found(make_codebase, reached)] == [
+        "self._r.headers.fetch",
+        "request.url.query.parse",
+        "order.customer.wallet.charge",
     ]
