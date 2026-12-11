@@ -26,7 +26,7 @@ class RuleConfig:
     min_block_tokens: int = 50
     slope: float = 1000.0
     # Size, in syntax nodes, of the smallest run of statements that counts as a Clone.
-    min_clone_nodes: int = 40
+    min_clone_nodes: int = 30
 
 
 def _tokenise(text: str) -> list[tuple[str, str, int]]:

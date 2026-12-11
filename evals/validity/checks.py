@@ -20,6 +20,15 @@ HERE = Path(__file__).parent
 CORPUS = HERE.parent / "corpus"
 BENCHMARK_METRICS = HERE.parent / "benchmark" / "metrics.json"
 HELPER_SPLIT = HERE / "fixtures" / "helper_split"
+INJECTION = HERE / "fixtures" / "injection"
+# What is added to a module that has no Violation, and the Tablet that must see it.
+INJECTIONS = {
+    "a clone": ("clone.py", "Duplication"),
+    "a swallowed failure": ("swallowed_failure.py", "ErrorHandling"),
+    "dead code": ("dead_code.py", "Hygiene"),
+    "a narration comment": ("narration_comment.py", "Hygiene"),
+}
+MAX_SIDE_EFFECT = 1.0  # points another Tablet's score may move
 TOLERANCE = 0.01
 MIN_REPOSITORIES_TO_GATE_SPREAD = 20
 # Narrower than this across the Benchmark: the Tablet tells repositories apart poorly.
@@ -251,7 +260,49 @@ def spread(metrics_file: Path = BENCHMARK_METRICS) -> CheckResult:
     return CheckResult("Spread", not (outside or narrow) if gated else None, summary, rows=rows)
 
 
-ALL_CHECKS = (beats_size, helper_split, reformat_invariance, spread)
+def _scores(source: str) -> dict[str, float]:
+    with tempfile.TemporaryDirectory() as scratch:
+        (Path(scratch) / "billing.py").write_text(source, encoding="utf-8")
+        return {t.name: t.score for t in run(scratch).tablets if t.score is not None}
+
+
+def injection(fixtures: Path = INJECTION) -> CheckResult:
+    """A smell added to clean code must lower the score of its own Tablet and
+    leave the others where they were: a Tablet that does not react is blind,
+    and one that reacts to another's smell bills it twice."""
+    base = (fixtures / "base.py").read_text(encoding="utf-8")
+    clean = _scores(base)
+    spoiled = sorted(name for name, score in clean.items() if score < 100.0)
+    if spoiled or not clean:
+        return CheckResult(
+            "Injection", False, f"the base fixture is not clean: {', '.join(spoiled) or 'no Tablet'}"
+        )
+    rows, failed = [], []
+    for name, (snippet, tablet) in INJECTIONS.items():
+        after = _scores(base + "\n\n" + (fixtures / snippet).read_text(encoding="utf-8"))
+        own = after.get(tablet)
+        others = {other: abs(after.get(other, 0.0) - clean[other]) for other in clean if other != tablet}
+        worst = max(others, key=others.get, default="")
+        seen = own is not None and tablet in clean and own < clean[tablet]
+        if not seen or others.get(worst, 0.0) > MAX_SIDE_EFFECT:
+            failed.append(name)
+        rows.append(
+            (
+                name,
+                f"{tablet} {clean.get(tablet, float('nan')):.1f} to "
+                + ("not measured" if own is None else f"{own:.1f}"),
+                f"largest move elsewhere {others.get(worst, 0.0):.1f} ({worst})" if worst else "",
+            )
+        )
+    summary = (
+        f"{len(INJECTIONS) - len(failed)} of {len(INJECTIONS)} injected smells lower their own "
+        f"Tablet and move no other by more than {MAX_SIDE_EFFECT:g} point"
+        + (f"; failing: {', '.join(failed)}" if failed else "")
+    )
+    return CheckResult("Injection", not failed, summary, rows=rows)
+
+
+ALL_CHECKS = (beats_size, helper_split, reformat_invariance, injection, spread)
 
 
 def _table_row(cells: Iterable[str]) -> str:

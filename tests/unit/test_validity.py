@@ -14,6 +14,7 @@ from evals.validity.checks import (
     CheckResult,
     beats_size,
     helper_split,
+    injection,
     reformat_invariance,
     reformatted,
     render_report,
@@ -258,3 +259,42 @@ def test_reformat_invariance_leaves_out_the_commandments_that_judge_comments(tmp
     noisy = TIDY + "\n\n# TODO: tidy\n# ---------------\nX = 1\n"
     result = reformat_invariance(_corpus(tmp_path, [(noisy, noisy)]))
     assert result.passed is True, result.summary
+
+
+def test_every_injected_smell_is_seen_by_its_own_tablet_and_no_other():
+    result = injection()
+    assert result.passed is True, (result.summary, result.rows)
+    assert [row[0] for row in result.rows] == list(checks.INJECTIONS)
+
+
+def _injection_fixtures(tmp_path, **replaced):
+    for path in checks.INJECTION.iterdir():
+        text = replaced.get(path.stem, path.read_text(encoding="utf-8"))
+        (tmp_path / path.name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_injection_fails_when_a_tablet_does_not_see_its_smell(tmp_path):
+    harmless = "def tidy(lines: list[Line]) -> int:\n    return len(lines)\n"
+    result = injection(_injection_fixtures(tmp_path, dead_code=harmless))
+    assert result.passed is False
+    assert "failing: dead code" in result.summary
+
+
+def test_injection_fails_when_a_smell_moves_another_tablet(tmp_path):
+    # The "clone" also swallows a failure: ErrorHandling moves too.
+    both = (checks.INJECTION / "clone.py").read_text(encoding="utf-8") + "\n\n" + (
+        checks.INJECTION / "swallowed_failure.py"
+    ).read_text(encoding="utf-8")
+    result = injection(_injection_fixtures(tmp_path, clone=both))
+    assert result.passed is False
+    assert "failing: a clone" in result.summary
+
+
+def test_injection_needs_a_clean_base(tmp_path):
+    dirty = (checks.INJECTION / "base.py").read_text(encoding="utf-8") + "\n\n" + (
+        checks.INJECTION / "dead_code.py"
+    ).read_text(encoding="utf-8")
+    result = injection(_injection_fixtures(tmp_path, base=dirty))
+    assert result.passed is False
+    assert "not clean: Hygiene" in result.summary
