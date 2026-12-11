@@ -29,10 +29,12 @@ def test_best_and_worst_benchmark_repositories_leave_headroom():
     assert 0.0 < score_from_share(0.75, quantiles) < 5.0
 
 
-def test_score_never_rises_as_more_code_is_flagged():
+@pytest.mark.parametrize("quantiles", [QUANTILES, [0.0] * 5, [1.0] * 5, [0.4] * 5, ()])
+def test_score_never_rises_as_more_code_is_flagged(quantiles):
     grid = [i / 2000 for i in range(2001)]
-    scores = [score_from_share(x, QUANTILES) for x in grid]
+    scores = [score_from_share(x, quantiles) for x in grid]
     assert all(a >= b for a, b in zip(scores, scores[1:]))
+    assert all(0.0 <= s <= 100.0 for s in scores)
 
 
 def test_tied_repositories_share_the_middle_of_their_ranks():
@@ -71,3 +73,12 @@ def test_out_of_range_shares_are_clamped():
 def test_an_undefined_share_is_an_error_not_a_perfect_score():
     with pytest.raises(ValueError, match="NaN"):
         score_from_share(float("nan"), QUANTILES)
+
+
+def test_an_undefined_benchmark_value_is_an_error_not_a_best_repository():
+    with pytest.raises(ValueError, match="NaN"):
+        score_from_share(0.3, [0.1, float("nan"), 0.5])
+
+
+def test_benchmark_values_outside_the_unit_interval_are_clamped():
+    assert score_from_share(0.5, [-0.2, 0.3, 1.4]) == score_from_share(0.5, [0.0, 0.3, 1.0])

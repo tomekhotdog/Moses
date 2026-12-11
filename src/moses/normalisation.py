@@ -19,16 +19,19 @@ WORST = 5.0
 def _knots(quantiles: Sequence[float]) -> list[tuple[float, float]]:
     """(share, score) knots, share ascending. Repositories tied on a share take
     the middle of their ranks, so a Benchmark that is all one value places that
-    value at its median; the two anchors always win."""
+    value at its median. The two anchors always win: a Benchmark value of 0 or
+    1 still scores 100 or 0."""
+    if any(math.isnan(q) for q in quantiles):
+        raise ValueError("Benchmark quantile is NaN")
     ordered = sorted(min(1.0, max(0.0, float(q))) for q in quantiles)
     last = len(ordered) - 1
     ranks: dict[float, list[int]] = defaultdict(list)
     for rank, share in enumerate(ordered):
         ranks[share].append(rank)
-    points = {
-        share: BEST - (BEST - WORST) * (sum(tied) / len(tied) / last if last else 0.5)
-        for share, tied in ranks.items()
-    }
+    points = {}
+    for share, tied in ranks.items():
+        position = sum(tied) / len(tied) / last if last else 0.5
+        points[share] = BEST - (BEST - WORST) * position
     points[0.0] = 100.0
     points[1.0] = 0.0
     return sorted(points.items())
