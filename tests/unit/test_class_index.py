@@ -252,3 +252,12 @@ def test_a_class_is_found_by_the_file_and_qualified_name_that_define_it(make_cod
     assert index.defined(source, "Outer.Inner") == ("pkg.a", "Outer.Inner")
     assert index.defined(source, "Outer.Inner.m") is None
     assert index.defined(source, "") is None
+
+
+def test_the_index_of_a_codebase_is_built_once_and_rebuilt_when_its_files_change(make_codebase):
+    # Three Commandments ask for it on every run; on django it takes over a second.
+    codebase = make_codebase({"a.py": "class A:\n    pass\n", "b.py": "class B:\n    pass\n"})
+    first = ClassIndex.of(codebase)
+    assert ClassIndex.of(codebase) is first
+    codebase.files = codebase.files[:1]
+    assert [entry.key for entry in ClassIndex.of(codebase).classes] == [("a", "A")]

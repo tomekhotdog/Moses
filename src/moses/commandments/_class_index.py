@@ -118,6 +118,17 @@ class ClassIndex:
 
     @classmethod
     def of(cls, codebase: Codebase) -> "ClassIndex":
+        """The index of ``codebase``, built once for the files it holds and
+        kept on it, as ``parse_file`` keeps a tree on its SourceFile."""
+        files = tuple(id(source) for source in codebase.files)
+        cached = getattr(codebase, "_moses_class_index", None)
+        if cached is None or cached[0] != files:
+            cached = (files, cls._build(codebase))
+            codebase._moses_class_index = cached  # type: ignore[attr-defined]
+        return cached[1]
+
+    @classmethod
+    def _build(cls, codebase: Codebase) -> "ClassIndex":
         classes: list[ClassEntry] = []
         namespaces: dict[str, _Namespace] = {}
         module_of: dict[str, str] = {}
