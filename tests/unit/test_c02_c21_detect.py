@@ -308,3 +308,48 @@ def test_a_class_with_fewer_than_two_instance_methods_is_not_judged(make_codebas
             A = 1
     """
     assert _cohesion(make_codebase, source) is None
+
+
+def test_attributes_the_constructor_derives_from_one_argument_are_one_state(make_codebase):
+    # `height` and `width` are facets of `rows`: a method reading the rows and
+    # one reading the size are about the same thing. LCOM4 leaves the
+    # constructor out, and so called this Grid two classes.
+    grid = """
+        class Grid:
+            def __init__(self, rows):
+                cleaned = [row.strip() for row in rows]
+                self._rows = cleaned
+                self.height = len(rows)
+                self.width: int = len(cleaned[0]) if cleaned else 0
+
+            def contains(self, point):
+                return 0 <= point.row < self.height and 0 <= point.col < self.width
+
+            def at(self, point):
+                return self._rows[point.row][point.col]
+    """
+    assert _cohesion(make_codebase, grid) == []
+
+
+def test_attributes_built_from_different_arguments_or_from_nothing_stay_apart(make_codebase):
+    source = """
+        class Service:
+            def __init__(self, store, mailer):
+                self.store = store
+                self.mailer = mailer
+                self.sent = Counter()
+                self.saved = Counter()
+
+            def save(self, item):
+                self.store.put(item)
+
+            def send(self, message):
+                self.mailer.send(message)
+
+            def count_sent(self):
+                return self.sent.total()
+
+            def count_saved(self):
+                return self.saved.total()
+    """
+    assert [detail for *_rest, detail in _cohesion(make_codebase, source)] == [{"components": 4}]

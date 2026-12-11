@@ -20,6 +20,11 @@ component), so ``detect`` judges only what the text can show:
   ``getattr(self, "x")``), or when one names the other in any way: a call, a
   property read, the bound method handed on as a callback (``evaluate``
   follows calls only);
+- attributes that ``__init__`` derives from one argument, or from one
+  another, are one piece of state: with ``self._rows = rows`` and
+  ``self.height = len(rows)``, a method reading the rows and one reading the
+  height are about the same thing. LCOM4 leaves the constructor out
+  altogether, which called such a class two;
 - a method that uses ``self`` whole (handed to a call, returned, subscripted,
   iterated, an attribute by computed name) is tied to every other: what it
   reaches cannot be seen;
@@ -54,6 +59,7 @@ from ._ast_helpers import (
     leaves_methods_to_subclasses,
     mean,
     methods_of,
+    own_nodes,
     parse_file,
     stands_alone,
     walk_with_symbol,
@@ -216,12 +222,67 @@ def _instance_uses(method: FunctionNode) -> tuple[set[str], bool] | None:
     return names, any(mention not in named for mention in mentions)
 
 
-def _components(methods: list[FunctionNode]) -> int | None:
-    """Connected components among ``methods``: two are tied when they name the
-    same attribute of the instance, or one names the other. A plain accessor
-    is the attribute it returns, not a method; a method that never mentions
-    the instance is left out; one that uses the instance whole is tied to
-    every other. ``None`` when fewer than two methods are left to compare."""
+def _assigned(node: ast.AST) -> tuple[list[ast.expr], ast.expr] | None:
+    """(targets, value) of an assignment statement."""
+    if isinstance(node, ast.Assign):
+        return node.targets, node.value
+    if isinstance(node, (ast.AnnAssign, ast.AugAssign)) and node.value is not None:
+        return [node.target], node.value
+    return None
+
+
+def _constructed_together(cls: ast.ClassDef) -> dict[str, object]:
+    """For each attribute ``__init__`` sets, a token shared by the attributes
+    it derives from the same argument, or from one another: ``self._rows =
+    rows`` and ``self.height = len(rows)`` are one piece of state. Attributes
+    built from different arguments, or from nothing, each keep their own."""
+    init = next((m for m in methods_of(cls) if m.name == "__init__" and m.args.args), None)
+    if init is None:
+        return {}
+    instance = init.args.args[0].arg
+    assignments = [found for node in own_nodes(init) if (found := _assigned(node))]
+    local = {arg.arg for arg in ast.walk(init.args) if isinstance(arg, ast.arg)} - {instance}
+    local |= {
+        target.id
+        for targets, _value in assignments
+        for target in targets
+        if isinstance(target, ast.Name)
+    }
+    parent: dict[tuple[str, str], tuple[str, str]] = {}
+
+    def find(token: tuple[str, str]) -> tuple[str, str]:
+        parent.setdefault(token, token)
+        while parent[token] != token:
+            parent[token] = parent[parent[token]]
+            token = parent[token]
+        return token
+
+    def token_of(node: ast.AST) -> tuple[str, str] | None:
+        if isinstance(node, ast.Name):
+            return ("local", node.id) if node.id in local else None
+        attribute = _attribute_of(node, instance)
+        return ("attribute", attribute) if attribute is not None else None
+
+    for targets, value in assignments:
+        sources = {token for inner in ast.walk(value) if (token := token_of(inner))}
+        for target in targets:
+            for part in target.elts if isinstance(target, ast.Tuple) else [target]:
+                made = token_of(part)
+                for source in sources if made else ():
+                    parent[find(made)] = find(source)
+    return {name: find((kind, name)) for kind, name in list(parent) if kind == "attribute"}
+
+
+def _components(cls: ast.ClassDef) -> int | None:
+    """Connected components among the instance methods of ``cls``: two are
+    tied when they name the same attribute of the instance (or two that the
+    constructor derives from one argument), or one names the other. A plain
+    accessor is the attribute it returns, not a method; a method that never
+    mentions the instance is left out; one that uses the instance whole is
+    tied to every other. ``None`` when fewer than two methods are left to
+    compare."""
+    methods = _instance_methods(cls)
+    state = _constructed_together(cls)
     stands_for: dict[str, set[str | None]] = {}
     for method in methods:  # a getter and its setter share a name
         stands_for.setdefault(method.name, set()).add(_accessed(method))
@@ -252,12 +313,12 @@ def _components(methods: list[FunctionNode]) -> int | None:
             name = parent[name]
         return name
 
-    first_user: dict[str, str] = {}
+    first_user: dict[object, str] = {}
     for method, names in uses.items():
         for name in names:
             if name in parent:
                 parent[find(method)] = find(name)
-            parent[find(method)] = find(first_user.setdefault(name, method))
+            parent[find(method)] = find(first_user.setdefault(state.get(name, name), method))
     return len({find(name) for name in parent})
 
 
@@ -318,7 +379,7 @@ class CohesiveClasses(Commandment):
             for symbol, node in walk_with_symbol(tree):
                 if not isinstance(node, ast.ClassDef) or not _is_judged(symbol, node):
                     continue
-                components = _components(_instance_methods(node))
+                components = _components(node)
                 if components is None:
                     continue
                 judged = True
