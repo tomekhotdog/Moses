@@ -14,6 +14,7 @@ from evals.validity.checks import (
     CheckResult,
     beats_size,
     helper_split,
+    idioms,
     injection,
     reformat_invariance,
     reformatted,
@@ -322,3 +323,36 @@ def test_injection_needs_a_clean_base(tmp_path):
     result = injection(_injection_fixtures(tmp_path, base=dirty))
     assert result.passed is False
     assert "not clean: Hygiene" in result.summary
+
+
+IDIOM_FIXTURES = {
+    "django_model.py", "django_admin.py", "drf_serializer.py", "pydantic_model.py",
+    "fastapi_router.py", "flask_blueprint.py", "sqlalchemy_models.py", "click_cli.py",
+    "conftest.py", "dataclass_enum.py", "protocol.py", "abc_subclasses.py",
+    "exception_hierarchy.py", "typed_dict.py",
+}
+
+
+def test_framework_idioms_have_no_module_design_violation():
+    # A Django model with Meta, a FastAPI router, a click group: flagging how
+    # a framework's own documentation writes code would charge every user
+    # of the framework for following it.
+    result = idioms()
+    assert {row[0] for row in result.rows} == IDIOM_FIXTURES
+    assert result.passed is True, (result.summary, result.rows)
+
+
+def test_idioms_fails_and_names_a_flagged_fixture(tmp_path):
+    (tmp_path / "clean.py").write_text("class Error(Exception):\n    pass\n", encoding="utf-8")
+    shallow = "def get_name(user):\n    return user.name\n\ndef get_email(user):\n    return user.email\n"
+    (tmp_path / "shallow.py").write_text(shallow, encoding="utf-8")
+    result = idioms(tmp_path)
+    assert result.passed is False
+    assert "flagged: shallow.py" in result.summary
+    rows = dict((row[0], row[1]) for row in result.rows)
+    assert rows["clean.py"] == "no ModuleDesign Violation"
+    assert "#1 shallow_module" in rows["shallow.py"]
+
+
+def test_idioms_does_not_pass_on_nothing(tmp_path):
+    assert idioms(tmp_path).passed is False

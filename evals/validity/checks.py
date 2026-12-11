@@ -15,6 +15,7 @@ from typing import Iterable
 
 from moses.config import Config
 from moses.engine import run
+from moses.tablets import tablet_of
 
 HERE = Path(__file__).parent
 CORPUS = HERE.parent / "corpus"
@@ -24,6 +25,8 @@ HELPER_SPLIT = HERE / "fixtures" / "helper_split"
 # Budget, which the short corpus solutions never are.
 SOURCES = HERE.parent.parent / "src" / "moses"
 INJECTION = HERE / "fixtures" / "injection"
+# Framework idioms as their documentation writes them: one file each.
+IDIOMS = HERE / "fixtures" / "idioms"
 # What is added to a module that has no Violation, and the Tablet that must see it.
 INJECTIONS = {
     "a clone": ("clone.py", "Duplication"),
@@ -345,7 +348,40 @@ def injection(fixtures: Path = INJECTION) -> CheckResult:
     return CheckResult("Injection", not failed, summary, rows=rows)
 
 
-ALL_CHECKS = (beats_size, helper_split, reformat_invariance, injection, spread)
+def _by_tablet(verdict, tablet: str) -> list:
+    return [v for v in verdict.violations if not v.suppressed and tablet_of(v.commandment).name == tablet]
+
+
+def idioms(fixtures: Path = IDIOMS) -> CheckResult:
+    """The idioms of the common frameworks (a Django model with ``Meta``, a
+    FastAPI router, a click group, an exception hierarchy...) are how good
+    code in those frameworks is written: ModuleDesign must find nothing in
+    any of them. Clarity's count is shown for information."""
+    files = sorted(fixtures.glob("*.py"))
+    if not files:
+        return CheckResult("Idioms", False, "no idiom fixtures")
+    rows, flagged = [], []
+    for path in files:
+        verdict = run(path)
+        found = _by_tablet(verdict, "ModuleDesign")
+        if found:
+            flagged.append(path.name)
+        rows.append(
+            (
+                path.name,
+                "; ".join(f"#{v.commandment} {v.reason} at line {v.line} ({v.symbol})" for v in found)
+                or "no ModuleDesign Violation",
+                f"Clarity Violations: {len(_by_tablet(verdict, 'Clarity'))}",
+            )
+        )
+    summary = (
+        f"{len(files) - len(flagged)} of {len(files)} idiom fixtures have no ModuleDesign Violation"
+        + (f"; flagged: {', '.join(flagged)}" if flagged else "")
+    )
+    return CheckResult("Idioms", not flagged, summary, rows=rows)
+
+
+ALL_CHECKS = (beats_size, helper_split, reformat_invariance, injection, idioms, spread)
 
 
 def _table_row(cells: Iterable[str]) -> str:
