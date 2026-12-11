@@ -62,6 +62,10 @@ See [`docs/commandments.md`](docs/commandments.md) for details. Per-rule briefs 
 
 > **Experimental on repositories other than Moses.** The Loop accepts a change
 > on Score and Violation count alone; it does not run the project's tests.
+> It is not a read-only audit: it commits to a `moses/loop-*` branch in a
+> separate worktree (or to the current branch with `--in-place`), and leaves
+> that branch, the worktree and a `/.moses/` line in `.git/info/exclude`
+> behind. Point it at a repository root; `moses judge` is the read-only path.
 
 Run an improvement campaign:
 
@@ -192,7 +196,7 @@ moses judge src/moses
 
 ```bash
 uv run pytest
-# 306 passed, 1 skipped
+# 500 passed, 1 skipped
 ```
 
 Unit tests cover cheap rules, heavier structural rules, engine, config, models, and the dashboard reader/render helpers. Integration tests cover CLI (judge, prompt, JSON/HTML output) and the loop (init, run, spawn, watch, harness, status, check, invariant validation).

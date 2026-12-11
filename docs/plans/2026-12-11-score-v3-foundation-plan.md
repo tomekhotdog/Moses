@@ -2610,6 +2610,25 @@ Measured while building this plan; each changes what a later plan must do.
   share-based rule sensibly**: every Complexity rule fires somewhere in every
   sizeable repository. Plan 3 should restate it on the width of each rule's
   FlaggedShare across the Benchmark, as the check already does for Tablets.
+- **The five detectors do not share one flagging rule yet.** Each flags what
+  its v2 `evaluate` lists: #11 above `violation_threshold` (50 lines), #12 at
+  or above 10, #13 at or above 4 parameters, #14 at or above depth 3, #31
+  above `floor` (20). The `*_budget` fields are v2 curve parameters, not
+  Budgets. Plan 3 names one field per rule as its Budget and one comparison.
+- **v2 and the preview measure #14 and #31 differently**, by design until the
+  flip: `evaluate` uses `_max_depth` (an `elif` is a level) and radon;
+  `detect` uses `nesting_depth` and `_complexity.cyclomatic`.
+- **The preview costs about 40% of run time** (3.5 s to 4.9 s on Moses): every
+  detector parses and walks the files again. The `CodeIndex` of plan 4 removes
+  it; until then it is the price of the strangler.
+- **The preview's JSON is not yet the spec's Verdict**: each Tablet carries
+  rows per Commandment where the spec has numbers and a separate list. Plan 3
+  settles the shape with `schema_version` 2.
+- **`_complexity.py` holds five things.** When plan 2 adds primitives, move
+  the fold code (about 130 lines, used only by #12) to its own module.
+- **The Loop on a foreign repository** now refuses a subdirectory target in
+  worktree mode and keeps the target's modules off its own import path. It
+  still accepts changes without running the target's tests.
 - **Five repositories are a pipeline proof, not a scale.** Each one is a
   quarter of the rank range; adding a sixth moves every score by 10–20 points.
 
@@ -2625,6 +2644,6 @@ Written one at a time, each when the plan before it has produced its inputs.
 | 5. Pilot guide | Install from git, judge an unfamiliar open-source service, read the report, configure, compare before and after; a script that regenerates every output in the guide; an end-to-end test on a service-shaped fixture; LICENSE and package metadata. | Plans 3 and 4. |
 
 ## Review
-- [ ] Code review requested
-- [ ] All feedback addressed
+- [x] Code review requested — per task, and one review of the whole range `77da84e..80f5232`
+- [x] All feedback addressed — fixes committed per review; what was deferred is under "Findings for the later plans"
 - [ ] Final verification passed

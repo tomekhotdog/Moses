@@ -1,8 +1,15 @@
 """Complexity primitives shared by the Complexity Tablet's Commandments.
 
-Complexity is counted on the stdlib ``ast``, per function and never by name.
-``cyclomatic`` agrees with radon except that a closure counts toward the
-function that holds it and a loop's or ``try``'s ``else`` adds nothing.
+Everything is counted on the stdlib ``ast``, per function and never by name:
+
+- ``cyclomatic`` agrees with radon except that a closure counts toward the
+  function that holds it and a loop's or ``try``'s ``else`` adds nothing;
+- ``cognitive`` follows the SonarSource specification (departures are listed
+  on the function);
+- ``nesting_depth`` is the deepest nesting of control structures;
+- ``function_masses`` is the Tablet's population, one FunctionMass each;
+- ``folded_functions`` groups a function with the private helpers used only
+  on its behalf, so that splitting it up does not make it look simpler.
 """
 
 from __future__ import annotations

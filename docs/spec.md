@@ -127,7 +127,9 @@ with suppressed Violations counted.
   is `not_measured` only when all its Commandments are, and is then excluded
   from the Score.
 - `error` — the Commandment raised; it contributes no Violations and the run
-  continues.
+  continues. A Tablet is `error` when none of its Commandments could be
+  measured and at least one raised; it is then excluded from the Score like a
+  `not_measured` one, and reported.
 - `skipped` — reserved.
 
 ## The Benchmark

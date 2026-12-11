@@ -146,6 +146,16 @@ non-obvious things worth remembering.
   `~/Documents` (`UV_PROJECT_ENVIRONMENT`). Diagnosed 2026-12-11; the earlier
   "`.pth` without a trailing newline" explanation was probably this defect.
   Keep `[tool.pytest.ini_options] pythonpath = ["src"]` for test imports.
+- **A branch ref can be left as `refs/heads/main.lock` (seen once, 2026-12-11).**
+  After a normal `git commit`, `HEAD` stopped resolving (`git status` listed
+  every file as added; `git archive HEAD` exited 128): `.git/refs/heads/main`
+  was gone and `main.lock` held the new commit, though git had read the ref
+  just after committing. Objects and reflog were intact. Cause not proven; the
+  file carried the same `hidden` flag as the `.pth` files above, so the File
+  Provider on `~/Documents` is the suspect. Recovery: check that no git process
+  is running and that `main.lock` equals the last line of
+  `.git/logs/refs/heads/main`, then rename `main.lock` to `main`. Keeping the
+  repository outside `~/Documents` would avoid both defects.
 - **Racing `uv run` invocations during a build can corrupt the venv.** If imports
   start failing in odd ways (e.g. a dependency's submodule goes missing), recreate
   the environment cleanly rather than debugging the corruption.

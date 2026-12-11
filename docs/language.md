@@ -10,6 +10,8 @@ use them consistently in code, docs, and reports.
 | **Violation** | One located breach of a Commandment: reason tag, file, Span, enclosing symbol, Fingerprint, suppressed flag. |
 | **Span** | The lines a Violation covers — the unit the detector judged: a line, a function, a class or a module. |
 | **FlaggedShare** | A Tablet's (or Commandment's) Metric: the share of its population covered by the union of unsuppressed Spans. Complexity weights by function mass `CC·√SLOC`. |
+| **FunctionMass** | One function's weight in the Complexity Tablet: `CC·√SLOC` of a top-level function or method, closures included. It is flagged when its `def` line, or a closure's, lies inside a Violation's Span. |
+| **FoldedFunction** | A function judged together with the private helpers used only on its behalf (#12): their cognitive and cyclomatic complexity count as its own. |
 | **Fingerprint** | A Violation's identity across runs: a hash of Commandment, reason, relative path, enclosing symbol and ordinal. Survives line shifts. |
 | **Suppression** | A `# moses: ignore[CNN]` comment. The Violation leaves the Score but stays in the Verdict and in the strict Score. |
 | **Budget** | A per-unit threshold in a RuleConfig above which a unit is flagged (e.g. cognitive complexity per function). Proposed from the Benchmark, then fixed. |

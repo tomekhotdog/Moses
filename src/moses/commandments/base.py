@@ -42,6 +42,11 @@ class Commandment(ABC):
         ``None`` means there was nothing to look at. Each Violation names a file
         of ``codebase`` and spans the whole unit judged — for a function, from
         its ``def`` line to its last line.
+
+        Until Budgets are set from the Benchmark, a rule flags exactly what its
+        ``evaluate`` lists: the RuleConfig field that decides it (mostly
+        ``violation_threshold``) is the provisional Budget, and the ``*_budget``
+        fields are parameters of the retiring score curve, not Budgets.
         """
         return UNMIGRATED
 

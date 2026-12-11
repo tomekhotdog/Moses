@@ -6,7 +6,6 @@ Mean across classes. Curve: 100 at ≤20, → 0 at ≥60 (linear between).
 
 from __future__ import annotations
 
-import ast
 from dataclasses import dataclass
 
 from radon.complexity import cc_visit
