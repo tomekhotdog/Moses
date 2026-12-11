@@ -88,7 +88,10 @@ def _exclude_state_dir(worktree: Path, state_dir_name: str) -> None:
     exclude = Path(_git_ok(["rev-parse", "--git-path", "info/exclude"], worktree))
     if not exclude.is_absolute():
         exclude = worktree / exclude
-    entry = f"/{state_dir_name}/"
+    # Exclude patterns are anchored at the repository root, which is not the
+    # worktree when the target is a subdirectory of a larger repository.
+    prefix = _git_ok(["rev-parse", "--show-prefix"], worktree)
+    entry = f"/{prefix}{state_dir_name}/"
     existing = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
     if entry in existing.splitlines():
         return

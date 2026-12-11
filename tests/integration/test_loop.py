@@ -141,3 +141,14 @@ def test_check_invariants_detects_bad_commit(temp_repo):
     campaign_path.write_text(json.dumps(campaign), encoding="utf-8")
     # The bogus commit must make validation fail.
     assert loop_check(worktree=temp_repo) == 1
+
+
+def test_state_dir_is_hidden_when_the_target_is_a_subdirectory(temp_repo):
+    # A service inside a monorepo: the state dir is not at the repository root,
+    # and the harness's `git clean -fd` must still leave the ledger alone.
+    loop_init(target=temp_repo / "src", in_place=True, target_path=".")
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=temp_repo, check=True, capture_output=True, text=True
+    )
+    assert status.stdout == ""
+    assert (temp_repo / "src" / ".moses" / "campaign.json").exists()
