@@ -173,3 +173,12 @@ def test_importing_a_submodule_from_its_package_does_not_charge_the_package():
     assert graph["pkg.b"] == {"pkg.c"}
     assert graph["pkg.a"] == {"pkg.b", "pkg"}  # NAME lives in the package itself
     assert build_graph(_cb(files))["pkg.b"] == {"pkg", "pkg.c"}
+
+
+def test_a_lone_init_file_judged_by_itself_is_named_after_its_directory():
+    # `moses src/requests/__init__.py`: the loader's root is then the file.
+    codebase = Codebase(
+        root=Path("/work/src/requests/__init__.py"),
+        files=[SourceFile(path=Path("/work/src/requests/__init__.py"), relpath="__init__.py", text="")],
+    )
+    assert set(rooted_modules(codebase)) == {"requests"}

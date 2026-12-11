@@ -192,7 +192,10 @@ def rooted_modules(codebase) -> dict:
     its path, a name no import can spell: it stays in the graph, and nothing
     is said to import it."""
     roots = source_roots(codebase)
-    top = codebase.root.resolve().name if OUTSIDE in roots else ""
+    top = ""
+    if OUTSIDE in roots:
+        root = codebase.root.resolve()
+        top = (root.parent if root.suffix == ".py" else root).name  # a file judged alone
     modules: dict = {}
     for source in codebase.files:
         name = rooted_module_name(source.relpath, roots, top)
