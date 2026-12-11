@@ -1,5 +1,6 @@
 """#6 flags a function whose callers must handle more than one kind of
-outcome: sometimes a value and sometimes None, or a wide choice of exceptions.
+outcome without having been told: sometimes a value and sometimes an undeclared
+None, or a wide choice of exceptions.
 A guard clause that raises one error is not a failure mode to define away."""
 
 from __future__ import annotations
@@ -30,6 +31,35 @@ def test_a_function_that_returns_a_value_or_none_is_flagged(make_codebase):
         ("find", "mixed_none_return", 1, 5),
         ("first", "mixed_none_return", 7, 10),
     ]
+
+
+def test_a_declared_optional_is_a_contract_not_a_surprise(make_codebase):
+    source = """
+        from typing import Optional
+
+        def find(xs, k) -> int | None:
+            for x in xs:
+                if x == k:
+                    return x
+            return None
+
+        def first(xs) -> Optional[int]:
+            if not xs:
+                return None
+            return xs[0]
+
+        def last(xs) -> "int | None":
+            if not xs:
+                return None
+            return xs[-1]
+
+        def lying(xs) -> int:
+            if not xs:
+                return None
+            return xs[0]
+    """
+    found = _found(make_codebase, source)
+    assert [(v.symbol, v.reason) for v in found] == [("lying", "mixed_none_return")]
 
 
 def test_a_wide_raise_surface_is_flagged_at_the_budget(make_codebase):

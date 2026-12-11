@@ -74,6 +74,22 @@ def _mixes_none_and_values(nodes: list[ast.AST]) -> bool:
     return bool(nones) and len(nones) < len(returned)
 
 
+def _declares_none(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """The return annotation says None can come back (``X | None``,
+    ``Optional[X]``): the caller has been told."""
+    returns = function.returns
+    if returns is None:
+        return False
+    if isinstance(returns, ast.Constant) and isinstance(returns.value, str):
+        return "None" in returns.value or "Optional" in returns.value
+    return any(
+        (isinstance(node, ast.Constant) and node.value is None)
+        or (isinstance(node, ast.Name) and node.id == "Optional")
+        or (isinstance(node, ast.Attribute) and node.attr == "Optional")
+        for node in ast.walk(returns)
+    )
+
+
 class DefineErrorsOut(Commandment):
     number = NUMBER
     name = NAME
@@ -125,7 +141,7 @@ class DefineErrorsOut(Commandment):
             nodes = list(own_nodes(f.node))
             raised = _own_raised_types(nodes)
             reasons: list[tuple[str, dict]] = []
-            if _mixes_none_and_values(nodes):
+            if _mixes_none_and_values(nodes) and not _declares_none(f.node):
                 reasons.append(("mixed_none_return", {}))
             if len(raised) >= config.raise_budget:
                 reasons.append(("wide_raise_surface", {"raises": sorted(raised)}))
