@@ -22,7 +22,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from ..models import Codebase
-from ._ast_helpers import iter_functions
+from ._ast_helpers import is_docstring, iter_functions
 
 _UNCOUNTED = (ast.operator, ast.unaryop, ast.boolop, ast.cmpop, ast.expr_context)
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -50,14 +50,6 @@ class _Run:
     nodes: int
 
 
-def _is_docstring(statement: ast.stmt) -> bool:
-    return (
-        isinstance(statement, ast.Expr)
-        and isinstance(statement.value, ast.Constant)
-        and isinstance(statement.value.value, str)
-    )
-
-
 def _shape(node: ast.AST, parts: list[str], callee: bool = False) -> int:
     """Append the normalised form of ``node`` to ``parts``; return its size."""
     if isinstance(node, _UNCOUNTED):
@@ -81,7 +73,7 @@ def _shape(node: ast.AST, parts: list[str], callee: bool = False) -> int:
         children = value if isinstance(value, list) else [value]
         for child in children:
             if isinstance(child, ast.AST):
-                if isinstance(child, ast.stmt) and _is_docstring(child):
+                if isinstance(child, ast.stmt) and is_docstring(child):
                     continue
                 is_callee = field == "func" and isinstance(node, ast.Call)
                 size += _shape(child, parts, callee=is_callee)
@@ -105,7 +97,7 @@ def _statement_lists(function: ast.AST) -> list[list[ast.stmt]]:
             if not isinstance(block, list):
                 continue
             if block and isinstance(block[0], ast.stmt):
-                lists.append([s for s in block if not _is_docstring(s)])
+                lists.append([s for s in block if not is_docstring(s)])
             pending.extend(child for child in block if not isinstance(child, _DEFS))
     return lists
 

@@ -7,11 +7,13 @@ charged once.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
 from .commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
+from .commandments._ast_helpers import statement_lines
 from .commandments._complexity import function_masses
 from .commandments.base import UNMIGRATED
 from .models import Codebase, FunctionMass, SourceFile, TabletResult, Violation, fingerprinted
@@ -50,21 +52,36 @@ def _spans_by_file(violations: Iterable[Violation]) -> dict[str, list[tuple[int,
     return spans
 
 
-def line_share(violations: Iterable[Violation], population: Sequence[SourceFile]) -> float | None:
-    """Flagged non-blank lines over all non-blank lines of ``population``;
-    ``None`` when the population is empty."""
-    total = sum(len(f.non_blank_lines) for f in population)
-    if total == 0:
-        return None
+def statement_share(
+    violations: Iterable[Violation], population: Sequence[SourceFile]
+) -> float | None:
+    """Flagged statements over all statements of ``population``; ``None`` when
+    it holds no statement.
+
+    A Span flags every statement it touches. A Span that touches none lies in
+    comments, and is charged one statement for each comment line it covers:
+    a comment that earns its place weighs nothing, one that is flagged weighs
+    what a statement does. Counting statements, not lines, is what keeps the
+    share still when code is re-wrapped, spaced out or commented.
+    """
     spans = _spans_by_file(violations)
-    flagged = 0
+    total = flagged = 0
     for f in population:
-        last = max(f.non_blank_lines, default=0)
-        covered: set[int] = set()
+        statements = statement_lines(f)
+        total += len(statements)
+        lasts = [last for _first, last in statements]
+        touched: set[int] = set()
+        comments: set[int] = set()
         for start, end in spans.get(f.relpath, ()):
-            covered.update(range(start, min(end, last) + 1))
-        flagged += len(covered & f.non_blank_lines)
-    return flagged / total
+            index = at = bisect_left(lasts, start)
+            while index < len(statements) and statements[index][0] <= end:
+                touched.add(index)
+                index += 1
+            if index == at:
+                comments.update(c.line for c in f.comments if c.own_line and start <= c.line <= end)
+        flagged += len(touched) + len(comments)
+        total += len(comments)
+    return flagged / total if total else None
 
 
 def mass_share(violations: Iterable[Violation], masses: Sequence[FunctionMass]) -> float | None:
@@ -105,7 +122,7 @@ def _run_detector(commandment, view: Codebase, config) -> tuple[str, list[Violat
 def _share(tablet: Tablet, violations: list[Violation], view: Codebase, masses) -> float | None:
     if tablet.by_mass:
         return mass_share(violations, masses)
-    return line_share(violations, view.files)
+    return statement_share(violations, view.files)
 
 
 def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[Violation]]:

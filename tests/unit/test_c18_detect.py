@@ -94,6 +94,6 @@ def test_the_verdict_carries_the_error_handling_tablet(tmp_path):
     source = "def load(d):\n    try:\n        return d['k']\n    except KeyError:\n        pass\n"
     (tmp_path / "a.py").write_text(source, encoding="utf-8")
     tablets = {tablet.name: tablet for tablet in run(tmp_path).tablets}
-    # the handler's two lines, of five
-    assert tablets["ErrorHandling"].flagged_share == pytest.approx(0.4)
+    # the handler's `pass`, of four statements
+    assert tablets["ErrorHandling"].flagged_share == pytest.approx(0.25)
     assert 18 in [row["number"] for row in tablets["ErrorHandling"].commandments]

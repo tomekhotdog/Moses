@@ -26,8 +26,8 @@ import ast
 import re
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp, is_data_type, is_dunder, is_private, parse_file
+from ..models import CommandmentResult, Violation
+from ._ast_helpers import clamp, is_data_type, is_dunder, is_private, parse_file, symbol_at
 from .base import Commandment
 
 NUMBER = 7
@@ -91,7 +91,8 @@ _ALLOWED_TOPLEVEL = (
 )
 
 
-def _import_side_effects(tree: ast.Module) -> list[tuple[int, str]]:
+def _import_time_statements(tree: ast.Module) -> list[ast.stmt]:
+    """Module-level statements that run work when the module is imported."""
     out = []
     for stmt in tree.body:
         if isinstance(stmt, _ALLOWED_TOPLEVEL):
@@ -108,8 +109,41 @@ def _import_side_effects(tree: ast.Module) -> list[tuple[int, str]]:
             isinstance(s, (ast.Import, ast.ImportFrom)) for s in stmt.body
         ):
             continue  # optional-dependency idiom
-        out.append((stmt.lineno, type(stmt).__name__))
+        out.append(stmt)
     return out
+
+
+def _import_side_effects(tree: ast.Module) -> list[tuple[int, str]]:
+    return [(stmt.lineno, type(stmt).__name__) for stmt in _import_time_statements(tree)]
+
+
+def _made_here(tree: ast.Module) -> set[str]:
+    """Names the module assigns at its top level."""
+    names: set[str] = set()
+    for stmt in tree.body:
+        targets = stmt.targets if isinstance(stmt, ast.Assign) else [getattr(stmt, "target", None)]
+        if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+            names.update(target.id for target in targets if isinstance(target, ast.Name))
+    return names
+
+
+def _is_wiring(stmt: ast.stmt, made_here: set[str]) -> bool:
+    """A method call on an object this module made (``app.include_router(…)``,
+    ``logger.setLevel(…)``): the module is configuring what it defines."""
+    call = stmt.value if isinstance(stmt, ast.Expr) else None
+    if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+        return False
+    receiver = call.func.value
+    return isinstance(receiver, ast.Name) and receiver.id in made_here
+
+
+def _import_work(tree: ast.Module) -> list[tuple[int, str]]:
+    made_here = _made_here(tree)
+    return [
+        (stmt.lineno, type(stmt).__name__)
+        for stmt in _import_time_statements(tree)
+        if not _is_wiring(stmt, made_here)
+    ]
 
 
 def _annotation_words(tree: ast.Module) -> set[str]:
@@ -152,6 +186,31 @@ def _unused_imports(tree: ast.Module, relpath: str) -> list[tuple[int, str]]:
                 used.add(base.id)
     used |= _annotation_words(tree)
     return [(lineno, name) for lineno, name in bound if name not in used]
+
+
+def _exported(tree: ast.Module) -> set[str]:
+    """Names the module imports in order to hand on: those listed in
+    ``__all__`` and those imported under their own name (``import x as x``)."""
+    names: set[str] = set()
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            names.update(a.asname for a in stmt.names if a.asname == a.name.split(".")[-1])
+            continue
+        targets = stmt.targets if isinstance(stmt, ast.Assign) else [getattr(stmt, "target", None)]
+        if not isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            continue
+        if any(isinstance(target, ast.Name) and target.id == "__all__" for target in targets):
+            names.update(
+                node.value
+                for node in ast.walk(stmt)
+                if isinstance(node, ast.Constant) and isinstance(node.value, str)
+            )
+    return names
+
+
+def _unexported_unused_imports(tree: ast.Module, relpath: str) -> list[tuple[int, str]]:
+    exported = _exported(tree)
+    return [hit for hit in _unused_imports(tree, relpath) if hit[1] not in exported]
 
 
 _MUTABLE_FACTORIES = frozenset({"list", "dict", "set"})
@@ -247,3 +306,39 @@ class CodeHygiene(Commandment):
             detail={**counts, "files": len(files)},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        found: list[Violation] = []
+        measured = False
+        for source in codebase.files:
+            tree = None if source.is_test else parse_file(source)
+            if tree is None:
+                continue
+            measured = True
+            enclosing = symbol_at(tree)
+            findings = [
+                ("missing_docstring", _missing_docstrings(tree, source.relpath)),
+                ("resource_unsafe", _unsafe_opens(tree)),
+                ("import_side_effect", _import_work(tree)),
+                ("unused_import", _unexported_unused_imports(tree, source.relpath)),
+                ("dangerous_construct", _dangerous(tree)),
+            ]
+            for reason, hits in findings:
+                for lineno, name in hits:
+                    # An import is known by the name it binds; anything else
+                    # by the function or class it sits in.
+                    symbol = name if reason == "unused_import" else enclosing(lineno)
+                    found.append(
+                        Violation(
+                            commandment=NUMBER,
+                            reason=reason,
+                            file=source.relpath,
+                            line=lineno,
+                            end_line=lineno,
+                            symbol=symbol,
+                            detail={"what": name},
+                        )
+                    )
+        if not measured:
+            return None
+        return sorted(found, key=lambda v: (v.file, v.line, v.reason))

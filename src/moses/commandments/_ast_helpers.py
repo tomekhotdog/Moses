@@ -55,6 +55,39 @@ class FunctionInfo:
         return "." in self.qualname
 
 
+def is_docstring(statement: ast.stmt) -> bool:
+    return (
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )
+
+
+def _own_lines(statement: ast.stmt) -> tuple[int, int]:
+    """The lines of a statement that are not lines of a statement inside it:
+    all of a simple statement, the header of a compound one."""
+    inner = statement.cases[0].body if isinstance(statement, ast.Match) else getattr(statement, "body", None)
+    if not inner:
+        return statement.lineno, statement.end_lineno or statement.lineno
+    return statement.lineno, max(statement.lineno, inner[0].lineno - 1)
+
+
+def statement_lines(source: SourceFile) -> list[tuple[int, int]]:
+    """(first line, last line) of every statement of ``source``, docstrings
+    aside, in source order. A compound statement counts by its header; the
+    statements in its body are counted themselves. Empty when the file does
+    not parse. Memoised on the SourceFile, as ``parse_file`` is."""
+    cached = getattr(source, "_moses_statement_lines", None)
+    if cached is None:
+        tree = parse_file(source)
+        nodes = ast.walk(tree) if tree is not None else ()
+        cached = sorted(
+            _own_lines(node) for node in nodes if isinstance(node, ast.stmt) and not is_docstring(node)
+        )
+        source._moses_statement_lines = cached  # type: ignore[attr-defined]
+    return cached
+
+
 def sloc(node: ast.AST, source: SourceFile) -> int:
     """Non-blank lines spanned by ``node``."""
     end = getattr(node, "end_lineno", None) or node.lineno
