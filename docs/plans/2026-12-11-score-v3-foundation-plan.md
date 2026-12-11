@@ -869,7 +869,7 @@ git add src/moses/commandments/_complexity.py tests/unit/test_complexity_primiti
 git commit -m "feat(complexity): cyclomatic complexity and function FunctionMasses"
 ```
 
-### Task 8: Tracer bullet — #11 detects, the Verdict carries a Complexity Tablet
+### Task 8: Tracer bullet — #11 detects, the Verdict carries a Complexity Tablet ✅ `a6a1c45` + follow-ups (errors reported on the row; a Tablet with no runnable detector is an `error`; #11 detects on `violation_threshold`)
 **Depends on:** Tasks 5, 6, 7
 
 **Files:**
@@ -1160,7 +1160,7 @@ git add src/moses/commandments/base.py src/moses/commandments/c11_small_function
 git commit -m "feat(tablets): Complexity Tablet end to end, starting with #11"
 ```
 
-### Task 9: #13 and #14 detect
+### Task 9: #13 and #14 detect ✅ `561ca97` (open: `_max_depth` charges `elif` as nesting — fixed for `detect` after Task 11)
 **Depends on:** Task 8
 
 **Files:**
@@ -1293,7 +1293,7 @@ git add src/moses/commandments/c13_few_parameters.py src/moses/commandments/c14_
 git commit -m "feat(complexity): #13 and #14 detect Violations"
 ```
 
-### Task 10: #31 detects
+### Task 10: #31 detects ✅ `87b728d` (open for plan 3: a class-wide Span flags all of a class's method mass)
 **Depends on:** Task 8 (can run parallel with Task 9)
 
 **Files:**
@@ -1383,7 +1383,7 @@ git add src/moses/commandments/c31_class_complexity.py tests/unit/test_c31_detec
 git commit -m "feat(complexity): #31 detects Violations with a class Span"
 ```
 
-### Task 11: SonarSource-correct cognitive complexity
+### Task 11: SonarSource-correct cognitive complexity ✅ `c9ea3ee`, `6f89cc8`, `d1c0910` (the visitor below is superseded: it departed from SonarSource on `with`, `break`/`continue`, operator runs, loop/`try` `else`, wrappers and class bodies — see the `[decision]` in `docs/lessons.md`; `nesting_depth` added so #14 detects with an `elif` chain as one level)
 **Depends on:** Task 7 (can run parallel with Tasks 8–10)
 
 **Files:**
@@ -1563,7 +1563,7 @@ git add src/moses/commandments/_complexity.py tests/unit/test_cognitive.py
 git commit -m "feat(complexity): SonarSource-correct cognitive complexity"
 ```
 
-### Task 12: #12 detects, with single-use helpers folded into their caller
+### Task 12: #12 detects, with single-use helpers folded into their caller ✅ `1967c1b`, `d1c0910`, `e4146af` (the fold code below is superseded: a helper folds into the function every use of it passes through, #12 flags the helpers too, and `function_masses` stays one mass per function — see the `[decision]` in `docs/lessons.md`)
 **Depends on:** Tasks 8, 11
 
 **Files:**
@@ -1951,7 +1951,7 @@ git add src/moses/commandments/_complexity.py src/moses/commandments/c12_cogniti
 git commit -m "feat(complexity): #12 detects with single-use helpers folded into the caller"
 ```
 
-### Task 13: Seed Benchmark and Benchmark-relative scores
+### Task 13: Seed Benchmark and Benchmark-relative scores ✅ `181149e`, `36a2351` (`load_benchmark` returns an immutable `Benchmark` and survives a bad table; entries validated; only clean pinned checkouts are judged; the table records commits and the Moses version)
 **Depends on:** Task 12 (and Tasks 9, 10, so the Tablet is complete)
 
 **Files:**
@@ -2263,7 +2263,7 @@ git add evals/benchmark/__init__.py evals/benchmark/repos.toml evals/benchmark/b
 git commit -m "feat(benchmark): seed Benchmark and Benchmark-relative Tablet scores"
 ```
 
-### Task 14: ValiditySuite v0 and the baseline report
+### Task 14: ValiditySuite v0 and the baseline report ✅ `c9439da` (baseline: Beats size PASS 0.96 vs 0.88, Helper-split PASS, Reformat invariance FAIL 0.035, Spread REPORTED — see `evals/validity/report.md`)
 **Depends on:** Task 13
 
 **Files:**
@@ -2564,6 +2564,54 @@ git commit -m "feat(validity): ValiditySuite v0 and the baseline report"
 ```
 
 ---
+
+## Findings for the later plans
+
+Measured while building this plan; each changes what a later plan must do.
+
+- **The Complexity Tablet is close to saturated under the provisional
+  Budgets.** The five seed repositories have 77–88% of their function mass
+  flagged (flask 0.771, requests 0.799, httpx 0.813, django 0.834, fastapi
+  0.877; Moses itself 0.85). A range of 0.11 means the scale reflects the
+  Budgets, not the code: one point of FlaggedShare is worth 5–17 points of
+  score inside the range and almost nothing outside it. The single rules spread
+  far better (#11 0.20–0.65, #12 0.42–0.74, #13 0.10–0.42, #14 0.24–0.61,
+  #31 0.27–0.67); the union of five overlapping rules is what compresses.
+  Plan 3 must set each Budget from the pooled per-function distribution of the
+  Benchmark (a starting point: the 80th–90th percentile) so that the median
+  repository lands mid-scale, and `build.py` must then persist per-function
+  values so Budgets can be re-derived without re-judging. The ValiditySuite's
+  Spread check names any Tablet whose Benchmark range is under 0.20.
+- **Folding makes #12's Budget of 10 stricter than it was.** On Moses, 24% of
+  folded functions are at or over 10, against 20% of functions judged alone;
+  among the 51 functions that have helpers it is 82%. The Budget for a folded
+  function is a plan 3 question, answered from the Benchmark.
+- **#31's class-wide Span** flags every method of an over-budget class,
+  trivial ones included; on four of the five seed repositories it is the rule
+  with the largest share. Plan 2 or 3 should decide whether #31 belongs in a
+  by-mass Tablet with a whole-class Span.
+- **#11 can still be improved by splitting into helpers**; only #12 folds.
+  Whether #11 should judge the folded length is open.
+- **Folding can be evaded** by making a helper public, giving it a second entry
+  point, or moving it to another module (`docs/lessons.md`). Cross-module
+  folding needs the `CodeIndex` of plan 4.
+- **Reformat invariance fails (largest change 0.035, 12 of 48 files over the
+  0.01 tolerance).** No detection changes; the weights do. Function mass is
+  `CC·√SLOC` over physical lines, and re-wrapping changes the line count
+  (2023_q1 `synth_clean.py`: 52 → 38 non-blank lines). Plan 2 must either make
+  mass formatting-independent (statements instead of lines) or accept a wider
+  tolerance and say why. The transform also drops comments, so the check
+  measures a little more than re-wrapping.
+- **Beats size passes by two pairs in 24** (0.96 against 0.88 for "more lines
+  is better"), equal to the v2 Score. With the seed Benchmark the Tablet score
+  is almost two-valued on small files; the ordering is carried by the raw
+  FlaggedShare. Read it as "not worse than size" until more Tablets exist.
+- **The Spread criterion "fires in 5–95% of repositories" cannot fail a
+  share-based rule sensibly**: every Complexity rule fires somewhere in every
+  sizeable repository. Plan 3 should restate it on the width of each rule's
+  FlaggedShare across the Benchmark, as the check already does for Tablets.
+- **Five repositories are a pipeline proof, not a scale.** Each one is a
+  quarter of the rank range; adding a sixth moves every score by 10–20 points.
 
 ## Roadmap — plans 2 to 5
 
