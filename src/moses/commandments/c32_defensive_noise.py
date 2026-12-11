@@ -3,11 +3,12 @@
 Code that guards against what it has no reason to expect. Three patterns:
 
 - ``try_heavy``: a function with ``try_budget`` or more ``try`` statements of
-  its own; the Span is the function.
+  its own that catch something; the Span is the function.
 - ``chained_get``: ``d.get(k, {}).get(…)``, a lookup that cannot fail and
   cannot say which key was missing; the Span is the chain.
 - ``isinstance_ladder``: an ``if``/``elif`` chain with ``ladder_budget`` or
-  more arms testing ``isinstance``; the Span is the chain.
+  more arms testing ``isinstance``; the Span is the whole chain, its other
+  arms included.
 
 Minted for Score v3: it has Violations and no v2 score.
 """
@@ -131,7 +132,8 @@ class DefensiveNoise(Commandment):
             for violation in _patterns(tree, source.relpath, config)
         ]
         for f in iter_functions(codebase):
-            tries = sum(isinstance(node, _TRIES) for node in own_nodes(f.node))
+            # try/finally cleans up; only a try that catches is defending.
+            tries = sum(isinstance(n, _TRIES) and bool(n.handlers) for n in own_nodes(f.node))
             if tries >= config.try_budget:
                 found.append(
                     Violation(

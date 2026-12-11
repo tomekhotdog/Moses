@@ -57,9 +57,58 @@ def test_a_declared_optional_is_a_contract_not_a_surprise(make_codebase):
             if not xs:
                 return None
             return xs[0]
+
+        def nones(xs) -> list[None]:
+            if not xs:
+                return None
+            return [None]
+
+        def named(xs) -> "NotNone":
+            if not xs:
+                return None
+            return xs[0]
     """
     found = _found(make_codebase, source)
-    assert [(v.symbol, v.reason) for v in found] == [("lying", "mixed_none_return")]
+    assert [(v.symbol, v.reason) for v in found] == [
+        ("lying", "mixed_none_return"),
+        ("nones", "mixed_none_return"),
+        ("named", "mixed_none_return"),
+    ]
+
+
+def test_passing_a_missing_argument_through_is_not_a_failure_mode(make_codebase):
+    source = """
+        def sign(x):
+            if x is None:
+                return None
+            return (x > 0) - (x < 0)
+
+        def lookup(table, key):
+            if key is None:
+                return None
+            if key not in table:
+                return None
+            return table[key]
+    """
+    found = _found(make_codebase, source)
+    assert [(v.symbol, v.reason) for v in found] == [("lookup", "mixed_none_return")]
+
+
+def test_re_raising_a_caught_exception_is_not_a_new_kind_of_failure(make_codebase):
+    source = """
+        def retry(call):
+            last = None
+            try:
+                return call()
+            except OSError as error:
+                last = error
+                raise error
+            if last:
+                raise last
+            raise ValueError("no attempt")
+            raise KeyError("unreachable")
+    """
+    assert _found(make_codebase, source) == []
 
 
 def test_a_wide_raise_surface_is_flagged_at_the_budget(make_codebase):

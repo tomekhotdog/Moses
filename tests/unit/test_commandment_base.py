@@ -64,3 +64,18 @@ def test_error_result_carries_authoritative_weight(monkeypatch):
     row = next(c for c in verdict.commandments if c.number == 3)
     assert row.status == "error"
     assert row.weight == config.commandments.weight_for(3)
+
+
+def test_a_rule_that_neither_scores_nor_detects_fails_at_class_definition():
+    # evaluate has a default for the rules minted for Score v3, which only
+    # detect; a rule with neither would silently measure nothing.
+    import pytest
+
+    from moses.commandments.base import Commandment
+
+    with pytest.raises(TypeError, match="evaluate or detect"):
+
+        class Idle(Commandment):
+            number = 99
+            name = "Idle"
+            RuleConfig = object

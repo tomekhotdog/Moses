@@ -154,7 +154,8 @@ class Config:
     """Runtime configuration for a Moses run."""
 
     enabled: set[int] = field(default_factory=lambda: set(MVP_COMMANDMENTS))
-    # Commandments only the Tablets judge; see PREVIEW_ONLY.
+    # Commandments only the Tablets judge; see PREVIEW_ONLY. Narrowed by
+    # from_file and with_overrides, not by passing `enabled` to the constructor.
     preview: set[int] = field(default_factory=lambda: set(PREVIEW_ONLY))
     excludes: list[str] = field(default_factory=list)
     deep: bool = False  # enables opt-in #20 mutation

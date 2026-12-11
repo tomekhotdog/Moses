@@ -38,6 +38,25 @@ def test_a_function_with_three_try_statements_is_flagged_whole(make_codebase):
     assert _found(make_codebase, TRY_HEAVY, try_budget=4) == []
 
 
+def test_a_try_that_only_cleans_up_is_not_defensive(make_codebase):
+    source = TRY_HEAVY + """
+def tidy(a, b, c):
+    try:
+        a.use()
+    finally:
+        a.close()
+    try:
+        b.use()
+    finally:
+        b.close()
+    try:
+        c.use()
+    finally:
+        c.close()
+"""
+    assert [v.symbol for v in _found(make_codebase, source)] == ["load"]
+
+
 def test_a_try_inside_a_nested_function_counts_for_that_function(make_codebase):
     source = """
         def outer(path):

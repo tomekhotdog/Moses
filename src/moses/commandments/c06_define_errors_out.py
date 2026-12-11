@@ -51,43 +51,86 @@ def _has_nullable_return_mix(node) -> bool:
     return returns_value and returns_none
 
 
+# The two helpers above serve the v2 score, which plan 3 retires; the ones
+# below serve ``detect``, which judges each function on its own statements.
+
+
 def _own_raised_types(nodes: list[ast.AST]) -> set[str]:
+    """The kinds of exception the function raises itself. Raising a name the
+    function bound (``raise error``, ``raise last``) passes on a failure that
+    happened elsewhere; it is not a new kind."""
+    bound = {node.name for node in nodes if isinstance(node, ast.ExceptHandler)}
+    bound |= {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
     types: set[str] = set()
     for node in nodes:
         exc = node.exc if isinstance(node, ast.Raise) else None
         if isinstance(exc, ast.Call):
             exc = exc.func
-        if isinstance(exc, ast.Name):
+        if isinstance(exc, ast.Name) and exc.id not in bound:
             types.add(exc.id)
         elif isinstance(exc, ast.Attribute):
             types.add(exc.attr)
     return types
 
 
-def _mixes_none_and_values(nodes: list[ast.AST]) -> bool:
+def _is_none(value: ast.expr | None) -> bool:
+    return value is None or (isinstance(value, ast.Constant) and value.value is None)
+
+
+def _passed_through(function: ast.FunctionDef | ast.AsyncFunctionDef, nodes) -> set[int]:
+    """ids of the ``return None`` statements directly under ``if <parameter>
+    is None:`` — the function hands a missing argument back, it does not fail."""
+    args = function.args
+    parameters = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+    passed: set[int] = set()
+    for node in nodes:
+        test = node.test if isinstance(node, ast.If) else None
+        if (
+            isinstance(test, ast.Compare)
+            and isinstance(test.left, ast.Name)
+            and test.left.id in parameters
+            and len(test.ops) == 1
+            and isinstance(test.ops[0], ast.Is)
+            and _is_none(test.comparators[0])
+        ):
+            passed.update(id(s) for s in node.body if isinstance(s, ast.Return))
+    return passed
+
+
+def _mixes_none_and_values(function, nodes: list[ast.AST]) -> bool:
     """Some ``return`` gives a value and another gives None. A generator's bare
     ``return`` only ends the stream."""
     if any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in nodes):
         return False
-    returned = [node.value for node in nodes if isinstance(node, ast.Return)]
-    nones = [v for v in returned if v is None or (isinstance(v, ast.Constant) and v.value is None)]
-    return bool(nones) and len(nones) < len(returned)
+    returns = [node for node in nodes if isinstance(node, ast.Return)]
+    passed = _passed_through(function, nodes)
+    nones = [r for r in returns if _is_none(r.value) and id(r) not in passed]
+    return bool(nones) and any(not _is_none(r.value) for r in returns)
 
 
-def _declares_none(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    """The return annotation says None can come back (``X | None``,
-    ``Optional[X]``): the caller has been told."""
-    returns = function.returns
-    if returns is None:
+def _allows_none(annotation: ast.expr | None) -> bool:
+    """The annotation says None can come back: ``None``, ``X | None``,
+    ``Optional[X]``, ``Union[X, None]``, also when written as a string."""
+    if annotation is None:
         return False
-    if isinstance(returns, ast.Constant) and isinstance(returns.value, str):
-        return "None" in returns.value or "Optional" in returns.value
-    return any(
-        (isinstance(node, ast.Constant) and node.value is None)
-        or (isinstance(node, ast.Name) and node.id == "Optional")
-        or (isinstance(node, ast.Attribute) and node.attr == "Optional")
-        for node in ast.walk(returns)
-    )
+    if isinstance(annotation, ast.Constant):
+        if isinstance(annotation.value, str):
+            try:
+                return _allows_none(ast.parse(annotation.value, mode="eval").body)
+            except SyntaxError:
+                return False
+        return annotation.value is None
+    if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
+        return _allows_none(annotation.left) or _allows_none(annotation.right)
+    if isinstance(annotation, ast.Subscript):
+        generic = annotation.value
+        name = generic.attr if isinstance(generic, ast.Attribute) else getattr(generic, "id", "")
+        if name == "Optional":
+            return True
+        if name == "Union":
+            members = annotation.slice
+            return any(_allows_none(m) for m in getattr(members, "elts", [members]))
+    return False
 
 
 class DefineErrorsOut(Commandment):
@@ -141,7 +184,7 @@ class DefineErrorsOut(Commandment):
             nodes = list(own_nodes(f.node))
             raised = _own_raised_types(nodes)
             reasons: list[tuple[str, dict]] = []
-            if _mixes_none_and_values(nodes) and not _declares_none(f.node):
+            if _mixes_none_and_values(f.node, nodes) and not _allows_none(f.node.returns):
                 reasons.append(("mixed_none_return", {}))
             if len(raised) >= config.raise_budget:
                 reasons.append(("wide_raise_surface", {"raises": sorted(raised)}))

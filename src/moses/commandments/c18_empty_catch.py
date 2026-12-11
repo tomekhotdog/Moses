@@ -49,14 +49,15 @@ def _is_log_call(statement: ast.stmt) -> bool:
     return isinstance(func, ast.Attribute) and func.attr in _LOG_METHODS
 
 
-def _returns_literal(statement: ast.stmt) -> bool:
-    """``return`` of nothing, a constant or an empty container: a stand-in
-    value the caller cannot tell from a real one."""
-    if not isinstance(statement, ast.Return):
-        return False
-    value = statement.value
-    if value is None or isinstance(value, ast.Constant):
-        return True
+def _is_stand_in(value: ast.expr | None) -> bool:
+    """A value the caller cannot tell from a real result: a string, a number,
+    an empty container. ``None`` and a bool are answers ("not there", "no")."""
+    if isinstance(value, ast.UnaryOp):
+        value = value.operand  # -1
+    if isinstance(value, ast.Constant):
+        return isinstance(value.value, (str, bytes, int, float, complex)) and not isinstance(
+            value.value, bool
+        )
     if isinstance(value, ast.Dict):
         return not value.keys
     return isinstance(value, (ast.List, ast.Tuple, ast.Set)) and not value.elts
@@ -70,14 +71,43 @@ def _is_broad(handler: ast.ExceptHandler) -> bool:
     return any(isinstance(name, ast.Name) and name.id in _BROAD for name in names)
 
 
+def _is_exit(node: ast.AST) -> bool:
+    """``sys.exit(…)``, ``os._exit(…)``, ``exit(…)``: the failure ends the program."""
+    func = node.func if isinstance(node, ast.Call) else None
+    if isinstance(func, ast.Attribute):
+        return func.attr in ("exit", "_exit")
+    return isinstance(func, ast.Name) and func.id in ("exit", "quit")
+
+
+def _deals_with_it(handler: ast.ExceptHandler) -> bool:
+    """The handler re-raises, ends the program, or hands the exception on to
+    something other than a log."""
+    nodes = list(own_nodes(handler))
+    if any(isinstance(node, ast.Raise) or _is_exit(node) for node in nodes):
+        return True
+    logged = {
+        id(inner)
+        for statement in handler.body
+        if _is_log_call(statement)
+        for inner in ast.walk(statement)
+    }
+    return any(
+        isinstance(node, ast.Name) and node.id == handler.name and id(node) not in logged
+        for node in nodes
+    )
+
+
 def _swallows(handler: ast.ExceptHandler) -> str | None:
     """How ``handler`` makes the failure disappear, or ``None`` if it does not."""
     if _is_empty_handler(handler):
         return "empty_handler"
     body = handler.body
-    if all(_is_log_call(s) or _returns_literal(s) for s in body):
-        return "returns_default" if any(_returns_literal(s) for s in body) else "only_logs"
-    if _is_broad(handler) and not any(isinstance(n, ast.Raise) for n in own_nodes(handler)):
+    if all(_is_log_call(s) for s in body):
+        return "only_logs"
+    rest = [s for s in body if not _is_log_call(s)]
+    if all(isinstance(s, ast.Return) and _is_stand_in(s.value) for s in rest):
+        return "returns_default"
+    if _is_broad(handler) and not _deals_with_it(handler):
         return "broad_no_reraise"
     return None
 

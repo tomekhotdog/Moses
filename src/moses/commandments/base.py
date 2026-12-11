@@ -31,6 +31,8 @@ class Commandment(ABC):
             value = getattr(cls, attr, None)
             if not isinstance(value, kind):
                 raise TypeError(f"{cls.__name__} must define {attr!r} as a {kind.__name__}")
+        if cls.evaluate is Commandment.evaluate and cls.detect is Commandment.detect:
+            raise TypeError(f"{cls.__name__} must implement evaluate or detect")
 
     def evaluate(self, codebase, config) -> CommandmentResult:
         """The v2 result. A Commandment minted for Score v3 has none: it only
@@ -45,10 +47,11 @@ class Commandment(ABC):
         of ``codebase`` and spans the whole unit judged — for a function, from
         its ``def`` line to its last line.
 
-        Until Budgets are set from the Benchmark, a rule flags exactly what its
-        ``evaluate`` lists: the RuleConfig field that decides it (mostly
-        ``violation_threshold``) is the provisional Budget, and the ``*_budget``
-        fields are parameters of the retiring score curve, not Budgets.
+        Until Budgets are set from the Benchmark, a rule flags what its
+        ``evaluate`` lists unless the design changed the rule for Score v3 (its
+        module docstring then says how): the RuleConfig field that decides it
+        (mostly ``violation_threshold``) is the provisional Budget, and the
+        ``*_budget`` fields are parameters of the retiring score curve.
         """
         return UNMIGRATED
 
