@@ -27,6 +27,8 @@ METRICS_FILE = HERE / "metrics.json"
 CACHE_DIR = HERE / ".cache"
 SHIPPED_TABLE = HERE.parent.parent / "src" / "moses" / "data" / "benchmark.json"
 QUANTILE_COUNT = 21
+KINDS = ("library", "service", "tool")
+STAR_TIERS = ("<1k", "1k-10k", ">10k")
 
 
 @dataclass(frozen=True)
@@ -34,9 +36,10 @@ class Repo:
     name: str
     url: str
     sha: str
-    kind: str  # library | service | tool: recorded now, for strata in the full Benchmark
+    kind: str  # one of KINDS: the Benchmark's strata
     path: str
     tests: tuple[str, ...] = ()  # judged with ``path``, by the Tests Tablet alone
+    stars: str = ""  # one of STAR_TIERS, on the day the commit was pinned
 
 
 def _stays_inside(part: str) -> bool:
@@ -50,12 +53,14 @@ def _checked(repo: Repo) -> Repo:
         re.fullmatch(r"[\w.-]+", repo.name)
         and re.fullmatch(r"[0-9a-f]{40}", repo.sha)
         and repo.url.startswith("https://")
+        and repo.kind in KINDS
+        and repo.stars in STAR_TIERS
         and _stays_inside(repo.name)
         and _stays_inside(repo.path)
         and all(_stays_inside(part) for part in repo.tests)
     )
     if not ok:
-        raise ValueError(f"not a pinned https repository with a relative path: {repo}")
+        raise ValueError(f"not a pinned https repository with a relative path, a kind and a tier: {repo}")
     return repo
 
 

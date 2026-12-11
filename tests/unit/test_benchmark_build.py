@@ -7,12 +7,15 @@ import json
 import re
 import shutil
 import subprocess
+import tomllib
 
 import pytest
 
 from evals.benchmark.build import (
     METRICS_FILE,
+    REPOS_FILE,
     SHIPPED_TABLE,
+    STAR_TIERS,
     Repo,
     build_table,
     fetch,
@@ -27,9 +30,27 @@ from moses.normalisation import Benchmark, load_benchmark, score_from_share
 
 def test_repositories_are_pinned_to_full_commits():
     repos = load_repos()
-    assert len(repos) >= 5
     assert len({r.name for r in repos}) == len(repos)
     assert all(re.fullmatch(r"[0-9a-f]{40}", r.sha) for r in repos)
+
+
+def test_the_benchmark_is_large_enough_to_rank_and_weighted_to_services():
+    # Normalisation places a repository among the Benchmark's: with a handful
+    # the quantiles are a few points, and a Benchmark of frameworks would
+    # judge the applications Moses is run on against the wrong population.
+    repos = load_repos()
+    assert 60 <= len(repos) <= 100
+    assert sum(r.kind == "service" for r in repos) / len(repos) >= 0.4
+    assert {r.stars for r in repos} == set(STAR_TIERS)  # not only famous code
+    seeds = {"requests", "httpx", "flask", "fastapi", "django"}
+    assert seeds <= {r.name for r in repos}
+
+
+def test_every_repository_says_where_its_tests_are():
+    # A missing `tests` key reads as "untested": the Tests Tablet would charge
+    # the repository for tests the list forgot. An empty list is a statement.
+    entries = tomllib.loads(REPOS_FILE.read_text(encoding="utf-8"))["repo"]
+    assert [e["name"] for e in entries if "tests" not in e] == []
 
 
 def test_quantiles_interpolate_between_sorted_values():
@@ -54,10 +75,14 @@ def test_quantiles_need_two_ends():
         ("name", "a/b"),
         ("path", "/etc"),
         ("path", "src/../../outside"),
+        ("kind", "framework"),  # strata are counted by kind: an unknown one is a typo
+        ("stars", "10k+"),
     ],
 )
 def test_a_repository_entry_that_could_escape_is_refused(tmp_path, field, value):
-    entry = dict(name="a", url="https://example.com/a.git", sha="a" * 40, kind="library", path="src")
+    entry = dict(
+        name="a", url="https://example.com/a.git", sha="a" * 40, kind="library", stars="<1k", path="src"
+    )
     entry[field] = value
     lines = "".join(f'{key} = "{val}"\n' for key, val in entry.items())
     listing = tmp_path / "repos.toml"
@@ -165,12 +190,11 @@ def test_loading_tests_leaves_every_source_tablet_where_it_was(tmp_path, fixture
     assert with_tests["non_blank_loc"] > alone["non_blank_loc"]  # the tests were loaded
 
 
-def test_repositories_name_their_tests_and_default_to_none(tmp_path):
-    assert all(repo.tests == ("tests",) for repo in load_repos())
+def test_tests_default_to_none(tmp_path):
     listing = tmp_path / "repos.toml"
     listing.write_text(
         '[[repo]]\nname = "a"\nurl = "https://example.com/a.git"\nsha = "' + "a" * 40
-        + '"\nkind = "library"\npath = "src"\n',
+        + '"\nkind = "library"\nstars = "<1k"\npath = "src"\n',
         encoding="utf-8",
     )
     assert load_repos(listing)[0].tests == ()
@@ -181,7 +205,7 @@ def test_a_tests_path_that_could_escape_is_refused(tmp_path, tests):
     listing = tmp_path / "repos.toml"
     listing.write_text(
         '[[repo]]\nname = "a"\nurl = "https://example.com/a.git"\nsha = "' + "a" * 40
-        + f'"\nkind = "library"\npath = "src"\ntests = ["{tests}"]\n',
+        + f'"\nkind = "library"\nstars = "<1k"\npath = "src"\ntests = ["{tests}"]\n',
         encoding="utf-8",
     )
     with pytest.raises(ValueError):
