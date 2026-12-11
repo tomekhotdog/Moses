@@ -51,9 +51,11 @@ from ._ast_helpers import (
     is_dunder,
     is_string_statement,
     iter_classes,
+    leaves_methods_to_subclasses,
     mean,
     methods_of,
     parse_file,
+    stands_alone,
     walk_with_symbol,
 )
 from .base import Commandment
@@ -134,19 +136,6 @@ def lcom4(cls: ast.ClassDef) -> int:
     return len(components)
 
 
-_OWN_ROOTS = frozenset({"object", "Generic"})
-
-
-def _stands_alone(cls: ast.ClassDef) -> bool:
-    """No base whose state and methods would be invisible in this class."""
-    for base in cls.bases:
-        target = base.value if isinstance(base, ast.Subscript) else base
-        name = target.id if isinstance(target, ast.Name) else getattr(target, "attr", None)
-        if name not in _OWN_ROOTS:
-            return False
-    return True
-
-
 def _is_stub(method: FunctionNode) -> bool:
     """A body that does nothing: ``pass``, ``...``, a docstring, a ``raise``."""
     return all(
@@ -155,17 +144,6 @@ def _is_stub(method: FunctionNode) -> bool:
         or (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant))
         for statement in method.body
     )
-
-
-def _leaves_it_to_subclasses(method: FunctionNode) -> bool:
-    """``raise NotImplementedError``: how a base class marks a method abstract
-    without ``abc``."""
-    body = [statement for statement in method.body if not is_string_statement(statement)]
-    if len(body) != 1 or not isinstance(body[0], ast.Raise):
-        return False
-    raised = body[0].exc
-    raised = raised.func if isinstance(raised, ast.Call) else raised
-    return isinstance(raised, ast.Name) and raised.id == "NotImplementedError"
 
 
 def _instance_methods(cls: ast.ClassDef) -> list[FunctionNode]:
@@ -285,9 +263,9 @@ def _components(methods: list[FunctionNode]) -> int | None:
 
 def _is_judged(symbol: str, cls: ast.ClassDef) -> bool:
     """Whether the cohesion of ``cls`` can be read from its own text."""
-    if "." in symbol or is_data_type(cls) or is_abstraction(cls) or not _stands_alone(cls):
+    if "." in symbol or is_data_type(cls) or is_abstraction(cls) or not stands_alone(cls):
         return False
-    return not any(_leaves_it_to_subclasses(method) for method in methods_of(cls))
+    return not leaves_methods_to_subclasses(cls)
 
 
 class CohesiveClasses(Commandment):

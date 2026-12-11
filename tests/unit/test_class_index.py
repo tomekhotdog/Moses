@@ -196,3 +196,59 @@ def test_a_class_defined_twice_is_listed_twice_and_resolved_to_the_first(make_co
     assert [entry.key for entry in index.classes] == [("a", "Base"), ("a", "Impl"), ("a", "Impl")]
     assert index.bases(("a", "Impl")) == [("a", "Base")]
     assert parse_file(files["a.py"]) is not None
+
+
+def test_ancestors_are_every_class_of_the_codebase_above_nearest_first(make_codebase):
+    index, _ = _index(make_codebase, {
+        "a.py": """
+            class Root:
+                pass
+
+            class Mixin:
+                pass
+
+            class Middle(Root):
+                pass
+
+            class Leaf(Middle, Mixin, dict):
+                pass
+        """,
+        "loop.py": "class A(B):\n    pass\n\nclass B(A):\n    pass\n",
+    })
+    assert index.ancestors(("a", "Leaf")) == [("a", "Middle"), ("a", "Mixin"), ("a", "Root")]
+    assert index.ancestors(("a", "Root")) == []
+    # classes that name each other as bases do not parse as Python would run
+    # them, but must not hang the index
+    assert index.ancestors(("loop", "A")) == [("loop", "B")]
+
+
+def test_an_annotation_names_the_classes_it_asks_for(make_codebase):
+    index, files = _index(make_codebase, {
+        "a.py": "class Engine:\n    pass\n\nclass Wheel:\n    pass\n",
+    })
+    source = files["a.py"]
+
+    def asked(annotation: str):
+        return index.resolve_annotation(ast.parse(annotation, mode="eval").body, source)
+
+    engine, wheel = ("a", "Engine"), ("a", "Wheel")
+    assert asked("Engine") == [engine]
+    assert asked("Engine | None") == [engine]
+    assert asked("Optional[Engine]") == [engine]
+    assert asked("typing.Union[Engine, Wheel, int]") == [engine, wheel]
+    assert asked("'Engine | None'") == [engine]
+    # a collection of engines is not an engine, and neither is a broken string
+    assert asked("list[Engine]") == []
+    assert asked("'Engine |'") == []
+    assert index.resolve_annotation(None, source) == []
+
+
+def test_a_class_is_found_by_the_file_and_qualified_name_that_define_it(make_codebase):
+    index, files = _index(make_codebase, {
+        "pkg/__init__.py": "",
+        "pkg/a.py": "class Outer:\n    class Inner:\n        def m(self):\n            pass\n",
+    })
+    source = files["pkg/a.py"]
+    assert index.defined(source, "Outer.Inner") == ("pkg.a", "Outer.Inner")
+    assert index.defined(source, "Outer.Inner.m") is None
+    assert index.defined(source, "") is None

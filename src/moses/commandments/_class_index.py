@@ -110,6 +110,7 @@ class ClassIndex:
             for parts in (name.split(".") for name in namespaces)
             for stop in range(len(parts))
         }
+        self._split: dict[ClassKey, tuple[list[ClassKey], list[str]]] = {}
         self._subclasses: dict[ClassKey, list[ClassKey]] = {}
         for key in self._by_key:
             for base in self.bases(key):
@@ -197,7 +198,43 @@ class ClassIndex:
             found = self._member(found, name)
         return found[1] if found is not None and found[0] == _CLASS else None
 
+    def defined(self, source: SourceFile, qualified: str) -> ClassKey | None:
+        """The class ``source`` defines under the qualified name ``qualified``."""
+        key = (self._module_of.get(source.relpath, ""), qualified)
+        return key if key in self._by_key else None
+
+    def resolve_annotation(self, annotation: ast.expr | None, source: SourceFile) -> list[ClassKey]:
+        """The classes of the Codebase an annotation asks for: the class it
+        names, also inside ``X | None``, ``Optional[X]``, ``Union[X, Y]`` and
+        quotes. A collection of ``X`` does not ask for an ``X``."""
+        found: list[ClassKey] = []
+        pending = [annotation] if annotation is not None else []
+        while pending:
+            node = pending.pop(0)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                try:
+                    pending.append(ast.parse(node.value, mode="eval").body)
+                except (SyntaxError, ValueError, RecursionError):
+                    pass  # not an expression: it names nothing
+            elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+                pending += [node.left, node.right]
+            elif isinstance(node, ast.Subscript):
+                wrapper = (_dotted(node.value) or [""])[-1]
+                if wrapper in ("Optional", "Union"):
+                    inner = node.slice
+                    pending += inner.elts if isinstance(inner, ast.Tuple) else [inner]
+            else:
+                resolved = self.resolve(node, source)
+                if resolved is not None and resolved not in found:
+                    found.append(resolved)
+        return found
+
     def _split_bases(self, key: ClassKey) -> tuple[list[ClassKey], list[str]]:
+        if key not in self._split:
+            self._split[key] = self._resolve_bases(key)
+        return self._split[key]
+
+    def _resolve_bases(self, key: ClassKey) -> tuple[list[ClassKey], list[str]]:
         entry = self._by_key.get(key)
         inside: list[ClassKey] = []
         outside: list[str] = []
@@ -215,11 +252,21 @@ class ClassIndex:
 
     def bases(self, key: ClassKey) -> list[ClassKey]:
         """The bases of ``key`` that are classes of the Codebase."""
-        return self._split_bases(key)[0]
+        return list(self._split_bases(key)[0])
 
     def external_bases(self, key: ClassKey) -> list[str]:
         """The bases of ``key`` from outside the Codebase, as written."""
-        return self._split_bases(key)[1]
+        return list(self._split_bases(key)[1])
+
+    def ancestors(self, key: ClassKey) -> list[ClassKey]:
+        """Every class of the Codebase above ``key``, nearest first."""
+        found: list[ClassKey] = []
+        level = self.bases(key)
+        while level:
+            fresh = [base for base in level if base not in found and base != key]
+            found.extend(dict.fromkeys(fresh))
+            level = [above for base in fresh for above in self.bases(base)]
+        return found
 
     def subclasses(self, key: ClassKey) -> list[ClassKey]:
         """The classes of the Codebase that name ``key`` as a base."""

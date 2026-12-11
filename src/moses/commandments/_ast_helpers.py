@@ -317,3 +317,39 @@ def own_nodes(block) -> Iterator[ast.AST]:
         yield node
         if not isinstance(node, (*_SCOPES, ast.Lambda)):
             pending.extend(ast.iter_child_nodes(node))
+
+
+def def_span(function: FunctionNode) -> tuple[int, int]:
+    """(first line, last line) of the ``def`` statement of ``function``: its
+    ``def`` line through the end of its signature. The Span of a smell of the
+    signature; the body is not part of it."""
+    return _own_lines(function)
+
+
+_OWN_ROOTS = frozenset({"object", "Generic"})
+
+
+def stands_alone(cls: ast.ClassDef) -> bool:
+    """No base but ``object`` or ``Generic[...]``: everything the class has is
+    in its own text. With any other base, state and methods it inherits are
+    invisible in it."""
+    for base in cls.bases:
+        target = base.value if isinstance(base, ast.Subscript) else base
+        name = target.id if isinstance(target, ast.Name) else getattr(target, "attr", None)
+        if name not in _OWN_ROOTS:
+            return False
+    return True
+
+
+def leaves_methods_to_subclasses(cls: ast.ClassDef) -> bool:
+    """Whether a method of ``cls`` only raises ``NotImplementedError``: how a
+    base class is made abstract without ``abc``."""
+    for method in methods_of(cls):
+        body = [statement for statement in method.body if not is_string_statement(statement)]
+        if len(body) != 1 or not isinstance(body[0], ast.Raise):
+            continue
+        raised = body[0].exc
+        raised = raised.func if isinstance(raised, ast.Call) else raised
+        if isinstance(raised, ast.Name) and raised.id == "NotImplementedError":
+            return True
+    return False

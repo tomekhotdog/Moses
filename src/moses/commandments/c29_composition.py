@@ -2,6 +2,21 @@
 
 Metric: mean inheritance depth, excluding stdlib/third-party bases (any base
 whose name isn't defined in this codebase). Curve: 100 − 50·max(0, M − 1).
+
+Score v3 (``detect``) flags the class instead of averaging: ``deep_inheritance``
+for a class more than ``budget`` layers of in-Codebase classes below the top
+of its hierarchy, with the class as its Span and the count as ``depth``.
+Against ``evaluate``:
+
+- a base is the class its module and name say it is (``ClassIndex``).
+  ``evaluate`` keys classes by bare name, so of two classes called ``Base``
+  the one defined last stood in for both, and a framework's ``View`` counted
+  as ours when we had a ``View`` anywhere;
+- exception classes are not judged: an exception hierarchy is deep on
+  purpose, so that a caller can catch as broadly or as narrowly as it needs;
+- nested classes are not judged (``Meta``, ``Options``).
+
+``None`` when no class is judged.
 """
 
 from __future__ import annotations
@@ -9,8 +24,9 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, iter_classes, mean
+from ._class_index import ClassIndex, ClassKey
 from .base import Commandment
 
 NUMBER = 29
@@ -31,6 +47,40 @@ def _base_names(cls: ast.ClassDef) -> list[str]:
         elif isinstance(base, ast.Attribute):
             names.append(base.attr)
     return names
+
+
+def _depths(index: ClassIndex) -> dict[ClassKey, int]:
+    """For each class, the number of in-Codebase classes on its longest way
+    up. Classes that name each other as bases are cut where the walk meets
+    them again."""
+    depth: dict[ClassKey, int] = {}
+    for entry in index.classes:
+        stack = [entry.key]
+        while stack:
+            key = stack[-1]
+            if key in depth:
+                stack.pop()
+                continue
+            waiting = [base for base in index.bases(key) if base not in depth and base not in stack]
+            if waiting:
+                stack.extend(dict.fromkeys(waiting))
+                continue
+            depth[key] = max((depth[base] + 1 for base in index.bases(key) if base in depth), default=0)
+            stack.pop()
+    return depth
+
+
+_EXCEPTION_ENDINGS = ("Error", "Exception", "Warning")
+
+
+def _is_exception(index: ClassIndex, key: ClassKey) -> bool:
+    """Whether ``key`` or a class above it inherits from an exception class
+    from outside the Codebase."""
+    return any(
+        base.rpartition(".")[2].endswith(_EXCEPTION_ENDINGS)
+        for above in (key, *index.ancestors(key))
+        for base in index.external_bases(above)
+    )
 
 
 class Composition(Commandment):
@@ -92,3 +142,26 @@ class Composition(Commandment):
             detail={"mean_depth": round(m, 2), "class_count": len(values)},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        index = ClassIndex.of(codebase)
+        depth = _depths(index)
+        found = []
+        judged = False
+        for entry in index.classes:
+            if entry.nested or _is_exception(index, entry.key):
+                continue
+            judged = True
+            if depth[entry.key] > config.budget:
+                found.append(
+                    Violation(
+                        commandment=NUMBER,
+                        reason="deep_inheritance",
+                        file=entry.source.relpath,
+                        line=entry.node.lineno,
+                        end_line=entry.node.end_lineno or entry.node.lineno,
+                        symbol=entry.key[1],
+                        detail={"depth": depth[entry.key]},
+                    )
+                )
+        return sorted(found, key=lambda v: (v.file, v.line)) if judged else None

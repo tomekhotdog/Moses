@@ -19,6 +19,24 @@ Known boundary: a concrete class with fewer than ``min_behavior_methods``
 non-dunder methods is neither behaviour nor data here, so depending on it goes
 unflagged — coherent with the TinyClass treaty (1-method classes are genuinely
 ambiguous), but it narrows practical coverage.
+
+Score v3 (``detect``) flags the signature, reason ``concrete_dependency``, one
+Violation per parameter that asks for a concrete behaviour class. The Span is
+the ``def`` statement (the function is not long or tangled because of what
+its parameters are called), the detail ``parameter`` and ``annotation``.
+Against ``evaluate``:
+
+- a class is the one its module and name say it is (``ClassIndex``): an
+  annotation naming a framework's class that happens to share a name with one
+  of ours is not counted, and two classes of one name are told apart;
+- ``X | None``, ``Optional[X]``, ``Union[X, Y]`` and a quoted annotation ask
+  for ``X``; ``list[X]`` does not;
+- a method that takes another instance of its own class (``merge(self,
+  other: "Store")``) depends on nothing it did not already know, and is
+  neither flagged nor counted.
+
+The two gates stand, returned as ``None``: no contract in the Codebase, or no
+parameter that asks for a class of the Codebase.
 """
 
 from __future__ import annotations
@@ -26,10 +44,11 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import (
     base_names,
     clamp,
+    def_span,
     is_abstraction,
     is_data_type,
     is_dunder,
@@ -37,6 +56,7 @@ from ._ast_helpers import (
     iter_functions,
     methods_of,
 )
+from ._class_index import ClassIndex, ClassKey
 from .base import Commandment
 
 NUMBER = 28
@@ -73,6 +93,26 @@ def _annotated_param_names(node) -> list[str]:
         if name is not None:
             names.append(name)
     return names
+
+
+_CONTRACT, _DATA, _BEHAVIOUR = "contract", "data", "behaviour"
+
+
+def _kinds(index: ClassIndex, config: RuleConfig) -> dict[ClassKey, str]:
+    """What each class of the Codebase is to a signature that names it. A
+    class with fewer than ``min_behavior_methods`` methods is none of the
+    three."""
+    kinds: dict[ClassKey, str] = {}
+    for entry in index.classes:
+        if entry.key in kinds:
+            continue
+        if is_abstraction(entry.node) or "Protocol" in base_names(entry.node):
+            kinds[entry.key] = _CONTRACT
+        elif is_data_type(entry.node):
+            kinds[entry.key] = _DATA
+        elif _non_dunder_method_count(entry.node) >= config.min_behavior_methods:
+            kinds[entry.key] = _BEHAVIOUR
+    return kinds
 
 
 class ProgramToInterfaces(Commandment):
@@ -134,3 +174,37 @@ class ProgramToInterfaces(Commandment):
             },
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        index = ClassIndex.of(codebase)
+        kinds = _kinds(index, config)
+        if _CONTRACT not in kinds.values():
+            return None
+        found = []
+        asked = 0
+        for f in iter_functions(codebase):
+            if f.file.is_test:
+                continue
+            args = f.node.args
+            line, end_line = def_span(f.node)
+            own_class = index.defined(f.file, f.qualname.rpartition(".")[0])
+            for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+                if arg.arg in ("self", "cls"):
+                    continue
+                for key in index.resolve_annotation(arg.annotation, f.file):
+                    if key not in kinds or key == own_class:
+                        continue  # not a class of ours, or the method's own class
+                    asked += 1
+                    if kinds[key] == _BEHAVIOUR:
+                        found.append(
+                            Violation(
+                                commandment=NUMBER,
+                                reason="concrete_dependency",
+                                file=f.file.relpath,
+                                line=line,
+                                end_line=end_line,
+                                symbol=f.qualname or f.name,
+                                detail={"parameter": arg.arg, "annotation": ".".join(key)},
+                            )
+                        )
+        return sorted(found, key=lambda v: (v.file, v.line)) if asked else None
