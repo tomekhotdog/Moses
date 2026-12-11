@@ -1,12 +1,15 @@
 """Core domain models for Moses.
 
 Canonical PascalCase terms: Commandment, Score, ScoreContribution, Grade,
-Metric, Normalisation, Weight, Verdict, Hotspot, Codebase.
+Metric, Normalisation, Weight, Verdict, Hotspot, Codebase, Violation, Span,
+Fingerprint.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import hashlib
+from collections import Counter
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 
@@ -55,6 +58,50 @@ class Codebase:
         if include_tests:
             return list(self.files)
         return [f for f in self.files if not f.is_test]
+
+
+@dataclass(frozen=True)
+class Violation:
+    """One located breach of a Commandment. ``line``..``end_line`` is its Span:
+    the unit the detector judged (a line, a function, a class, a module)."""
+
+    commandment: int
+    reason: str
+    file: str
+    line: int
+    end_line: int
+    symbol: str = ""
+    detail: dict = field(default_factory=dict, compare=False)
+    fingerprint: str = ""
+    suppressed: bool = False
+
+    def to_dict(self) -> dict:
+        return {
+            "commandment": self.commandment,
+            "reason": self.reason,
+            "file": self.file,
+            "line": self.line,
+            "end_line": self.end_line,
+            "symbol": self.symbol,
+            "detail": self.detail,
+            "fingerprint": self.fingerprint,
+            "suppressed": self.suppressed,
+        }
+
+
+def fingerprinted(violations: list[Violation]) -> list[Violation]:
+    """Stamp each Violation with a Fingerprint that survives line shifts: the
+    hash of (Commandment, reason, file, symbol) and the Violation's ordinal
+    among those sharing that key, in line order."""
+    seen: Counter = Counter()
+    stamped = []
+    for v in sorted(violations, key=lambda v: (v.file, v.line, v.end_line, v.commandment, v.reason)):
+        key = (v.commandment, v.reason, v.file, v.symbol)
+        ordinal = seen[key]
+        seen[key] += 1
+        digest = hashlib.sha1("\x1f".join(map(str, (*key, ordinal))).encode("utf-8")).hexdigest()
+        stamped.append(replace(v, fingerprint=digest[:16]))
+    return stamped
 
 
 @dataclass
