@@ -7,9 +7,12 @@ maps to 95 and the worst to 5, leaving headroom at both ends; nothing flagged is
 
 from __future__ import annotations
 
+import json
 import math
 from bisect import bisect_right
 from collections import defaultdict
+from functools import lru_cache
+from importlib import resources
 from typing import Sequence
 
 BEST = 95.0
@@ -55,3 +58,13 @@ def score_from_share(share: float, quantiles: Sequence[float] = ()) -> float:
         return 0.0
     (x0, y0), (x1, y1) = knots[upper - 1], knots[upper]
     return y0 + (y1 - y0) * (share - x0) / (x1 - x0)
+
+
+@lru_cache(maxsize=1)
+def load_benchmark() -> dict:
+    """The shipped Benchmark quantile table. Empty before one has been built,
+    in which case every score falls back to the linear mapping."""
+    table = resources.files("moses.data") / "benchmark.json"
+    if not table.is_file():
+        return {"tablets": {}, "commandments": {}}
+    return json.loads(table.read_text(encoding="utf-8"))

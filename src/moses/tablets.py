@@ -15,7 +15,7 @@ from .commandments import ALL_COMMANDMENTS
 from .commandments._complexity import function_masses
 from .commandments.base import UNMIGRATED
 from .models import Codebase, FunctionMass, SourceFile, TabletResult, Violation, fingerprinted
-from .normalisation import score_from_share
+from .normalisation import load_benchmark, score_from_share
 
 
 @dataclass(frozen=True)
@@ -116,6 +116,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
     Commandment that raises is reported on its row and left out of the share;
     a Tablet none of whose Commandments could run is itself an ``error``.
     """
+    benchmark = load_benchmark()
     source = codebase.without_tests()
     by_number = {c.number: c for c in ALL_COMMANDMENTS}
     results: list[TabletResult] = []
@@ -137,6 +138,9 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
                 "number": number,
                 "status": status,
                 "flagged_share": None if share is None else round(share, 4),
+                "score": None
+                if share is None
+                else round(score_from_share(share, benchmark["commandments"].get(str(number), ())), 2),
                 "violation_count": len(found),
             }
             if error:
@@ -154,7 +158,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
             if share is not None:
                 result.status = "measured"
                 result.flagged_share = share
-                result.score = score_from_share(share)
+                result.score = score_from_share(share, benchmark["tablets"].get(tablet.name, ()))
         results.append(result)
         violations.extend(found_here)
     return results, fingerprinted(violations)

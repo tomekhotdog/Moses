@@ -15,3 +15,5 @@ evals/corpus/projects/moses_*/
 # Virtualenvs
 .venv/
 venv/
+# Benchmark checkouts (built by evals/benchmark/build.py)
+evals/benchmark/.cache/
