@@ -7,9 +7,9 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 |---|---|---|
 | Beats size | REPORTED | Tablets order 24 of 24 pairs correctly, 'more LOC is better' 21; they differ on 3 (3 for Tablets, 0 for size; p = 0.25: too few to tell them apart) |
 | Helper-split invariance | PASS | Complexity FlaggedShare 1.000 before, 1.000 after the split |
-| Reformat invariance | PASS | largest FlaggedShare change 0.000 (Hygiene in report/terminal.py) over 105 files; tolerance 0.01 |
-| Injection | PASS | 4 of 4 injected smells lower their own Tablet and move no other by more than 1 point |
-| Spread | REPORTED | 5 repositories (under 20: indicative only); Tablets with a FlaggedShare range under 0.20: Complexity, Duplication, ErrorHandling, Hygiene; Commandments firing outside 5–95% of repositories: #3, #4, #6, #7, #11, #12, #13, #14, #16, #18, #31, #32, #34 |
+| Reformat invariance | PASS | largest FlaggedShare change 0.000 (ModuleDesign in report/terminal.py) over 106 files; tolerance 0.01 |
+| Injection | PASS | 8 of 8 injected smells lower their own Tablet and move no other by more than 1 point |
+| Spread | REPORTED | 5 repositories (under 20: indicative only); Tablets with a FlaggedShare range under 0.20: Clarity, Complexity, Duplication, ErrorHandling, Hygiene, ModuleDesign; Commandments firing outside 5–95% of repositories: #1, #2, #3, #4, #5, #6, #7, #8, #10, #11, #12, #13, #14, #15, #16, #18, #23, #24, #25, #27, #30, #31, #32, #34 |
 
 ## Beats size
 
@@ -25,39 +25,61 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 
 |  |  |  |
 |---|---|---|
-| comments removed | largest change 0.000 | 0 of 105 files over |
-| re-printed from the AST | largest change 0.000 | 0 of 105 files over |
-| a blank line before every statement | largest change 0.000 | 0 of 105 files over |
-| a comment before every statement | largest change 0.000 | 0 of 105 files over |
+| comments removed | largest change 0.000 | 0 of 106 files over |
+| re-printed from the AST | largest change 0.000 | 0 of 106 files over |
+| a blank line before every statement | largest change 0.000 | 0 of 106 files over |
+| a comment before every statement | largest change 0.000 | 0 of 106 files over |
 
 ## Injection
 
 |  |  |  |
 |---|---|---|
-| a clone | Duplication 100.0 to 2.6 | largest move elsewhere 0.0 (Complexity) |
-| a swallowed failure | ErrorHandling 100.0 to 35.3 | largest move elsewhere 0.0 (Complexity) |
-| dead code | Hygiene 100.0 to 4.7 | largest move elsewhere 0.0 (Complexity) |
-| a narration comment | Hygiene 100.0 to 5.0 | largest move elsewhere 0.0 (Complexity) |
+| a clone | Duplication 100.0 to 3.9 | largest move elsewhere 0.0 (Complexity) |
+| a swallowed failure | ErrorHandling 100.0 to 77.3 | largest move elsewhere 0.0 (Complexity) |
+| dead code | Hygiene 100.0 to 4.8 | largest move elsewhere 0.0 (Complexity) |
+| a narration comment | Hygiene 100.0 to 30.1 | largest move elsewhere 0.0 (Complexity) |
+| a train wreck | ModuleDesign 100.0 to 97.7 | largest move elsewhere 0.0 (Complexity) |
+| a class of unrelated methods | ModuleDesign 100.0 to 4.3 | largest move elsewhere 0.0 (Complexity) |
+| magic numbers | Clarity 100.0 to 97.1 | largest move elsewhere 0.0 (Complexity) |
+| a mixed command and query | Clarity 100.0 to 66.8 | largest move elsewhere 0.0 (Complexity) |
 
 ## Spread
 
 |  |  |  |
 |---|---|---|
+| Clarity | FlaggedShare 0.119 to 0.179 | range 0.060 |
 | Complexity | FlaggedShare 0.759 to 0.836 | range 0.078 |
 | Duplication | FlaggedShare 0.005 to 0.050 | range 0.045 |
 | ErrorHandling | FlaggedShare 0.024 to 0.068 | range 0.044 |
 | Hygiene | FlaggedShare 0.005 to 0.038 | range 0.034 |
+| ModuleDesign | FlaggedShare 0.080 to 0.111 | range 0.031 |
+| #1 | fires in 5 of 5 | FlaggedShare 0.002 to 0.020 |
+| #2 | fires in 5 of 5 | FlaggedShare 0.034 to 0.093 |
 | #3 | fires in 5 of 5 | FlaggedShare 0.001 to 0.004 |
 | #4 | fires in 0 of 5 | FlaggedShare 0.000 to 0.000 |
+| #5 | fires in 5 of 5 | FlaggedShare 0.000 to 0.001 |
 | #6 | fires in 5 of 5 | FlaggedShare 0.003 to 0.038 |
 | #7 | fires in 5 of 5 | FlaggedShare 0.001 to 0.013 |
+| #8 | fires in 5 of 5 | FlaggedShare 0.007 to 0.026 |
+| #9 | fires in 2 of 5 | FlaggedShare 0.000 to 0.002 |
+| #10 | fires in 5 of 5 | FlaggedShare 0.001 to 0.002 |
 | #11 | fires in 5 of 5 | FlaggedShare 0.212 to 0.568 |
 | #12 | fires in 5 of 5 | FlaggedShare 0.438 to 0.758 |
 | #13 | fires in 5 of 5 | FlaggedShare 0.068 to 0.371 |
 | #14 | fires in 5 of 5 | FlaggedShare 0.234 to 0.650 |
+| #15 | fires in 5 of 5 | FlaggedShare 0.056 to 0.100 |
 | #16 | fires in 5 of 5 | FlaggedShare 0.003 to 0.045 |
 | #17 | fires in 2 of 5 | FlaggedShare 0.000 to 0.001 |
 | #18 | fires in 5 of 5 | FlaggedShare 0.001 to 0.004 |
+| #21 | fires in 3 of 5 | FlaggedShare 0.000 to 0.050 |
+| #22 | fires in 3 of 5 | FlaggedShare 0.000 to 0.003 |
+| #23 | fires in 5 of 5 | FlaggedShare 0.016 to 0.040 |
+| #24 | fires in 5 of 5 | FlaggedShare 0.016 to 0.044 |
+| #25 | fires in 5 of 5 | FlaggedShare 0.004 to 0.013 |
+| #27 | fires in 5 of 5 | FlaggedShare 0.014 to 0.057 |
+| #28 | fires in 1 of 2 | FlaggedShare 0.000 to 0.001 |
+| #29 | fires in 4 of 5 | FlaggedShare 0.000 to 0.011 |
+| #30 | fires in 0 of 5 | FlaggedShare 0.000 to 0.000 |
 | #31 | fires in 5 of 5 | FlaggedShare 0.237 to 0.653 |
 | #32 | fires in 5 of 5 | FlaggedShare 0.020 to 0.044 |
 | #33 | fires in 3 of 5 | FlaggedShare 0.000 to 0.002 |

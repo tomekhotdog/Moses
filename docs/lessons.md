@@ -124,6 +124,59 @@ non-obvious things worth remembering.
   on a name the module itself assigned or defined. `app.run()`,
   `conn.execute(…)` and `thread.start()` stay flagged. Exempting every method
   call on a module-made object, the first version, let those through.
+- **[decision] A Span covers the evidence of a smell, not its container
+  (2026-12-11).** Measured on the seed repositories: with class-wide and
+  module-wide Spans the ModuleDesign share was 0.26–0.44, and dropping every
+  Violation longer than 100 lines took it to 0.02–0.16; in requests, without
+  #2 it fell from 0.368 to 0.051. The share was reading "has a big class".
+  Now #8 spans import statements, #2 the statements of an over-coupled class
+  that use imported names, #29 the `class` statement, #1 the public
+  signatures of a shallow module, and smells of a signature (#5, #27, #28)
+  the `def` statement. ModuleDesign reads 0.08–0.11. Whole small units (#21
+  incohesive classes, #30 function-in-disguise classes) stay whole. A Span
+  may carry a column to name one of several statements on a line: without it
+  `elif y==4: v=a` moved Clarity by 0.061 under re-printing.
+- **[decision] Classes are matched by module and qualified name
+  (2026-12-11).** `ClassIndex` resolves names and annotations through each
+  file's imports; the bare-name matching of v2 merged every `Meta` and every
+  `Node`. Module names come from the source root, the directory above the
+  outermost package on a path ("nearest directory without `__init__.py`"
+  broke on flask's `sansio`, a plain directory inside a package). Imports
+  under `TYPE_CHECKING` make no edge. On django the rooted ImportGraph has
+  3,080 edges against the 254 of v2's path-named one.
+- **[decision] #21 judges only classes whose state it can see
+  (2026-12-11).** As planned it flagged 82 of 188 judged django classes,
+  mostly base classes with hooks, accessor bags and mixins. It now leaves out
+  classes with a base other than `object`/`Generic` (inherited state is
+  invisible; 83% of django's classes), abstractions, methods that never touch
+  `self`; ties a method that uses `self` whole to every other; treats a plain
+  accessor as its attribute; and treats attributes `__init__` derives from
+  one argument (the argument itself or a call over it, not an attribute of
+  it) as one state. Known cost: it judges few classes on framework code.
+- **[decision] #30 `tiny_class` is the "stop writing classes" shape
+  (2026-12-11).** "≤ 1 non-dunder method" flagged 890 django classes, 405 of
+  them in de-facto abstract chains; a first narrowing still sampled 2–3 real
+  of 8. It now flags only a class whose `__init__` stores its arguments and
+  whose one other method changes no state, with no other dunder, base,
+  subclass or annotation asking for it. On the five seed repositories it
+  flags nothing; on the Corpus it flags two genuine cases. Precision over
+  recall, deliberately: a class that parses in `__init__` and then has one
+  `run` (a real disguised function) is missed.
+- **[decision] #27 judges unannotated code; primitive obsession needs two
+  primitive parameters (2026-12-11).** The v2 gate returned "not measured"
+  when nothing was annotated, so deleting annotations escaped the rule; the
+  design says unannotated public parameters are flagged. `primitive_signature`
+  flags a function with more than `primitive_budget` (1) parameters typed with
+  a Primitive; a return type alone never does (`part_one(text: str) -> int`
+  is the domain of a puzzle, not an obsession). On the Corpus #27 orders 16
+  pairs right, 5 wrong.
+- **[decision] Provisional Clarity Budgets (2026-12-11).** #5 flags four or
+  more required parameters (at three it ordered Corpus pairs 2 right, 7 wrong:
+  clean solutions split work into three-parameter functions). #23 flags a
+  local whose live range covers more than 10 statements (`long_lived_local`);
+  "first read more than 10 statements after binding" ordered 19 right, 1
+  wrong against 23 right, 1 wrong. Plan 3 sets every Budget from the
+  Benchmark.
 - **[decision] #12 folds single-use private helpers into their caller.** Helper
   splitting is the best-documented way to game a complexity budget (after
   inlining single-use helpers only 3–46% of metric gains remain — Chapados et

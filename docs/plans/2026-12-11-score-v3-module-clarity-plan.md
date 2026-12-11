@@ -65,7 +65,7 @@ Rules for the implementer, every task:
 
 ---
 
-### Task 1: `ClassIndex` and source roots
+### Task 1: `ClassIndex` and source roots ✅
 **Depends on:** none
 
 **Files:**
@@ -103,7 +103,7 @@ Tests must cover: two classes of the same name in two modules stay apart; a
 `src/` layout resolves; a relative import inside `__init__.py`; an aliased
 import; a nested class; a `TYPE_CHECKING` import makes no edge.
 
-### Task 2: #8 Dependency architecture
+### Task 2: #8 Dependency architecture ✅
 **Depends on:** Task 1
 
 `detect` over `build_rooted_graph`. Reasons `cycle`, `fan_out`, `god_module`
@@ -118,7 +118,7 @@ span the module's in-Codebase import statements instead (for a cycle, the
 imports of other members of the cycle), and say so in the module docstring and
 the report. Report both sets of numbers either way.
 
-### Task 3: #1 Deep modules
+### Task 3: #1 Deep modules ✅
 **Depends on:** none
 
 `detect`: per module, depth = statements of the module / API surface, where
@@ -130,7 +130,7 @@ module is. Choose `depth_budget` so that it flags about as many Benchmark
 modules as "lines / surface < 3" did (as #11's statement Budget was chosen in
 2a), and record the numbers in the field's comment.
 
-### Task 4: #2 Loose coupling, #21 Cohesive classes
+### Task 4: #2 Loose coupling, #21 Cohesive classes ✅
 **Depends on:** none
 
 - #2: `high_coupling` for a class referencing more than `floor` distinct
@@ -144,7 +144,7 @@ modules as "lines / surface < 3" did (as #11's statement Budget was chosen in
   invisible). Properties count as methods. Sample the hits; report what is
   left.
 
-### Task 5: #22 Law of Demeter
+### Task 5: #22 Law of Demeter ✅
 **Depends on:** none
 
 `deep_chain` for a call whose chain has two or more intermediate attributes
@@ -154,7 +154,7 @@ when the Codebase has no call. Sample for idioms (chained class or enum
 access, `self.request.user…`); exempt what is plainly not reaching through
 objects (a chain rooted on a class or module defined in the Codebase).
 
-### Task 6: #28 Program to interfaces, #29 Composition, #30 Pattern parsimony
+### Task 6: #28 Program to interfaces, #29 Composition, #30 Pattern parsimony ✅
 **Depends on:** Task 1
 
 All three match classes through `ClassIndex`.
@@ -169,14 +169,14 @@ All three match classes through `ClassIndex`.
   outside the Codebase (it fills in a framework's contract). Subclass counts
   and "implements a contract" go through `ClassIndex`.
 
-### Task 7: #31 measurement (no code unless the numbers say so)
+### Task 7: #31 measurement (no code unless the numbers say so) ✅
 **Depends on:** Tasks 2–6
 
 Print, for the five checkouts, the Complexity FlaggedShare with and without
 #31, and the ModuleDesign share with and without #31 added to it. Report the
 table. The decision whether #31 moves is taken by the lead from the table.
 
-### Task 8: #5 Pull complexity downward, #27 Data over primitives
+### Task 8: #5 Pull complexity downward, #27 Data over primitives ✅
 **Depends on:** none
 
 - #5 `too_many_required`: a public function with at least 3 required
@@ -188,7 +188,7 @@ table. The decision whether #31 moves is taken by the lead from the table.
   score is below `violation_threshold`. Span = the `def` statement. Keep
   today's not-measured gates as `None`.
 
-### Task 9: #9 Meaningful names, #10 One name per concept
+### Task 9: #9 Meaningful names, #10 One name per concept ✅
 **Depends on:** none
 
 - #9 `cryptic_name`: a single-character local whose live range covers more
@@ -200,7 +200,7 @@ table. The decision whether #31 moves is taken by the lead from the table.
   another verb of the cluster is flagged. Span = its `def` line; detail
   `verb`, `convention`.
 
-### Task 10: #15 Command–query separation
+### Task 10: #15 Command–query separation ✅
 **Depends on:** none
 
 `mixed_command_query`: a function that returns a value and changes state that
@@ -209,7 +209,7 @@ subscript or attribute assignment on a local the function itself created, and
 `return self` (a fluent method) is not a returned value. Sample; memoisation
 (`self._cache[k] = v; return v`) is exempt if the samples show it dominates.
 
-### Task 11: #23 Narrow scope, #24 Immutability
+### Task 11: #23 Narrow scope, #24 Immutability ✅
 **Depends on:** none
 
 - #23 `declared_far_from_use`: a local whose first read comes more than
@@ -222,7 +222,7 @@ subscript or attribute assignment on a local the function itself created, and
   one `if`/`match`, or in different handlers of one `try`, are not a
   reassignment. Span = the reassigning statement.
 
-### Task 12: #25 No magic numbers
+### Task 12: #25 No magic numbers ✅
 **Depends on:** none
 
 `magic_number`: one Violation per statement holding one or more magic
@@ -233,7 +233,7 @@ keyword arguments in a call that is the value of a class-level assignment (a
 framework field); the arguments of `range` and slice bounds; `allowed`.
 Sample; report.
 
-### Task 13: Injection fixtures
+### Task 13: Injection fixtures ✅
 **Depends on:** Tasks 2–12
 
 Add to `evals/validity/checks.py` `INJECTIONS` and
@@ -243,7 +243,7 @@ and "a mixed command and query" (#15). Each must lower its own Tablet and move
 no other by more than a point; if the base fixture makes that impossible, say
 why instead of loosening the check.
 
-### Task 14: Measure and report
+### Task 14: Measure and report ✅
 **Depends on:** all
 
 - `.venv/bin/python -m pytest tests -rs`
@@ -265,11 +265,72 @@ Success criteria:
 6. Every reason has been sampled on the checkouts and its false positives
    either exempted or listed.
 
+### Task 15: Review fixes ✅
+An independent reviewer read the ModuleDesign half on an exported copy; the
+lead decided the Clarity questions the implementer raised. One fixer applied
+ten fixes test-first (`606a4cb..22a5d79`); the lead moved #1 to its public
+signatures (`37bb999`). The main finding: Spans over whole classes and modules
+made the ModuleDesign share follow container size (see `docs/lessons.md`, "A
+Span covers the evidence of a smell").
+
+## How this plan was built
+
+One implementer for Tasks 1–7, one for Tasks 8–13, one for the review fixes;
+never two at once. Each reported per-rule hit counts and sampled hits on the
+five pinned checkouts; the lead re-ran the suite and the v2 identity check
+before pushing each batch.
+
 ## Review
-- [ ] Code review requested
-- [ ] All feedback addressed
-- [ ] Final verification passed
+- [x] Code review requested
+- [x] All feedback addressed
+- [x] Final verification passed
+
+Verified on 2026-12-11 at `37bb999`: `pytest tests -rs` gives 851 passed,
+1 skipped (Immutability not measured on a fixture). The v2 Verdict is
+byte-identical to the source before plan 2a on six trees. ValiditySuite:
+Helper-split, Reformat invariance (0.000 over 106 files) and Injection (8 of
+8) pass; Beats size 24 of 24 (size alone 21).
+
+FlaggedShare per Tablet on the five checkouts (requests / httpx / flask /
+fastapi / django):
+
+| Tablet | shares |
+|---|---|
+| Complexity | 0.802 / 0.785 / 0.759 / 0.836 / 0.821 |
+| Duplication | 0.005 / 0.050 / 0.009 / 0.027 / 0.019 |
+| ErrorHandling | 0.052 / 0.039 / 0.024 / 0.037 / 0.068 |
+| ModuleDesign | 0.111 / 0.103 / 0.080 / 0.104 / 0.093 |
+| Clarity | 0.146 / 0.135 / 0.119 / 0.168 / 0.179 |
+| Hygiene | 0.036 / 0.010 / 0.038 / 0.020 / 0.005 |
+
+Corpus pairs (clean better / tie / primitive better): Clarity 24 / 0 / 0,
+ModuleDesign 0 / 24 / 0.
 
 ## Findings for plans 2c and 3
 
-Filled in at verification.
+- **ModuleDesign does not separate the Corpus pairs** (0 / 24 / 0). Single-
+  file puzzle solutions have few modules, classes or imports to judge; its
+  evidence is the Injection check and sampling. The Benchmark of plan 3 is
+  where it will be tested.
+- **Every Tablet but Complexity is narrow on the seed repositories** (ranges
+  0.03–0.06). Normalisation against a 60–100 repository Benchmark is what
+  makes a score of it; five repositories cannot.
+- **Complexity is still saturated** (0.76–0.84) because #31 spans whole
+  classes and #11–#14 have provisional Budgets. Without #31 it reads
+  0.51–0.81. Plan 3 decides #31's Span (by the evidence rule, the class
+  statement or its over-budget methods) together with the Budgets.
+- **Precision left on the table**, sampled: #22 deep chains about half real
+  before the plain-value exemption; #15 counts memoisation (72 of django's
+  350 hits); #24 flags rebinding a normalised input; #27 flags keyword
+  options with defaults; #25 flags `stacklevel=2` and bare 2s and 3s; #21 and
+  #30 have low recall by decision.
+- **Run time.** `judge_tablets` on django: about 36 s before this plan, 48 s
+  after. Each rule re-walks every tree (`iter_functions` about 1.2 s per call
+  on django). Plan 4's CodeIndex.
+- **#8 records an import twice** when it is both `fan_out` and `god_module`;
+  the share is unaffected, the count is inflated.
+- **#2's nested classes**: a class over its Budget only because of a nested
+  class gets no Violation of its own.
+- **Task 11's reason was renamed** `long_lived_local` (it measures a live
+  range); `measure="first_read"` stays in the RuleConfig for comparison.
+- **Relative imports in namespace layouts** two levels up resolve to nothing.

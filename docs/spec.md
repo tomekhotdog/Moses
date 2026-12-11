@@ -47,10 +47,20 @@ Verdict               Score, Grade, Tablets, Commandments, Violations,
 
 ### Violations and Spans
 
-A Commandment detects **Violations**. Each names a **Span**: the unit the
-detector judged — a line for a pattern, the function for an over-budget
-function, the class for a class smell, the module for a dependency smell.
-Each carries a **Fingerprint** that survives line shifts.
+A Commandment detects **Violations**. Each names a **Span**: the evidence of
+the smell, not its container. A pattern spans its statement; an over-budget
+function spans the function; a smell of a signature spans the `def`
+statement; deep inheritance spans the `class` statement; an over-coupled
+class spans the statements that use imported names; a shallow module spans
+its public signatures; a dependency smell spans the import statements. Only a
+whole small unit (an incohesive class, a class that is a function in
+disguise) is spanned whole. A Span that names a column names one statement,
+so two statements sharing a line can be told apart. Each Violation carries a
+**Fingerprint** that survives line shifts.
+
+Spanning containers made a share follow the size of the container: with
+whole-class and whole-module Spans, a few very large classes decided the
+ModuleDesign share of every seed repository.
 
 ### FlaggedShare
 
