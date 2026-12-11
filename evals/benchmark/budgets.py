@@ -152,7 +152,7 @@ def unit_files(directory: Path = UNITS_DIR) -> Callable[[], Iterator[dict]]:
 def _number(value) -> str:
     if value is None:
         return "-"
-    return f"{value:g}" if isinstance(value, (int, float)) else str(value)
+    return f"{value:.4g}" if isinstance(value, (int, float)) else str(value)
 
 
 def _range(spread: dict | None) -> str:

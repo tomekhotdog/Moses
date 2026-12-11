@@ -86,10 +86,12 @@ def test_units_are_pooled_across_repositories(tmp_path):
 
 
 def test_the_report_names_every_budget_and_its_default(tmp_path, capsys):
-    (tmp_path / "a.json").write_text(json.dumps({"name": "a", "units": _units()}), encoding="utf-8")
+    units = _units(rows={BELOW.key: [[0, 1, 5 / 3, 5, [[0, 3]]]]})  # a depth prints in four digits
+    (tmp_path / "a.json").write_text(json.dumps({"name": "a", "units": units}), encoding="utf-8")
     budgets.main(["--units", str(tmp_path)])
     printed = capsys.readouterr().out
     assert "from 1 Benchmark repositories" in printed
     for key in BUDGETS:
         assert key in printed
     assert "11.statement_budget" in printed and " 25 " in printed
+    assert " 1.667 " in printed and "1.66666" not in printed
