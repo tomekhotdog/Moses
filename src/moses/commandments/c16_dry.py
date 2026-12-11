@@ -12,8 +12,9 @@ import keyword
 import tokenize
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp
+from ..models import CommandmentResult, Violation
+from ._ast_helpers import clamp, parse_file
+from ._clones import find_clones
 from .base import Commandment
 
 NUMBER = 16
@@ -24,6 +25,8 @@ NAME = "DRY"
 class RuleConfig:
     min_block_tokens: int = 50
     slope: float = 1000.0
+    # Size, in syntax nodes, of the smallest run of statements that counts as a Clone.
+    min_clone_nodes: int = 40
 
 
 def _tokenise(text: str) -> list[tuple[str, str, int]]:
@@ -149,3 +152,19 @@ class DRY(Commandment):
             detail={"duplicate_fraction": round(fraction, 4)},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        if not any(parse_file(source) is not None for source in codebase.files):
+            return None
+        return [
+            Violation(
+                commandment=NUMBER,
+                reason="clone",
+                file=clone.file,
+                line=clone.line,
+                end_line=clone.end_line,
+                symbol=clone.symbol,
+                detail={"nodes": clone.nodes, "also_at": clone.also_at},
+            )
+            for clone in find_clones(codebase, config.min_clone_nodes)
+        ]
