@@ -392,3 +392,71 @@ def test_attributes_built_from_different_arguments_or_from_nothing_stay_apart(ma
                 return self.saved.total()
     """
     assert [detail for *_rest, detail in _cohesion(make_codebase, source)] == [{"components": 4}]
+
+
+def test_attributes_taken_from_one_argument_s_attributes_stay_apart(make_codebase):
+    # `cfg.db` and `cfg.mail` are two things the configuration carries, not
+    # two facets of one: the class is as split as with `__init__(db, mail)`.
+    source = """
+        class Notifier:
+            def __init__(self, cfg):
+                self.db = cfg.db
+                self.mail = cfg.mail
+
+            def query(self, sql):
+                return self.db.run(sql)
+
+            def notify(self, message):
+                return self.mail.send(message)
+    """
+    assert _cohesion(make_codebase, source) == [("low_cohesion", "Notifier", 1, 10, {"components": 2})]
+    by_argument = source.replace("(self, cfg)", "(self, db, mail)").replace("cfg.db", "db").replace("cfg.mail", "mail")
+    assert _cohesion(make_codebase, by_argument) == [("low_cohesion", "Notifier", 1, 10, {"components": 2})]
+
+
+def test_the_argument_itself_or_a_call_over_it_is_one_state(make_codebase):
+    source = """
+        class Text:
+            def __init__(self, text, rows):
+                self.raw = text
+                self.folded = text.lower()
+                self.rows = tuple(rows)
+                self.count = len(rows)
+
+            def find(self, word):
+                return self.folded.find(word)
+
+            def show(self):
+                return self.raw
+
+            def first(self):
+                return self.rows[0]
+
+            def size(self):
+                return self.count
+    """
+    assert [detail for *_rest, detail in _cohesion(make_codebase, source)] == [{"components": 2}]
+    tied = source.replace("tuple(rows)", "tuple(rows) + (text,)")
+    assert _cohesion(make_codebase, tied) == []
+
+
+def test_a_method_that_only_raises_is_a_stub_even_when_it_names_state(make_codebase):
+    # `visit` refuses to work; the attribute in its message does not make it
+    # a group of methods of its own.
+    source = """
+        class Parser:
+            def __init__(self, text):
+                self.text = text
+
+            def tokens(self):
+                return self.text.split()
+
+            def lines(self):
+                return self.text.splitlines()
+
+            def visit(self, node):
+                raise TypeError(self.kind)
+    """
+    assert _cohesion(make_codebase, source) == []
+    working = source.replace("raise TypeError(self.kind)", "return node, self.kind")
+    assert _cohesion(make_codebase, working) == [("low_cohesion", "Parser", 1, 12, {"components": 2})]

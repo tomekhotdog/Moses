@@ -24,7 +24,10 @@ component), so ``detect`` judges only what the text can show:
   another, are one piece of state: with ``self._rows = rows`` and
   ``self.height = len(rows)``, a method reading the rows and one reading the
   height are about the same thing. LCOM4 leaves the constructor out
-  altogether, which called such a class two;
+  altogether, which called such a class two. Derived means the argument
+  itself or a call over it; taking an attribute of it is not
+  (``self.db = cfg.db`` and ``self.mail = cfg.mail`` are two things the
+  configuration carries);
 - a method that uses ``self`` whole (handed to a call, returned, subscripted,
   iterated, an attribute by computed name) is tied to every other: what it
   reaches cannot be seen;
@@ -37,6 +40,10 @@ component), so ``detect`` judges only what the text can show:
 Still flagged, and arguable: a helper reached only from ``__init__`` or
 another dunder, and a record whose mutators each keep their own list
 (``add_child``, ``add_parent``).
+
+The rule judges few classes of framework code: it skips any class with a
+base other than ``object`` or ``Generic[...]``: 1,581 of django's 1,907
+top-level classes (83%).
 
 ``None`` when no class is judged.
 """
@@ -231,11 +238,25 @@ def _assigned(node: ast.AST) -> tuple[list[ast.expr], ast.expr] | None:
     return None
 
 
+def _derived_from(value: ast.expr) -> list[ast.AST]:
+    """The nodes of ``value`` it is derived from whole: all of them but an
+    object whose attribute is merely taken (``cfg`` in ``cfg.db``). A call
+    over it (``len(rows)``, ``text.lower()``) derives from it."""
+    nodes = list(ast.walk(value))
+    called = {id(node.func) for node in nodes if isinstance(node, ast.Call)}
+    parted = {
+        id(node.value) for node in nodes if isinstance(node, ast.Attribute) and id(node) not in called
+    }
+    return [node for node in nodes if id(node) not in parted]
+
+
 def _constructed_together(cls: ast.ClassDef) -> dict[str, object]:
     """For each attribute ``__init__`` sets, a token shared by the attributes
     it derives from the same argument, or from one another: ``self._rows =
     rows`` and ``self.height = len(rows)`` are one piece of state. Attributes
-    built from different arguments, or from nothing, each keep their own."""
+    built from different arguments, or from nothing, each keep their own, and
+    so do attributes that take different attributes of one argument
+    (``self.db = cfg.db``, ``self.mail = cfg.mail``)."""
     init = next((m for m in methods_of(cls) if m.name == "__init__" and m.args.args), None)
     if init is None:
         return {}
@@ -264,7 +285,7 @@ def _constructed_together(cls: ast.ClassDef) -> dict[str, object]:
         return ("attribute", attribute) if attribute is not None else None
 
     for targets, value in assignments:
-        sources = {token for inner in ast.walk(value) if (token := token_of(inner))}
+        sources = {token for inner in _derived_from(value) if (token := token_of(inner))}
         for target in targets:
             for part in target.elts if isinstance(target, ast.Tuple) else [target]:
                 made = token_of(part)
