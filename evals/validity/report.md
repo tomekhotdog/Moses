@@ -7,8 +7,9 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 |---|---|---|
 | Beats size | REPORTED | Tablets order 24 of 24 pairs correctly, 'more LOC is better' 21; they differ on 3 (3 for Tablets, 0 for size; p = 0.25: too few to tell them apart) |
 | Helper-split invariance | PASS | Complexity FlaggedShare 1.000 before, 1.000 after the split |
-| Reformat invariance | PASS | largest FlaggedShare change 0.000 (ModuleDesign in report/terminal.py) over 106 files; tolerance 0.01 |
+| Reformat invariance | PASS | largest FlaggedShare change 0.000 (Tests in report/terminal.py) over 106 files; tolerance 0.01 |
 | Injection | PASS | 8 of 8 injected smells lower their own Tablet and move no other by more than 1 point |
+| Idioms | PASS | 14 of 14 idiom fixtures have no ModuleDesign Violation |
 | Spread | REPORTED | 5 repositories (under 20: indicative only); Tablets with a FlaggedShare range under 0.20: Clarity, Complexity, Duplication, ErrorHandling, Hygiene, ModuleDesign; Commandments firing outside 5–95% of repositories: #1, #2, #3, #4, #5, #6, #7, #8, #10, #11, #12, #13, #14, #15, #16, #18, #23, #24, #25, #27, #30, #31, #32, #34 |
 
 ## Beats size
@@ -42,6 +43,25 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 | a class of unrelated methods | ModuleDesign 100.0 to 4.3 | largest move elsewhere 0.0 (Complexity) |
 | magic numbers | Clarity 100.0 to 97.1 | largest move elsewhere 0.0 (Complexity) |
 | a mixed command and query | Clarity 100.0 to 66.8 | largest move elsewhere 0.0 (Complexity) |
+
+## Idioms
+
+|  |  |  |
+|---|---|---|
+| abc_subclasses.py | no ModuleDesign Violation | Clarity Violations: 3 |
+| click_cli.py | no ModuleDesign Violation | Clarity Violations: 4 |
+| conftest.py | no ModuleDesign Violation | Clarity Violations: 3 |
+| dataclass_enum.py | no ModuleDesign Violation | Clarity Violations: 0 |
+| django_admin.py | no ModuleDesign Violation | Clarity Violations: 1 |
+| django_model.py | no ModuleDesign Violation | Clarity Violations: 0 |
+| drf_serializer.py | no ModuleDesign Violation | Clarity Violations: 1 |
+| exception_hierarchy.py | no ModuleDesign Violation | Clarity Violations: 0 |
+| fastapi_router.py | no ModuleDesign Violation | Clarity Violations: 4 |
+| flask_blueprint.py | no ModuleDesign Violation | Clarity Violations: 2 |
+| protocol.py | no ModuleDesign Violation | Clarity Violations: 0 |
+| pydantic_model.py | no ModuleDesign Violation | Clarity Violations: 0 |
+| sqlalchemy_models.py | no ModuleDesign Violation | Clarity Violations: 0 |
+| typed_dict.py | no ModuleDesign Violation | Clarity Violations: 0 |
 
 ## Spread
 

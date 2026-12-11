@@ -196,7 +196,7 @@ moses judge src/moses
 
 ```bash
 uv run pytest
-# 851 passed, 1 skipped
+# 912 passed, 1 skipped
 ```
 
 Unit tests cover cheap rules, heavier structural rules, engine, config, models, and the dashboard reader/render helpers. Integration tests cover CLI (judge, prompt, JSON/HTML output) and the loop (init, run, spawn, watch, harness, status, check, invariant validation).

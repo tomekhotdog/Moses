@@ -177,6 +177,32 @@ non-obvious things worth remembering.
   "first read more than 10 statements after binding" ordered 19 right, 1
   wrong against 23 right, 1 wrong. Plan 3 sets every Budget from the
   Benchmark.
+- **[decision] The Benchmark judges each repository with its tests
+  (2026-12-11).** It judged the package path alone, so every repository read
+  as untested. Each entry now lists `tests` directories, loaded with the
+  package (`load_codebase(include=…)`). Loading them leaves every source
+  Tablet's share and every Violation identical on the seed repositories.
+- **[decision] The Tests Tablet is shared over the source (2026-12-11).** With
+  test statements in its population, fastapi (15 of 47 modules untested, 85%
+  of its statements tests) read 0.006. A module counts as tested when a test
+  file imports it, directly or through one re-export by a package `__init__`
+  (star imports followed: httpx star-imports its submodules); transitive
+  reach would make importing the top package test everything. A test file
+  whose tests all assert nothing tests nothing; a file with no tests
+  (`conftest.py`, helpers) still counts. Accepted residual, pinned: one test
+  that imports every module and asserts `True` clears the Tablet. Known
+  misses: modules loaded by dotted strings (django's locale formats, db
+  backends, management commands) and names re-exported through a
+  sub-package.
+- **[decision] A test asserts through helpers (2026-12-11).** `no_assertions`
+  accepts a call to a test-file helper that asserts or is named `check*`;
+  with `check*` alone, 8 of flask's 10 and 259 of django's 615 hits were
+  tests asserting through helpers. Helpers are matched by name across test
+  files, so a same-named helper elsewhere can hide a real hit.
+- **[decision] A handler registered on a module's own object is no public
+  surface (2026-12-11).** `@router.get`, `@cli.command()` and `@bp.route`
+  functions are reached through the framework, not called; counting them made
+  #1 flag the FastAPI and click idiom fixtures as shallow modules.
 - **[decision] #12 folds single-use private helpers into their caller.** Helper
   splitting is the best-documented way to game a complexity budget (after
   inlining single-use helpers only 3–46% of metric gains remain — Chapados et

@@ -84,8 +84,14 @@ The Complexity Tablet weights functions by mass, `CC · √statements`, over
 all functions: the measure SlopCodeBench calls erosion, with statements in
 place of lines.
 
-Source Tablets see non-test files only. The Tests Tablet sees test files and
-flags source modules that no test imports.
+Source Tablets see non-test files only. The Tests Tablet sees the test files
+too, and flags source modules that no asserting test imports (directly, or
+through one re-export by a package's `__init__`) and tests that assert
+nothing. Every Tablet's population is the source code, the Tests Tablet's
+included: its share is the part of the source no test speaks for, so writing
+more tests of what is already tested cannot make an untested module weigh
+less. A test that asserts nothing is reported and weighs nothing itself, but
+a test file whose tests all assert nothing speaks for nothing it imports.
 
 ### Normalisation
 
@@ -132,7 +138,8 @@ with suppressed Violations counted.
   its Budget, and flags the helper along with the function; splitting a
   function into private helpers to dodge the Budget gains nothing. Public
   helpers and helpers moved to another module are not folded.
-- **No test dilution.** Test code is scored only in the Tests Tablet.
+- **No test dilution.** Test code is scored only in the Tests Tablet, and no
+  Tablet's population counts it.
 - **No layout dilution.** Shares count statements: blank lines, wrapping,
   comments and docstrings add nothing to a population.
 - **Counted suppression.** `# moses: ignore[C30]` removes a Violation from

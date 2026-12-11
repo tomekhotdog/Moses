@@ -3,14 +3,15 @@
     "name": "requests",
     "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
     "kind": "library",
-    "non_blank_loc": 5186,
+    "non_blank_loc": 9470,
     "tablets": {
       "Complexity": 0.802045,
       "Duplication": 0.004938,
       "ErrorHandling": 0.052263,
       "ModuleDesign": 0.1107,
       "Clarity": 0.146091,
-      "Hygiene": 0.036356
+      "Hygiene": 0.036356,
+      "Tests": 0.038683
     },
     "commandments": {
       "11": 0.4159,
@@ -42,21 +43,23 @@
       "27": 0.0169,
       "7": 0.0128,
       "33": 0.0004,
-      "34": 0.0261
+      "34": 0.0261,
+      "26": 0.0387
     }
   },
   {
     "name": "httpx",
     "sha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
     "kind": "library",
-    "non_blank_loc": 7448,
+    "non_blank_loc": 14376,
     "tablets": {
       "Complexity": 0.784564,
       "Duplication": 0.049603,
       "ErrorHandling": 0.038792,
       "ModuleDesign": 0.103021,
       "Clarity": 0.135135,
-      "Hygiene": 0.00953
+      "Hygiene": 0.00953,
+      "Tests": 0.260731
     },
     "commandments": {
       "11": 0.2118,
@@ -88,21 +91,23 @@
       "27": 0.0175,
       "7": 0.0041,
       "33": 0.0,
-      "34": 0.0079
+      "34": 0.0079,
+      "26": 0.2607
     }
   },
   {
     "name": "flask",
     "sha": "49943b5a94413a530761350f04e896f76e8d620e",
     "kind": "library",
-    "non_blank_loc": 7608,
+    "non_blank_loc": 13459,
     "tablets": {
       "Complexity": 0.758564,
       "Duplication": 0.009395,
       "ErrorHandling": 0.024033,
       "ModuleDesign": 0.080111,
       "Clarity": 0.118774,
-      "Hygiene": 0.038301
+      "Hygiene": 0.038301,
+      "Tests": 0.239638
     },
     "commandments": {
       "11": 0.2265,
@@ -134,21 +139,23 @@
       "27": 0.0139,
       "7": 0.0049,
       "33": 0.0007,
-      "34": 0.0341
+      "34": 0.0341,
+      "26": 0.2396
     }
   },
   {
     "name": "fastapi",
     "sha": "db70c3c1a3369c2a0ae26ceb92239abaf305e17b",
     "kind": "library",
-    "non_blank_loc": 21254,
+    "non_blank_loc": 107700,
     "tablets": {
       "Complexity": 0.836311,
       "Duplication": 0.027273,
       "ErrorHandling": 0.037352,
       "ModuleDesign": 0.10415,
       "Clarity": 0.168182,
-      "Hygiene": 0.020308
+      "Hygiene": 0.020308,
+      "Tests": 0.033597
     },
     "commandments": {
       "11": 0.5684,
@@ -181,21 +188,23 @@
       "27": 0.0144,
       "7": 0.002,
       "33": 0.0016,
-      "34": 0.0174
+      "34": 0.0174,
+      "26": 0.0336
     }
   },
   {
     "name": "django",
     "sha": "6fa1a5a554c0d6e0c643604d2125376d181eea7c",
     "kind": "library",
-    "non_blank_loc": 144105,
+    "non_blank_loc": 458702,
     "tablets": {
       "Complexity": 0.821345,
       "Duplication": 0.018888,
       "ErrorHandling": 0.067674,
       "ModuleDesign": 0.093392,
       "Clarity": 0.179204,
-      "Hygiene": 0.0047
+      "Hygiene": 0.0047,
+      "Tests": 0.131529
     },
     "commandments": {
       "11": 0.3991,
@@ -228,7 +237,8 @@
       "27": 0.0566,
       "7": 0.0008,
       "33": 0.0,
-      "34": 0.0039
+      "34": 0.0039,
+      "26": 0.1315
     }
   }
 ]

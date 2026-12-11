@@ -44,7 +44,7 @@ detector.
 
 ---
 
-### Task 1: The Benchmark loads tests
+### Task 1: The Benchmark loads tests ✅
 **Depends on:** none
 
 **Files:**
@@ -68,7 +68,7 @@ detector.
   modules (#8) must use `rooted_module_name`. Verify #8's Violations are the
   same with and without tests loaded.
 
-### Task 2: #26 `untested_module` and `no_assertions`
+### Task 2: #26 `untested_module` and `no_assertions` ✅
 **Depends on:** Task 1, plan 2b Task 1
 
 **Files:**
@@ -96,7 +96,7 @@ detector.
   suite only — never a checkout's): a module the detector calls tested whose
   functions coverage never enters is a false negative; report the count.
 
-### Task 3: Gaming pins
+### Task 3: Gaming pins ✅
 **Depends on:** Task 2
 
 Extend `tests/unit/test_adversarial_gaming.py`: a test file that imports
@@ -104,7 +104,7 @@ every module and asserts `True` clears `untested_module` (accepted residual,
 pinned, the same as v2's padding residual); a test with no assertion is still
 flagged; deleting the tests drives the Tablet to 0, never to not measured.
 
-### Task 4: The Idioms check
+### Task 4: The Idioms check ✅
 **Depends on:** plan 2b
 
 **Files:**
@@ -125,7 +125,7 @@ Violation found. If a fixture is flagged, the rule is fixed (with a unit
 test) or the fixture's Violation is listed as a known limit in the report.
 Gate it only if every fixture passes.
 
-### Task 5: Rebuild, verify, report
+### Task 5: Rebuild, verify, report ✅
 **Depends on:** all
 
 - Rebuild the Benchmark from the cache:
@@ -144,11 +144,42 @@ Success criteria:
 4. Idioms check: every fixture clean, or each failure listed with its cause.
 5. Full suite green; v2 unchanged.
 
+### Task 6: The Tests population ✅
+Found at review by the lead: with test statements in the Tests population,
+test volume diluted the share (fastapi 0.006 with 15 of 47 modules
+untested). Every Tablet's population is now the source; a test file whose
+tests all assert nothing speaks for nothing (`docs/lessons.md`).
+
 ## Review
-- [ ] Code review requested
-- [ ] All feedback addressed
-- [ ] Final verification passed
+- [x] Code review requested
+- [x] All feedback addressed
+- [x] Final verification passed
+
+Built by one implementer (`0dec18c..4ff9374`); the lead re-ran the suite and
+the v2 identity check, decided the population question and fixed it
+(Task 6). Verified at the Task 6 commit: `pytest tests -rs` 912 passed,
+1 skipped; v2 identical to the source before plan 2a on six trees;
+ValiditySuite: Helper-split, Reformat invariance (0.000), Injection (8 of
+8) and Idioms (14 of 14) pass. Source Tablet shares are identical with and
+without tests loaded on the five seed repositories.
 
 ## Findings for plan 3
 
-Filled in at verification.
+- **Test detection by directory name misclassifies library code.**
+  `SourceFile.is_test` treats any file under a directory named `test` as a
+  test: `django/test` (Django's testing framework), `mitmproxy/test`,
+  `strawberry/*/test`. Plan 4's `[tool.moses] tests` setting must let a
+  repository say where its tests are, and the Benchmark entries should set
+  it.
+- **#26 cost.** On django, #26's `detect` takes 13–15 s; `judge_tablets`
+  with tests loaded 98 s (72 s without). The 80-repository build will feel
+  it; plan 4's CodeIndex.
+- **Names re-exported through a sub-package** (httpx `_transports.*`) are
+  missed by one hop; chasing a name to its definition would fix it.
+- **Modules loaded by dotted strings** (django: 81 locale formats, 53 db
+  backends, 20 management commands) read as untested. Counting dotted
+  strings in tests cleared only 18 of 257.
+- **Idioms known limit:** a click group or router imported from another
+  module still puts its handlers on #1's surface.
+- **#19 Test isolation stays planned and #20 Mutation v2-only**: the Tests
+  Tablet is #26 alone.
