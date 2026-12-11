@@ -10,7 +10,7 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, iter_functions, percentile
 from .base import Commandment
 
@@ -87,3 +87,24 @@ class ShallowNesting(Commandment):
             detail={"p95_depth": round(p95, 2), "function_count": len(depths)},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        funcs = list(iter_functions(codebase))
+        if not funcs:
+            return None
+        found = []
+        for f in funcs:
+            depth = _max_depth(f.node)
+            if depth >= config.violation_threshold:
+                found.append(
+                    Violation(
+                        commandment=NUMBER,
+                        reason="too_deep",
+                        file=f.file.relpath,
+                        line=f.lineno,
+                        end_line=f.node.end_lineno or f.lineno,
+                        symbol=f.qualname or f.name,
+                        detail={"depth": depth},
+                    )
+                )
+        return found

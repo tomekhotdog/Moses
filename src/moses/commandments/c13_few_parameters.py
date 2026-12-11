@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, is_dunder, iter_functions, mean, param_names
 from .base import Commandment
 
@@ -62,3 +62,24 @@ class FewParameters(Commandment):
             detail={"mean_params": round(m, 2), "function_count": len(counts)},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        funcs = [f for f in iter_functions(codebase) if not is_dunder(f.name)]
+        if not funcs:
+            return None
+        found = []
+        for f in funcs:
+            count = len(param_names(f.node, skip_self=True))
+            if count >= config.violation_threshold:
+                found.append(
+                    Violation(
+                        commandment=NUMBER,
+                        reason="too_many_parameters",
+                        file=f.file.relpath,
+                        line=f.lineno,
+                        end_line=f.node.end_lineno or f.lineno,
+                        symbol=f.qualname or f.name,
+                        detail={"params": count},
+                    )
+                )
+        return found
