@@ -2646,4 +2646,4 @@ Written one at a time, each when the plan before it has produced its inputs.
 ## Review
 - [x] Code review requested — per task, and one review of the whole range `77da84e..80f5232`
 - [x] All feedback addressed — fixes committed per review; what was deferred is under "Findings for the later plans"
-- [ ] Final verification passed
+- [x] Final verification passed — at `d0f2be3`: 500 passed, 1 skipped; v2 Verdicts identical to `77da84e` on seven trees; the Benchmark table and the ValiditySuite report regenerate byte-identical
