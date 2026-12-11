@@ -106,6 +106,88 @@ def test_measure_records_shares_per_tablet_and_commandment(tmp_path):
     assert entry["commandments"]["12"] == 0.0
 
 
+SMELLY_TEST = '''
+from pkg.bad import process_everything, compute_score
+from pkg import good
+
+
+def test_everything():
+    total = 0
+    for i in range(100):
+        if i % 7 == 0:
+            if i > 50:
+                try:
+                    total += process_everything(i, 42, 17, 3, 4, 5, 6)
+                except Exception:
+                    pass
+    assert total
+
+
+def test_everything_again():
+    total = 0
+    for i in range(100):
+        if i % 7 == 0:
+            if i > 50:
+                try:
+                    total += process_everything(i, 42, 17, 3, 4, 5, 6)
+                except Exception:
+                    pass
+    assert total
+'''
+
+
+def _repository_with_tests(root, fixtures_dir):
+    package = root / "src" / "pkg"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("from .good import *\n", encoding="utf-8")
+    for name in ("bad", "good"):
+        text = (fixtures_dir / f"{name}_example" / f"{name}.py").read_text(encoding="utf-8")
+        (package / f"{name}.py").write_text(text, encoding="utf-8")
+    (root / "tests").mkdir()
+    (root / "tests" / "test_pkg.py").write_text(SMELLY_TEST, encoding="utf-8")
+    (root / "docs").mkdir()
+    (root / "docs" / "conf.py").write_text("x = 1\n", encoding="utf-8")
+
+
+def test_loading_tests_leaves_every_source_tablet_where_it_was(tmp_path, fixtures_dir):
+    # Tests are judged only by the Tests Tablet: smelly test code (clones,
+    # nesting, a swallowed exception, magic numbers) must not move a source
+    # Tablet, nor may the package's relpaths gaining `src/pkg/`.
+    _repository_with_tests(tmp_path, fixtures_dir)
+    alone = measure(Repo("demo", "https://example.com/demo.git", "a" * 40, "library", "src/pkg"), tmp_path)
+    with_tests = measure(
+        Repo("demo", "https://example.com/demo.git", "a" * 40, "library", "src/pkg", ("tests",)),
+        tmp_path,
+    )
+    source_tablets = {name: share for name, share in alone["tablets"].items() if name != "Tests"}
+    assert len(source_tablets) == 6 and any(source_tablets.values())
+    assert {name: with_tests["tablets"][name] for name in source_tablets} == source_tablets
+    assert with_tests["non_blank_loc"] > alone["non_blank_loc"]  # the tests were loaded
+
+
+def test_repositories_name_their_tests_and_default_to_none(tmp_path):
+    assert all(repo.tests == ("tests",) for repo in load_repos())
+    listing = tmp_path / "repos.toml"
+    listing.write_text(
+        '[[repo]]\nname = "a"\nurl = "https://example.com/a.git"\nsha = "' + "a" * 40
+        + '"\nkind = "library"\npath = "src"\n',
+        encoding="utf-8",
+    )
+    assert load_repos(listing)[0].tests == ()
+
+
+@pytest.mark.parametrize("tests", ["/etc", "../outside", "tests/../../outside"])
+def test_a_tests_path_that_could_escape_is_refused(tmp_path, tests):
+    listing = tmp_path / "repos.toml"
+    listing.write_text(
+        '[[repo]]\nname = "a"\nurl = "https://example.com/a.git"\nsha = "' + "a" * 40
+        + f'"\nkind = "library"\npath = "src"\ntests = ["{tests}"]\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError):
+        load_repos(listing)
+
+
 def test_table_has_quantiles_per_tablet_and_commandment():
     metrics = [
         {"name": "b", "sha": "2" * 40, "tablets": {"Complexity": 0.6}, "commandments": {"12": 0.5}},

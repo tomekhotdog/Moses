@@ -103,10 +103,11 @@ def _overview(codebase: Codebase) -> dict:
     }
 
 
-def run(root, config: Config | None = None) -> Verdict:
-    """Run all Commandments over the tree at ``root`` and return a Verdict."""
+def run(root, config: Config | None = None, include: list[str] | None = None) -> Verdict:
+    """Run all Commandments over the tree at ``root`` and return a Verdict.
+    ``include`` limits the tree to those directories (``load_codebase``)."""
     config = config or Config()
-    codebase = load_codebase(root, excludes=config.excludes)
+    codebase = load_codebase(root, excludes=config.excludes, include=include)
 
     implemented = {c.number: c for c in ALL_COMMANDMENTS}
     results: list[CommandmentResult] = []

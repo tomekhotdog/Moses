@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from moses.commandments import ALL_COMMANDMENTS
 from moses.config import Config, MVP_COMMANDMENTS, WEIGHTS
 from moses.loader import load_codebase
@@ -45,6 +47,49 @@ def test_loader_excludes_glob(tmp_path: Path):
     rels = {f.relpath for f in cb.files}
     assert "a.py" in rels
     assert "b_generated.py" not in rels
+
+
+def _repository(tmp_path: Path) -> Path:
+    for relpath in ("src/pkg/__init__.py", "src/pkg/core.py", "tests/test_core.py",
+                    "docs/conf.py", "setup.py", "src/pkg/.venv/junk.py"):
+        (tmp_path / relpath).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / relpath).write_text("x = 1\n")
+    return tmp_path
+
+
+def test_include_loads_the_source_and_its_tests_and_nothing_beside_them(tmp_path: Path):
+    # The Benchmark judges a repository's package together with its tests,
+    # from the repository root, so that a test's `import pkg` reaches the
+    # package: docs, build scripts and ignored directories stay out.
+    cb = load_codebase(_repository(tmp_path), include=["src/pkg", "tests"])
+    assert [f.relpath for f in cb.files] == ["src/pkg/__init__.py", "src/pkg/core.py", "tests/test_core.py"]
+    assert cb.root == tmp_path.resolve()
+
+
+def test_without_include_the_whole_tree_is_loaded(tmp_path: Path):
+    cb = load_codebase(_repository(tmp_path))
+    assert {f.relpath for f in cb.files} == {
+        "src/pkg/__init__.py", "src/pkg/core.py", "tests/test_core.py", "docs/conf.py", "setup.py"
+    }
+    assert [f.relpath for f in load_codebase(tmp_path, include=["."]).files] == [
+        f.relpath for f in cb.files
+    ]
+
+
+def test_include_and_excludes_combine(tmp_path: Path):
+    cb = load_codebase(_repository(tmp_path), excludes=["core.py"], include=["src/pkg", "tests"])
+    assert [f.relpath for f in cb.files] == ["src/pkg/__init__.py", "tests/test_core.py"]
+
+
+def test_a_directory_named_twice_is_loaded_once(tmp_path: Path):
+    cb = load_codebase(_repository(tmp_path), include=["src", "src/pkg"])
+    assert [f.relpath for f in cb.files] == ["src/pkg/__init__.py", "src/pkg/core.py"]
+
+
+@pytest.mark.parametrize("entry", ["/etc", "../outside", "src/../../outside", ""])
+def test_an_include_outside_the_root_is_refused(tmp_path: Path, entry: str):
+    with pytest.raises(ValueError):
+        load_codebase(_repository(tmp_path), include=[entry])
 
 
 def test_source_file_is_test_detection(tmp_path: Path):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .models import Codebase, SourceFile
 
@@ -41,8 +41,36 @@ def _matches_exclude(relpath: str, excludes: list[str]) -> bool:
     return False
 
 
-def load_codebase(root: str | Path, excludes: list[str] | None = None) -> Codebase:
-    """Load all non-ignored ``*.py`` files under ``root`` into a Codebase."""
+def _included(include: list[str]) -> list[str]:
+    """The ``include`` entries as relative directories; one that is absolute
+    or climbs out of the root is refused, since it would load files the
+    caller did not mean to judge."""
+    for entry in include:
+        path = PurePosixPath(entry)
+        if not entry or path.is_absolute() or ".." in path.parts:
+            raise ValueError(f"include must name a directory inside the root: {entry!r}")
+    return include
+
+
+def _python_files(root_path: Path, starts: list[Path]) -> list[Path]:
+    """Every ``*.py`` under ``starts``, outside ignored directories, sorted."""
+    found: set[Path] = set()
+    for start in starts:
+        for path in start.rglob("*.py"):
+            parts = path.relative_to(root_path).parts
+            if not any(_is_ignored_dir(p) for p in parts[:-1]):
+                found.add(path)
+    return sorted(found)
+
+
+def load_codebase(
+    root: str | Path, excludes: list[str] | None = None, include: list[str] | None = None
+) -> Codebase:
+    """Load all non-ignored ``*.py`` files under ``root`` into a Codebase.
+
+    With ``include``, only the files under those directories of ``root`` are
+    loaded (a repository's package and its tests); relpaths stay relative to
+    ``root``, so that imports resolve as they do from the repository."""
     root_path = Path(root).resolve()
     excludes = excludes or []
     files: list[SourceFile] = []
@@ -51,13 +79,9 @@ def load_codebase(root: str | Path, excludes: list[str] | None = None) -> Codeba
         candidates = [root_path]
         base = root_path.parent
     else:
-        candidates = []
         base = root_path
-        for path in sorted(root_path.rglob("*.py")):
-            parts = path.relative_to(root_path).parts
-            if any(_is_ignored_dir(p) for p in parts[:-1]):
-                continue
-            candidates.append(path)
+        starts = [root_path] if include is None else [root_path / e for e in _included(include)]
+        candidates = _python_files(root_path, starts)
 
     for path in candidates:
         if path.suffix != ".py":

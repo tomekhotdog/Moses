@@ -36,6 +36,7 @@ class Repo:
     sha: str
     kind: str  # library | service | tool: recorded now, for strata in the full Benchmark
     path: str
+    tests: tuple[str, ...] = ()  # judged with ``path``, by the Tests Tablet alone
 
 
 def _stays_inside(part: str) -> bool:
@@ -51,6 +52,7 @@ def _checked(repo: Repo) -> Repo:
         and repo.url.startswith("https://")
         and _stays_inside(repo.name)
         and _stays_inside(repo.path)
+        and all(_stays_inside(part) for part in repo.tests)
     )
     if not ok:
         raise ValueError(f"not a pinned https repository with a relative path: {repo}")
@@ -59,7 +61,10 @@ def _checked(repo: Repo) -> Repo:
 
 def load_repos(path: Path = REPOS_FILE) -> list[Repo]:
     data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
-    return [_checked(Repo(**entry)) for entry in data["repo"]]
+    return [
+        _checked(Repo(**(entry | {"tests": tuple(entry.get("tests", ()))})))
+        for entry in data["repo"]
+    ]
 
 
 def _git(args: list[str], cwd: Path) -> str:
@@ -83,7 +88,9 @@ def fetch(repo: Repo, cache: Path = CACHE_DIR) -> Path:
 
 
 def measure(repo: Repo, checkout: Path) -> dict:
-    verdict = run(checkout / repo.path, Config())
+    """Judge the package together with its tests, from the repository root,
+    so that a test's ``import package`` reaches the package."""
+    verdict = run(checkout, Config(), include=[repo.path, *repo.tests])
     return {
         "name": repo.name,
         "sha": repo.sha,
