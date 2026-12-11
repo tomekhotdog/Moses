@@ -16,15 +16,44 @@ violations with a reason:
 
 A module can appear under several reasons. Curve: 100 - slope * (implicated
 modules / all modules).
+
+Score v3 (``detect``) reads a different graph and flags a different unit:
+
+- Modules are named as Python imports them (``_import_graph.rooted_modules``),
+  so absolute imports in a ``src/`` layout, or in a package judged on its own,
+  are edges. Imports under ``if TYPE_CHECKING:`` are not: they never run.
+  ``from pkg import mod`` reaches ``pkg.mod`` and does not also charge ``pkg``.
+  An import put off into a function is still an edge: the two modules still
+  need each other.
+- The Span is the import statement, one Violation per statement and reason:
+  for ``cycle`` each import of another member of the cycle (detail
+  ``cycle_size``, ``imports``), for ``fan_out`` and ``god_module`` each import
+  counted toward the fan-out (detail ``fan_out``, ``fan_in``). The design's
+  rule is that a smell of a module spans the module, and that was measured
+  first: with module-wide Spans #8 alone flagged 0.53 of requests, 0.45 of
+  httpx, 0.68 of flask, 0.76 of fastapi and 0.70 of django, because one cycle
+  or one busy module charges every statement in it. With import Spans the
+  shares are 0.014, 0.007, 0.020, 0.016 and 0.026.
+- ``None`` when the Codebase has one module or fewer.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
+import ast
+
+from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp
-from ._import_graph import build_graph, cycles, module_files, package_names
+from ._import_graph import (
+    build_graph,
+    cycles,
+    is_package_file,
+    module_files,
+    package_names,
+    rooted_imports,
+    rooted_modules,
+)
 from .base import Commandment
 
 NUMBER = 8
@@ -37,6 +66,49 @@ class RuleConfig:
     god_threshold: int = 12
     god_min_fanout: int = 3
     slope: float = 150.0
+
+
+def _tangled_imports(codebase, config: RuleConfig) -> list[tuple[str, str, ast.stmt, dict]] | None:
+    """(reason, module, import statement, detail) for every import that makes
+    its module a member of a cycle, an over-importer or a hub, on the rooted
+    ImportGraph; ``None`` when the Codebase has one module or fewer."""
+    imports = rooted_imports(codebase)
+    if len(imports) <= 1:
+        return None
+    modules = rooted_modules(codebase)
+    graph = {m: set().union(*(targets for _node, targets in listed)) for m, listed in imports.items()}
+    fan_in = {m: 0 for m in graph}
+    for targets in graph.values():
+        for target in targets:
+            fan_in[target] += 1
+
+    def outward(module: str) -> list[tuple[ast.stmt, set[str]]]:
+        """The imports that count toward fan-out: all of them, except that a
+        package gathering its own subtree is packaging, not coupling."""
+        if not is_package_file(modules[module]):
+            return imports[module]
+        reached = [
+            (node, {t for t in targets if not t.startswith(f"{module}.")})
+            for node, targets in imports[module]
+        ]
+        return [(node, targets) for node, targets in reached if targets]
+
+    found = []
+    for scc in cycles(graph):
+        for module in sorted(scc):
+            for node, targets in imports[module]:
+                if targets & scc:
+                    detail = {"cycle_size": len(scc), "imports": sorted(targets & scc)}
+                    found.append(("cycle", module, node, detail))
+    for module in sorted(graph):
+        reaching = outward(module)
+        fan_out = len(set().union(*(targets for _node, targets in reaching)))
+        if fan_out > config.fanout_budget:
+            found.extend(("fan_out", module, node, {"fan_out": fan_out}) for node, _ in reaching)
+        if fan_in[module] + fan_out > config.god_threshold and fan_out >= config.god_min_fanout:
+            detail = {"fan_in": fan_in[module], "fan_out": fan_out}
+            found.extend(("god_module", module, node, detail) for node, _ in reaching)
+    return found
 
 
 class DependencyArchitecture(Commandment):
@@ -130,4 +202,24 @@ class DependencyArchitecture(Commandment):
                 "implicated": len(implicated),
             },
             violations=violations[:50],
+        )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        tangled = _tangled_imports(codebase, config)
+        if tangled is None:
+            return None
+        modules = rooted_modules(codebase)
+        return sorted(
+            (
+                Violation(
+                    commandment=NUMBER,
+                    reason=reason,
+                    file=modules[module].relpath,
+                    line=node.lineno,
+                    end_line=node.end_lineno or node.lineno,
+                    detail=detail,
+                )
+                for reason, module, node, detail in tangled
+            ),
+            key=lambda v: (v.file, v.line, v.reason),
         )
