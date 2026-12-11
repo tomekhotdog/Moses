@@ -7,25 +7,88 @@ import ast
 import json
 import re
 
+import pytest
+
 from evals.validity.checks import (
     CheckResult,
     beats_size,
     helper_split,
-    pairwise_accuracy,
+    reformat_invariance,
     reformatted,
     render_report,
+    run_checks,
+    sign_test,
     spread,
     tier_pairs,
+    without_comments,
+)
+from moses.commandments import c12_cognitive_complexity
+from moses.commandments._complexity import (
+    FoldedFunction,
+    cognitive,
+    cyclomatic,
+    top_level_defs,
 )
 
 
-def test_pairwise_accuracy_counts_correctly_ordered_pairs():
-    assert pairwise_accuracy([(90.0, 40.0), (70.0, 80.0), (60.0, 10.0), (50.0, 50.0)]) == 0.625
-    assert pairwise_accuracy([]) is None
+def test_sign_test_is_the_exact_two_sided_binomial():
+    assert sign_test(0, 0) == 1.0  # the measures never disagree: nothing to tell
+    assert sign_test(2, 0) == 0.5
+    assert sign_test(6, 0) == pytest.approx(0.03125)
+    assert sign_test(0, 6) == pytest.approx(0.03125)
+    assert sign_test(5, 5) == 1.0
+    assert sign_test(9, 1) == pytest.approx(22 / 1024)
 
 
-def test_pairs_with_a_missing_measure_count_as_ties():
-    assert pairwise_accuracy([(None, 40.0), (90.0, 40.0)]) == 0.75
+TIDY = "def tidy(x):\n    return x + 1\n"
+TANGLED = """
+def tangled(xs):
+    total = 0
+    for x in xs:
+        if x:
+            for y in x:
+                if y:
+                    while y:
+                        if y % 2:
+                            total += 1
+                        y -= 1
+    return total
+"""
+PADDING = "".join(f"X{i} = {i}\n" for i in range(30))
+
+
+def _corpus(root, pairs):
+    """One question per (clean, primitive) pair of sources."""
+    for index, (clean, primitive) in enumerate(pairs):
+        question = root / f"q{index:02d}"
+        question.mkdir()
+        (question / "synth_clean.py").write_text(clean, encoding="utf-8")
+        (question / "synth_primitive.py").write_text(primitive, encoding="utf-8")
+    return root
+
+
+def test_beats_size_passes_when_quality_and_size_part_ways_often_enough(tmp_path):
+    # The clean solution is the longer one in half the pairs and the shorter in
+    # the other half, so neither direction of size can order more than half.
+    pairs = [(TIDY + PADDING, TANGLED)] * 6 + [(TIDY, TANGLED + PADDING)] * 6
+    result = beats_size(_corpus(tmp_path, pairs))
+    assert result.passed is True, result.summary
+    assert "12 of 12 pairs" in result.summary and "6 for Tablets, 0 for size" in result.summary
+
+
+def test_beats_size_does_not_claim_a_win_on_a_handful_of_pairs(tmp_path):
+    # Two pairs' difference is what chance gives half the time.
+    pairs = [(TIDY + PADDING, TANGLED)] * 2 + [(TIDY, TANGLED + PADDING)] * 2
+    result = beats_size(_corpus(tmp_path, pairs))
+    assert result.passed is None, result.summary
+    assert "too few" in result.summary
+
+
+def test_beats_size_fails_when_size_orders_the_pairs_better(tmp_path):
+    # Here the "clean" tier is the tangled one, and the shorter.
+    pairs = [(TANGLED, TIDY + PADDING)] * 6 + [(TIDY, TANGLED + PADDING)] * 2
+    result = beats_size(_corpus(tmp_path, pairs))
+    assert result.passed is False, result.summary
 
 
 def test_tier_pairs_need_both_tiers(tmp_path):
@@ -45,9 +108,65 @@ def test_reformatting_keeps_the_program():
     assert reformatted(source) != source
 
 
-def test_helper_split_invariance_holds():
+def test_removing_comments_keeps_the_program_and_the_layout():
+    source = "def f(a):  # why\n    # a note\n    return '# not a comment'\n"
+    stripped = without_comments(source)
+    assert ast.dump(ast.parse(stripped)) == ast.dump(ast.parse(source))
+    assert "why" not in stripped and "a note" not in stripped
+    assert "# not a comment" in stripped
+    assert len(stripped.splitlines()) == len(source.splitlines())
+
+
+def test_helper_split_check_fails_without_folding(monkeypatch):
+    # The check must have the power to catch what it is for: judge each
+    # function alone and the split version looks better.
+    assert helper_split().passed is True
+
+    def each_alone(tree):
+        return [
+            FoldedFunction(name, ((name, node),), cognitive(node), cyclomatic(node))
+            for name, node in top_level_defs(tree)
+        ]
+
+    monkeypatch.setattr(c12_cognitive_complexity, "folded_functions", each_alone)
     result = helper_split()
+    assert result.passed is False, result.summary
+
+
+COMMENTED = TANGLED + "\n\ndef noted(x):\n" + "    # a note\n" * 20 + "    return x\n"
+
+
+def test_reformat_invariance_fails_when_comments_carry_weight(tmp_path):
+    # Twenty comment lines are a large part of `noted`'s mass; without them the
+    # flagged function's share of the file grows.
+    result = reformat_invariance(_corpus(tmp_path, [(COMMENTED, COMMENTED)]))
+    assert result.passed is False, result.summary
+    assert [row[0] for row in result.rows] == ["comments removed", "re-printed from the AST"]
+    assert "2 of 2 files over" in result.rows[0][2]
+
+
+def test_reformat_invariance_passes_when_nothing_moves(tmp_path):
+    result = reformat_invariance(_corpus(tmp_path, [(TIDY, TANGLED)]))
     assert result.passed is True, result.summary
+    assert "over 2 files" in result.summary
+
+
+def test_reformat_invariance_does_not_pass_on_nothing(tmp_path):
+    assert reformat_invariance(tmp_path).passed is False
+    assert reformat_invariance(_corpus(tmp_path, [("X = 1\n", "Y = 2\n")])).passed is False
+
+
+def test_a_check_that_raises_is_a_failure_and_the_rest_still_report():
+    def broken_check():
+        raise SyntaxError("bad file")
+
+    def fine():
+        return CheckResult("Fine", True, "ok")
+
+    crashed, reported = run_checks([broken_check, fine])
+    assert (crashed.name, crashed.passed) == ("Broken check", False)
+    assert "SyntaxError" in crashed.summary and "bad file" in crashed.summary
+    assert reported.passed is True
 
 
 def test_spread_names_a_tablet_that_does_not_tell_repositories_apart(tmp_path):
@@ -72,6 +191,12 @@ def test_spread_names_a_tablet_that_does_not_tell_repositories_apart(tmp_path):
     assert "range under 0.20: Complexity;" in result.summary
     assert "5–95% of repositories: #11" in result.summary
     assert spread(tmp_path / "missing.json").summary == "no Benchmark metrics yet"
+
+
+def test_a_pipe_in_a_cell_does_not_break_the_table():
+    report = render_report([CheckResult("Odd", True, "a | b", rows=[("x|y", "1")])])
+    assert "| Odd | PASS | a \\| b |" in report
+    assert "| x\\|y | 1 |" in report
 
 
 def test_report_has_a_line_per_check():

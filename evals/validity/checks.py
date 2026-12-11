@@ -4,8 +4,11 @@ failed criterion — the suite reports first and gates later."""
 from __future__ import annotations
 
 import ast
+import io
 import json
+import math
 import tempfile
+import tokenize
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
@@ -34,21 +37,6 @@ class CheckResult:
         return {True: "PASS", False: "FAIL", None: "REPORTED"}[self.passed]
 
 
-def pairwise_accuracy(pairs: Iterable[tuple[float | None, float | None]]) -> float | None:
-    """Share of (better, worse) pairs a measure orders correctly. A tie, or a
-    pair the measure could not score, counts half."""
-    pairs = list(pairs)
-    if not pairs:
-        return None
-    credit = 0.0
-    for better, worse in pairs:
-        if better is None or worse is None or better == worse:
-            credit += 0.5
-        elif better > worse:
-            credit += 1.0
-    return credit / len(pairs)
-
-
 def tier_pairs(corpus: Path = CORPUS) -> list[tuple[Path, Path]]:
     """(clean, primitive) solutions for every question that has both tiers."""
     pairs = []
@@ -59,36 +47,76 @@ def tier_pairs(corpus: Path = CORPUS) -> list[tuple[Path, Path]]:
     return pairs
 
 
+def _outcome(better: float | None, worse: float | None) -> int:
+    """1 when a measure orders the pair correctly, -1 when wrongly, 0 on a tie
+    or when it could not score one of the two."""
+    if better is None or worse is None or better == worse:
+        return 0
+    return 1 if better > worse else -1
+
+
+def sign_test(wins: int, losses: int) -> float:
+    """Two-sided exact probability of a split at least this uneven between two
+    measures that are in truth equally good (pairs they agree on say nothing)."""
+    decided = wins + losses
+    if not decided:
+        return 1.0
+    tail = sum(math.comb(decided, k) for k in range(min(wins, losses) + 1))
+    return min(1.0, 2 * tail / 2**decided)
+
+
 def _tablet_mean(verdict) -> float | None:
     scores = [t.score for t in verdict.tablets if t.score is not None]
     return sum(scores) / len(scores) if scores else None
 
 
+def _flagged(verdict) -> float | None:
+    shares = [t.flagged_share for t in verdict.tablets if t.flagged_share is not None]
+    return -sum(shares) / len(shares) if shares else None
+
+
+MEASURES = {
+    "Tablets (v3 preview)": _tablet_mean,
+    "Score (v2)": lambda v: v.score,
+    "mean FlaggedShare, lower is better": _flagged,
+    "fewer LOC is better": lambda v: -v.overview["non_blank_loc"],
+    "more LOC is better": lambda v: v.overview["non_blank_loc"],
+}
+SIZE = ("fewer LOC is better", "more LOC is better")
+SIGNIFICANT = 0.05
+
+
 def beats_size(corpus: Path = CORPUS) -> CheckResult:
     """On pairs whose order is known by construction, the Score must order more
-    of them correctly than code size alone does."""
+    of them correctly than code size alone does, by more than chance would.
+    Size gets whichever direction serves it better on this corpus."""
     verdicts = [(run(clean), run(primitive)) for clean, primitive in tier_pairs(corpus)]
     if not verdicts:
         return CheckResult("Beats size", False, "no tier pairs in the corpus")
-    measures = {
-        "Score (v2)": lambda v: v.score,
-        "Tablets (v3 preview)": _tablet_mean,
-        "fewer LOC is better": lambda v: -v.overview["non_blank_loc"],
-        "more LOC is better": lambda v: v.overview["non_blank_loc"],
+    outcomes = {
+        name: [_outcome(measure(clean), measure(primitive)) for clean, primitive in verdicts]
+        for name, measure in MEASURES.items()
     }
-    accuracy = {
-        name: pairwise_accuracy((measure(c), measure(p)) for c, p in verdicts)
-        for name, measure in measures.items()
-    }
-    size = max(accuracy["fewer LOC is better"], accuracy["more LOC is better"])
-    preview = accuracy["Tablets (v3 preview)"]
-    unscored = sum(1 for c, p in verdicts if _tablet_mean(c) is None or _tablet_mean(p) is None)
+    right = {name: sum(1 for outcome in each if outcome > 0) for name, each in outcomes.items()}
+    size_name = max(SIZE, key=lambda name: sum(outcomes[name]))
+    preview, size = outcomes["Tablets (v3 preview)"], outcomes[size_name]
+    wins = sum(1 for ours, theirs in zip(preview, size) if ours > theirs)
+    losses = sum(1 for ours, theirs in zip(preview, size) if ours < theirs)
+    chance = sign_test(wins, losses)
+    if chance < SIGNIFICANT:
+        passed, reading = wins > losses, "more than chance"
+    else:
+        passed, reading = None, "too few to tell them apart"
     return CheckResult(
         "Beats size",
-        preview > size,
-        f"Tablets {preview:.2f} vs best size baseline {size:.2f} on {len(verdicts)} pairs "
-        f"({unscored} with an unmeasured Tablet)",
-        rows=[(name, f"{value:.2f}") for name, value in accuracy.items()],
+        passed,
+        f"Tablets order {right['Tablets (v3 preview)']} of {len(verdicts)} pairs correctly, "
+        f"'{size_name}' {right[size_name]}; they differ on {wins + losses} "
+        f"({wins} for Tablets, {losses} for size; p = {chance:.2f}: {reading})",
+        rows=[
+            (name, f"{right[name]} right", f"{each.count(0)} tied", f"{each.count(-1)} wrong")
+            for name, each in outcomes.items()
+        ],
     )
 
 
@@ -116,33 +144,65 @@ def helper_split(fixtures: Path = HELPER_SPLIT) -> CheckResult:
 
 
 def reformatted(source: str) -> str:
-    """The same program as the formatter-free canonical text of its AST."""
+    """The same program re-printed from its syntax tree: comments gone, every
+    statement on one line. A harsher change than any formatter makes."""
     return ast.unparse(ast.parse(source)) + "\n"
+
+
+def without_comments(source: str) -> str:
+    """The same text with its comments removed and nothing else touched."""
+    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+    return tokenize.untokenize(token for token in tokens if token.type != tokenize.COMMENT)
+
+
+TRANSFORMS = {"comments removed": without_comments, "re-printed from the AST": reformatted}
 
 
 def _shares(path: Path) -> dict[str, float]:
     return {t.name: t.flagged_share for t in run(path).tablets if t.flagged_share is not None}
 
 
-def reformat_invariance(corpus: Path = CORPUS) -> CheckResult:
-    """Reformatting must leave every FlaggedShare within the tolerance."""
-    worst = (0.0, "", "")
-    files = [path for pair in tier_pairs(corpus) for path in pair]
+def _largest_changes(files: list[Path], transform) -> list[tuple[float, str, str]]:
+    """Per file, the largest FlaggedShare change the transform causes:
+    (change, file, Tablet). Files with no measured Tablet are left out."""
+    changes = []
     with tempfile.TemporaryDirectory() as scratch:
         for index, path in enumerate(files):
             copy = Path(scratch) / f"{index}_{path.name}"
-            copy.write_text(reformatted(path.read_text(encoding="utf-8")), encoding="utf-8")
+            copy.write_text(transform(path.read_text(encoding="utf-8")), encoding="utf-8")
             original, changed = _shares(path), _shares(copy)
-            for name in original.keys() & changed.keys():
-                gap = abs(original[name] - changed[name])
-                if gap > worst[0]:
-                    worst = (gap, f"{path.parent.name}/{path.name}", name)
+            gaps = [
+                (abs(original[name] - changed[name]), f"{path.parent.name}/{path.name}", name)
+                for name in original.keys() & changed.keys()
+            ]
+            if gaps:
+                changes.append(max(gaps))
+    return changes
+
+
+def reformat_invariance(corpus: Path = CORPUS) -> CheckResult:
+    """A change of layout that leaves the program alone must leave every
+    FlaggedShare within the tolerance."""
+    files = [path for pair in tier_pairs(corpus) for path in pair]
+    rows, worst, measured = [], (0.0, "", ""), 0
+    for name, transform in TRANSFORMS.items():
+        changes = _largest_changes(files, transform)
+        measured = max(measured, len(changes))
+        largest = max(changes, default=(0.0, "", ""))
+        over = sum(1 for gap, _where, _tablet in changes if gap > TOLERANCE)
+        rows.append(
+            (name, f"largest change {largest[0]:.3f}", f"{over} of {len(changes)} files over")
+        )
+        worst = max(worst, largest)
+    if not measured:
+        return CheckResult("Reformat invariance", False, "no file with a measured Tablet")
     gap, where, tablet = worst
-    detail = f" ({tablet} in {where})" if where else ""
     return CheckResult(
         "Reformat invariance",
         gap <= TOLERANCE,
-        f"largest FlaggedShare change {gap:.3f}{detail} over {len(files)} files",
+        f"largest FlaggedShare change {gap:.3f} ({tablet} in {where}) over {measured} files; "
+        f"tolerance {TOLERANCE}",
+        rows=rows,
     )
 
 
@@ -161,20 +221,23 @@ def spread(metrics_file: Path = BENCHMARK_METRICS) -> CheckResult:
         if high - low < MIN_TABLET_RANGE:
             narrow.append(name)
     for number in sorted({n for entry in metrics for n in entry["commandments"]}, key=int):
-        shares = [entry["commandments"].get(number, 0.0) for entry in metrics]
+        shares = [
+            entry["commandments"][number] for entry in metrics if number in entry["commandments"]
+        ]
         firing = sum(1 for share in shares if share > 0)
         rows.append(
             (
                 f"#{number}",
-                f"fires in {firing} of {len(metrics)}",
+                f"fires in {firing} of {len(shares)}",
                 f"FlaggedShare {min(shares):.3f} to {max(shares):.3f}",
             )
         )
-        if not 0.05 <= firing / len(metrics) <= 0.95:
+        if not 0.05 <= firing / len(shares) <= 0.95:
             outside.append(f"#{number}")
     gated = len(metrics) >= MIN_REPOSITORIES_TO_GATE_SPREAD
+    caveat = "" if gated else f" (under {MIN_REPOSITORIES_TO_GATE_SPREAD}: indicative only)"
     summary = (
-        f"{len(metrics)} repositories; Tablets with a FlaggedShare range under "
+        f"{len(metrics)} repositories{caveat}; Tablets with a FlaggedShare range under "
         f"{MIN_TABLET_RANGE:.2f}: {', '.join(narrow) or 'none'}; "
         f"Commandments firing outside 5–95% of repositories: {', '.join(outside) or 'none'}"
     )
@@ -184,21 +247,41 @@ def spread(metrics_file: Path = BENCHMARK_METRICS) -> CheckResult:
 ALL_CHECKS = (beats_size, helper_split, reformat_invariance, spread)
 
 
+def _table_row(cells: Iterable[str]) -> str:
+    return "| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |"
+
+
+def crashed(check, error: Exception) -> CheckResult:
+    """A check that raised has not passed; the other checks still report."""
+    name = check.__name__.replace("_", " ").capitalize()
+    return CheckResult(name, False, f"the check raised {type(error).__name__}: {error}")
+
+
+def run_checks(checks=None) -> list[CheckResult]:
+    results = []
+    for check in checks or ALL_CHECKS:
+        try:
+            results.append(check())
+        except Exception as error:  # noqa: BLE001 - whatever it is, report it
+            results.append(crashed(check, error))
+    return results
+
+
 def render_report(results: list[CheckResult]) -> str:
     lines = [
         "# ValiditySuite report",
         "",
-        "Generated by `python -m evals.validity`. PASS and FAIL are gated criteria;",
-        "REPORTED ones are informational until the Benchmark is complete.",
+        "Generated by `python -m evals.validity`. PASS and FAIL are criteria the data",
+        "can decide; REPORTED ones cannot be decided yet and are shown for the record.",
         "",
         "| Criterion | Status | Summary |",
         "|---|---|---|",
     ]
-    lines += [f"| {r.name} | {r.status} | {r.summary} |" for r in results]
+    lines += [_table_row((r.name, r.status, r.summary)) for r in results]
     for r in results:
         if r.rows:
             # Markdown only draws a table under a header row and a delimiter row.
             width = max(len(row) for row in r.rows)
             lines += ["", f"## {r.name}", "", "|" + "  |" * width, "|" + "---|" * width]
-            lines += ["| " + " | ".join(row) + " |" for row in r.rows]
+            lines += [_table_row(row) for row in r.rows]
     return "\n".join(lines) + "\n"

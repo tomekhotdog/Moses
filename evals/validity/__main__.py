@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from .checks import ALL_CHECKS, render_report
+from .checks import render_report, run_checks
 
 REPORT = Path(__file__).parent / "report.md"
 
@@ -15,7 +15,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--strict", action="store_true", help="exit 1 if any criterion fails")
     args = parser.parse_args(argv)
-    results = [check() for check in ALL_CHECKS]
+    results = run_checks()
     REPORT.write_text(render_report(results), encoding="utf-8")
     for r in results:
         print(f"{r.status:9s} {r.name}: {r.summary}")
