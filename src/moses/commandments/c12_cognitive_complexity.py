@@ -12,8 +12,9 @@ from dataclasses import dataclass
 
 from radon.complexity import cc_visit
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp, iter_functions, mean
+from ..models import CommandmentResult, Violation
+from ._ast_helpers import clamp, iter_functions, mean, parse_file
+from ._complexity import folded_functions
 from .base import Commandment
 
 NUMBER = 12
@@ -158,3 +159,32 @@ class LowCognitiveComplexity(Commandment):
             },
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        found = []
+        measured = False
+        for source in codebase.files:
+            tree = parse_file(source)
+            if tree is None:
+                continue
+            for group in folded_functions(tree):
+                measured = True
+                if max(group.cognitive, group.cyclomatic) < config.violation_threshold:
+                    continue
+                root = group.root
+                found.append(
+                    Violation(
+                        commandment=NUMBER,
+                        reason="over_budget",
+                        file=source.relpath,
+                        line=root.lineno,
+                        end_line=root.end_lineno or root.lineno,
+                        symbol=group.qualname,
+                        detail={
+                            "cognitive": group.cognitive,
+                            "cyclomatic": group.cyclomatic,
+                            "folded_helpers": len(group.members) - 1,
+                        },
+                    )
+                )
+        return found if measured else None

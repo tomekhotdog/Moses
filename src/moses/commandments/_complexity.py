@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import ast
 import math
+from collections import Counter, defaultdict
+from dataclasses import dataclass
 from typing import Iterator
 
 from ..models import Codebase, FunctionMass
@@ -79,16 +81,22 @@ def def_lines(function: FunctionNode) -> tuple[int, ...]:
 
 
 def function_masses(codebase: Codebase) -> list[FunctionMass]:
-    """The Complexity Tablet's population: one FunctionMass per top-level
-    function or method, with mass CC·√SLOC."""
+    """The Complexity Tablet's population: one FunctionMass per FoldedFunction,
+    with mass CC·√SLOC taken over the function and its folded helpers."""
     masses = []
     for source in codebase.files:
         tree = parse_file(source)
         if tree is None:
             continue
-        for _name, node in top_level_defs(tree):
-            mass = cyclomatic(node) * math.sqrt(sloc(node, source))
-            masses.append(FunctionMass(file=source.relpath, lines=def_lines(node), mass=mass))
+        for group in folded_functions(tree):
+            lines = sum(sloc(node, source) for node in group.members)
+            masses.append(
+                FunctionMass(
+                    file=source.relpath,
+                    lines=tuple(line for node in group.members for line in def_lines(node)),
+                    mass=group.cyclomatic * math.sqrt(lines),
+                )
+            )
     return masses
 
 
@@ -279,3 +287,102 @@ def nesting_depth(function: FunctionNode) -> int:
         return best
 
     return below(function, 0)
+
+
+@dataclass(frozen=True)
+class FoldedFunction:
+    """A function together with the single-use private helpers folded into it.
+    ``members`` starts with the function itself."""
+
+    qualname: str
+    root: FunctionNode
+    members: tuple[FunctionNode, ...]
+    cognitive: int
+    cyclomatic: int
+
+
+def _is_private(name: str) -> bool:
+    return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
+
+
+def _reference(node: ast.AST, owner: str, defs: dict) -> tuple[str, str] | None:
+    """The definition ``node`` refers to, if any: a bare name for a module-level
+    function, ``self.x`` or ``cls.x`` for a method of the class ``owner``."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+        key = ("", node.id)
+    elif (
+        isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id in ("self", "cls")
+    ):
+        key = (owner, node.attr)
+    else:
+        return None
+    return key if key in defs else None
+
+
+def _walk_outside(node: ast.AST, skip: set[int]) -> Iterator[ast.AST]:
+    for child in ast.iter_child_nodes(node):
+        if id(child) in skip:
+            continue
+        yield child
+        yield from _walk_outside(child, skip)
+
+
+def _standalone(qualname: str, node: FunctionNode) -> FoldedFunction:
+    return FoldedFunction(qualname, node, (node,), cognitive(node), cyclomatic(node))
+
+
+def folded_functions(tree: ast.Module) -> list[FoldedFunction]:
+    """Group each top-level function with the private helpers that only it
+    references. Splitting a function into single-use helpers leaves its group's
+    complexity, and its mass, where they were."""
+    named = [(name.rpartition(".")[::2], name, node) for name, node in top_level_defs(tree)]
+    defs = {key: node for key, _name, node in named}  # a redefinition wins
+    references: Counter = Counter()
+    calls: dict = defaultdict(Counter)
+    for key, node in defs.items():
+        for sub in ast.walk(node):
+            target = _reference(sub, key[0], defs)
+            if target is not None and target != key:
+                references[target] += 1
+                calls[key][target] += 1
+    for sub in _walk_outside(tree, {id(node) for node in defs.values()}):
+        target = _reference(sub, "", defs)
+        if target is not None:
+            references[target] += 1
+
+    def helpers_of(key) -> list:
+        return [h for h in calls[key] if _is_private(h[1]) and references[h] == 1]
+
+    folded = {h for key in defs for h in helpers_of(key)}
+
+    def members_of(key, seen: set) -> list:
+        keys = [key]
+        for helper in helpers_of(key):
+            if helper not in seen:
+                seen.add(helper)
+                keys.extend(members_of(helper, seen))
+        return keys
+
+    groups = []
+    for key, name, node in named:
+        if defs[key] is not node:
+            groups.append(_standalone(name, node))  # shadowed by a redefinition
+            continue
+        if key in folded:
+            continue
+        nodes = tuple(defs[k] for k in members_of(key, {key}))
+        groups.append(
+            FoldedFunction(
+                qualname=name,
+                root=node,
+                members=nodes,
+                cognitive=sum(cognitive(n) for n in nodes),
+                cyclomatic=sum(cyclomatic(n) for n in nodes) - (len(nodes) - 1),
+            )
+        )
+    # Private helpers that only reference each other belong to no caller.
+    covered = {id(n) for g in groups for n in g.members}
+    groups.extend(_standalone(name, node) for _key, name, node in named if id(node) not in covered)
+    return groups
