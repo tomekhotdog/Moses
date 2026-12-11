@@ -37,20 +37,44 @@ def _detect(make_codebase, files, config=RuleConfig()):
     return DeepModules().detect(make_codebase(files), config)
 
 
-def test_a_module_of_thin_public_functions_is_flagged_whole(make_codebase):
+def test_a_shallow_module_is_flagged_at_its_public_signatures(make_codebase):
+    # The evidence of a shallow module is its interface: the signatures a
+    # caller must learn. Its body is what the interface fails to hide.
     found = _detect(make_codebase, {"shallow.py": SHALLOW, "deep.py": DEEP})
     assert [(v.reason, v.file, v.line, v.end_line, v.symbol) for v in found] == [
-        ("shallow_module", "shallow.py", 1, 8, "")
+        ("shallow_module", "shallow.py", 1, 1, "get_name"),
+        ("shallow_module", "shallow.py", 4, 4, "get_email"),
+        ("shallow_module", "shallow.py", 7, 7, "get_age"),
     ]
     # 6 statements behind 3 functions and 4 parameters
     assert found[0].detail == {"depth": 0.86, "statements": 6, "surface": 7}
+
+
+def test_a_large_shallow_module_weighs_its_interface_not_its_size(make_codebase):
+    # A 2,000-line facade of wide signatures (httpx's client) must not weigh
+    # 2,000 lines: the share is its signatures over its statements.
+    from moses.tablets import statement_share
+
+    codebase = make_codebase({"shallow.py": SHALLOW})
+    found = DeepModules().detect(codebase, RuleConfig())
+    assert statement_share(found, codebase.files) == pytest.approx(3 / 6)
+
+
+def test_a_one_line_function_is_flagged_at_its_def_not_its_body(make_codebase):
+    source = "def get_name(user): return user.name\ndef get_email(user): return user.email\n"
+    codebase = make_codebase({"a.py": source})
+    found = DeepModules().detect(codebase, RuleConfig())
+    assert [(v.line, v.column) for v in found] == [(1, 0), (2, 0)]
+    from moses.tablets import statement_share
+
+    assert statement_share(found, codebase.files) == pytest.approx(2 / 4)
 
 
 def test_depth_counts_statements_so_layout_cannot_buy_it(make_codebase):
     # The v2 rule divides lines by surface: wrapping every call deepens it.
     wrapped = SHALLOW.replace("user.name", "(\n            user\n            .name\n        )")
     padded = wrapped.replace("def get_email", "# a comment\n    # another\n\n\n    def get_email")
-    assert [v.detail["depth"] for v in _detect(make_codebase, {"a.py": padded, "b.py": DEEP})] == [0.86]
+    assert {v.detail["depth"] for v in _detect(make_codebase, {"a.py": padded, "b.py": DEEP})} == {0.86}
 
 
 def test_private_helpers_and_closures_are_depth_not_surface(make_codebase):

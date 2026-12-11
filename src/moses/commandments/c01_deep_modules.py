@@ -6,7 +6,12 @@ Average across files. Curve: 10·M, saturates at 10 (i.e. score 100 at M ≥ 10)
 
 Score v3 (``detect``) flags the module instead of averaging, reason
 ``shallow_module``: depth = statements of the module / public surface, below
-``depth_budget``. The Span is the module. Against ``evaluate``:
+``depth_budget``. A shallow module is flagged at its evidence, the public
+signatures a caller must learn: one Violation per function on the surface,
+spanning its ``def`` statement. Spanning the module made the share follow the
+module's size (httpx's 2,000-line client, fastapi's 5,000-line
+``applications.py``) and judged a one-file Codebase all or nothing. Against
+``evaluate``:
 
 - size is counted in statements (docstrings aside), not lines, so re-wrapping
   a module or commenting it does not deepen it;
@@ -30,7 +35,16 @@ import ast
 from dataclasses import dataclass
 
 from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, decorator_names, is_private, mean, param_names, parse_file, statement_lines
+from ._ast_helpers import (
+    clamp,
+    decorator_names,
+    def_span,
+    is_private,
+    mean,
+    param_names,
+    parse_file,
+    statement_lines,
+)
 from .base import Commandment
 
 NUMBER = 1
@@ -67,22 +81,30 @@ _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NO_SURFACE = frozenset({"overload", "abstractmethod", "setter", "deleter"})
 
 
-def _public_surface(tree: ast.Module) -> int:
-    """Σ(1 + parameters) over what a caller of the module can reach: public
-    functions, and public methods of public classes. A closure, a private
-    helper and anything inside a private class are implementation; an
-    ``@overload`` signature, an abstract method and a property's setter or
-    deleter add nothing to the surface."""
-    surface = 0
-    pending: list[ast.AST] = [tree]
+def _surface_defs(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
+    """(qualified name, node) of each function a caller of the module can
+    reach: public functions, and public methods of public classes, in source
+    order. A closure, a private helper and anything inside a private class are
+    implementation; an ``@overload`` signature, an abstract method and a
+    property's setter or deleter add nothing to the surface."""
+    found = []
+    pending: list[tuple[ast.AST, str]] = [(tree, "")]
     while pending:
-        node = pending.pop()
+        node, prefix = pending.pop()
         if isinstance(node, _DEFS):
             if not is_private(node.name) and not _NO_SURFACE & set(decorator_names(node)):
-                surface += 1 + len(param_names(node, skip_self=True))
+                found.append((f"{prefix}{node.name}", node))
         elif not (isinstance(node, ast.ClassDef) and is_private(node.name)):
-            pending.extend(child for child in ast.iter_child_nodes(node) if isinstance(child, ast.stmt))
-    return surface
+            if isinstance(node, ast.ClassDef):
+                prefix = f"{prefix}{node.name}."
+            children = [child for child in ast.iter_child_nodes(node) if isinstance(child, ast.stmt)]
+            pending.extend((child, prefix) for child in reversed(children))
+    return found
+
+
+def _public_surface(tree: ast.Module) -> int:
+    """Σ(1 + parameters) over the functions of ``_surface_defs``."""
+    return sum(1 + len(param_names(node, skip_self=True)) for _name, node in _surface_defs(tree))
 
 
 class DeepModules(Commandment):
@@ -141,14 +163,19 @@ class DeepModules(Commandment):
             statements = len(statement_lines(source))
             depth = statements / surface
             if depth < config.depth_budget:
-                found.append(
-                    Violation(
-                        commandment=NUMBER,
-                        reason="shallow_module",
-                        file=source.relpath,
-                        line=1,
-                        end_line=max(1, source.loc),
-                        detail={"depth": round(depth, 2), "statements": statements, "surface": surface},
+                detail = {"depth": round(depth, 2), "statements": statements, "surface": surface}
+                for symbol, node in _surface_defs(tree):
+                    first, last = def_span(node)
+                    found.append(
+                        Violation(
+                            commandment=NUMBER,
+                            reason="shallow_module",
+                            file=source.relpath,
+                            line=first,
+                            end_line=last,
+                            symbol=symbol,
+                            detail=detail,
+                            column=node.col_offset,
+                        )
                     )
-                )
         return found if judged else None
