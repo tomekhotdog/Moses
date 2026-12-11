@@ -1,4 +1,4 @@
-"""Function mass (CC·√SLOC) is what the Complexity Tablet shares out; it has to
+"""Function mass (CC·√statements) is what the Complexity Tablet shares out; it has to
 be computed per function, never keyed by a bare name."""
 
 from __future__ import annotations
@@ -9,7 +9,12 @@ import textwrap
 
 import pytest
 
-from moses.commandments._complexity import cyclomatic, function_masses, top_level_defs
+from moses.commandments._complexity import (
+    cyclomatic,
+    function_masses,
+    statements,
+    top_level_defs,
+)
 
 
 def _fn(source: str):
@@ -117,3 +122,55 @@ def test_a_closure_belongs_to_the_mass_of_the_function_that_holds_it(make_codeba
     })
     (mass,) = function_masses(codebase)
     assert mass.lines == (1, 4)
+
+
+def test_statements_are_the_def_and_everything_under_it_but_docstrings():
+    function = ast.parse(textwrap.dedent(
+        '''
+        def f(xs):
+            """Doc."""
+            total = 0
+            for x in xs:
+                if x:
+                    total += 1
+
+            def inner():
+                """Doc."""
+                return total
+
+            return inner
+        '''
+    )).body[0]
+    # def, total, for, if, +=, def inner, return total, return inner
+    assert statements(function) == 8
+
+
+@pytest.mark.parametrize(
+    "restyled",
+    [
+        """
+        def f(a, b):
+            if a and b:
+                return [a, b]
+            return []
+        """,
+        # the same program with its comments, blank lines and wrapping changed
+        """
+        def f(a,
+              b):
+            # why
+
+            if (a and
+                    b):
+                return [
+                    a,
+                    b,
+                ]
+
+            return []  # nothing
+        """,
+    ],
+)
+def test_mass_does_not_depend_on_layout_or_comments(make_codebase, restyled):
+    (mass,) = function_masses(make_codebase({"a.py": restyled}))
+    assert mass.mass == pytest.approx(3 * math.sqrt(4))

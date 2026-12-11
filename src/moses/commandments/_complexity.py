@@ -7,7 +7,8 @@ Everything is counted on the stdlib ``ast``, per function and never by name:
 - ``cognitive`` follows the SonarSource specification (departures are listed
   on the function);
 - ``nesting_depth`` is the deepest nesting of control structures;
-- ``function_masses`` is the Tablet's population, one FunctionMass each;
+- ``statements`` is a function's size, and ``function_masses`` the Tablet's
+  population: one FunctionMass each, CC·√statements;
 - ``folded_functions`` groups a function with the private helpers used only
   on its behalf, so that splitting it up does not make it look simpler.
 """
@@ -21,7 +22,7 @@ from dataclasses import dataclass
 from typing import Iterator
 
 from ..models import Codebase, FunctionMass
-from ._ast_helpers import FunctionNode, parse_file, sloc
+from ._ast_helpers import FunctionNode, parse_file
 
 _DECISIONS = (
     ast.If,
@@ -87,16 +88,41 @@ def def_lines(function: FunctionNode) -> tuple[int, ...]:
     )
 
 
+def _is_docstring(statement: ast.stmt) -> bool:
+    return (
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )
+
+
+def statements(function: FunctionNode) -> int:
+    """The size of a function in statements: its ``def`` and every statement
+    under it, closures included, docstrings aside. Unlike a count of lines it
+    does not move when the code is re-wrapped or its comments change."""
+    docstrings = {
+        id(node.body[0])
+        for node in ast.walk(function)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        and _is_docstring(node.body[0])
+    }
+    return sum(
+        1
+        for node in ast.walk(function)
+        if isinstance(node, ast.stmt) and id(node) not in docstrings
+    )
+
+
 def function_masses(codebase: Codebase) -> list[FunctionMass]:
     """The Complexity Tablet's population: one FunctionMass per top-level
-    function or method, with mass CC·√SLOC."""
+    function or method, with mass CC·√statements."""
     masses = []
     for source in codebase.files:
         tree = parse_file(source)
         if tree is None:
             continue
         for _name, node in top_level_defs(tree):
-            mass = cyclomatic(node) * math.sqrt(sloc(node, source))
+            mass = cyclomatic(node) * math.sqrt(statements(node))
             masses.append(FunctionMass(file=source.relpath, lines=def_lines(node), mass=mass))
     return masses
 

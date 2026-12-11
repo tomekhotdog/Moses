@@ -9,6 +9,7 @@ import re
 
 import pytest
 
+from evals.validity import checks
 from evals.validity.checks import (
     CheckResult,
     beats_size,
@@ -136,13 +137,20 @@ def test_helper_split_check_fails_without_folding(monkeypatch):
 COMMENTED = TANGLED + "\n\ndef noted(x):\n" + "    # a note\n" * 20 + "    return x\n"
 
 
-def test_reformat_invariance_fails_when_comments_carry_weight(tmp_path):
-    # Twenty comment lines are a large part of `noted`'s mass; without them the
-    # flagged function's share of the file grows.
+def test_comments_and_layout_carry_no_weight(tmp_path):
+    # Function mass counts statements, so twenty comment lines weigh nothing.
     result = reformat_invariance(_corpus(tmp_path, [(COMMENTED, COMMENTED)]))
-    assert result.passed is False, result.summary
+    assert result.passed is True, result.summary
     assert [row[0] for row in result.rows] == ["comments removed", "re-printed from the AST"]
-    assert "2 of 2 files over" in result.rows[0][2]
+
+
+def test_reformat_invariance_fails_when_a_transform_moves_a_share(tmp_path, monkeypatch):
+    # The check must be able to fail: a "transform" that drops the tidy
+    # function leaves only flagged mass.
+    monkeypatch.setattr(checks, "TRANSFORMS", {"half removed": lambda source: TANGLED})
+    result = reformat_invariance(_corpus(tmp_path, [(TANGLED + "\n\n" + TIDY, TANGLED)]))
+    assert result.passed is False, result.summary
+    assert "1 of 2 files over" in result.rows[0][2]
 
 
 def test_reformat_invariance_passes_when_nothing_moves(tmp_path):
