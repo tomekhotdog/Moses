@@ -82,6 +82,21 @@ def _copy_template(state_dir: Path) -> None:
             dst.chmod(0o755)
 
 
+def _exclude_state_dir(worktree: Path, state_dir_name: str) -> None:
+    """Hide the state dir from git, so the harness's own ``git clean -fd`` and
+    ``git add -A`` can neither delete nor commit the campaign ledger."""
+    exclude = Path(_git_ok(["rev-parse", "--git-path", "info/exclude"], worktree))
+    if not exclude.is_absolute():
+        exclude = worktree / exclude
+    entry = f"/{state_dir_name}/"
+    existing = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+    if entry in existing.splitlines():
+        return
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    separator = "" if not existing or existing.endswith("\n") else "\n"
+    exclude.write_text(f"{existing}{separator}{entry}\n", encoding="utf-8")
+
+
 def _score_of(target: Path, target_path: str, deep: bool = False) -> dict:
     """Return a small Verdict snapshot for the audit trail."""
     judged = target / target_path if target_path else target
@@ -175,6 +190,7 @@ def loop_init(
 
     state_dir = worktree / state_dir_name
     _copy_template(state_dir)
+    _exclude_state_dir(worktree, state_dir_name)
 
     baseline = _score_of(worktree, target_path)
     campaign = {

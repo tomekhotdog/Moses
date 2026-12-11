@@ -33,12 +33,6 @@ def inited_repo(tmp_path):
     repo = tmp_path / "proj"
     (repo / "src").mkdir(parents=True)
     (repo / "src" / "m.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
-    # Keep the untracked .moses state dir out of git's way: on the reject path
-    # ralph.sh runs `git clean -fd`, which would otherwise delete the state dir
-    # (known repo issue, worked around here only); and on the accept path
-    # `git add -A` would otherwise commit the state files. `git clean` without
-    # `-x` respects .gitignore, so this entry protects the state dir on both.
-    (repo / ".gitignore").write_text(".moses/\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     # Local identity so ralph.sh's own `git commit` works hermetically.
     subprocess.run(["git", "config", "user.email", "t@t"], cwd=repo, check=True)
@@ -137,3 +131,10 @@ def test_harness_runs_without_moses_on_path(inited_repo, monkeypatch):
     log = (inited_repo / ".moses" / "loop.log").read_text(encoding="utf-8")
     assert "judge produced no verdict" not in log, log
     assert code == 0, log
+
+
+def test_state_dir_is_invisible_to_git(inited_repo):
+    # The harness runs `git clean -fd` on reject and `git add -A` on accept:
+    # the campaign ledger must survive the first and never enter the second.
+    assert _git_out(["status", "--porcelain"], inited_repo) == ""
+    assert (inited_repo / ".moses" / "campaign.json").exists()
