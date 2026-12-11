@@ -101,6 +101,16 @@ def test_source_file_is_test_detection(tmp_path: Path):
     assert not f3.is_test
 
 
+def test_a_conftest_is_a_test_file_wherever_it_lives(tmp_path: Path):
+    # pytest loads conftest.py as part of the tests, even beside the source
+    # (`src/pkg/conftest.py`): judged as source, its fixtures read as an
+    # untested module and its helpers as public surface.
+    conftest = SourceFile(path=tmp_path / "pkg" / "conftest.py", relpath="pkg/conftest.py", text="")
+    config = SourceFile(path=tmp_path / "pkg" / "config.py", relpath="pkg/config.py", text="")  # guard
+    assert conftest.is_test
+    assert not config.is_test
+
+
 def test_config_from_file(tmp_path: Path):
     cfg_file = tmp_path / "moses.yaml"
     cfg_file.write_text("disabled: [11, 13]\nexcludes: ['*.gen.py']\ndeep: true\n")

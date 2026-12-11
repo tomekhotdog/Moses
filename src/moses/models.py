@@ -50,7 +50,7 @@ class SourceFile:
     @property
     def is_test(self) -> bool:
         name = self.path.name
-        if name.startswith("test_") or name.endswith("_test.py"):
+        if name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py":
             return True
         parts = Path(self.relpath).parts
         return "tests" in parts or "test" in parts
