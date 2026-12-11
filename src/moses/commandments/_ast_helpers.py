@@ -9,6 +9,8 @@ is_data_type), plus the small numeric helpers clamp/mean/percentile.
 from __future__ import annotations
 
 import ast
+import re
+import tokenize
 from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Callable, Iterable, Iterator
@@ -16,6 +18,8 @@ from typing import Callable, Iterable, Iterator
 from ..models import Codebase, SourceFile
 
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
+
+_NEWLINES = re.compile(r"\r\n|\r|\n")  # as the parser breaks lines
 
 _UNSET = object()
 
@@ -351,6 +355,29 @@ def def_span(function: FunctionNode) -> tuple[int, int]:
     ``def`` line through the end of its signature. The Span of a smell of the
     signature; the body is not part of it."""
     return _own_lines(function)
+
+
+def class_header_span(cls: ast.ClassDef, source: SourceFile) -> tuple[int, int]:
+    """(first line, last line) of the header of ``cls``: from its first
+    decorator, or its ``class`` line, to the line of the colon that opens its
+    body. The Span of a smell of the class statement, not of its body."""
+    first = min((decorator.lineno for decorator in cls.decorator_list), default=cls.lineno)
+    lines = _NEWLINES.split(source.text)[cls.lineno - 1 :]
+    readline = iter(f"{line}\n" for line in lines).__next__
+    depth = 0
+    try:
+        for token in tokenize.generate_tokens(readline):
+            if token.type != tokenize.OP:
+                continue
+            if token.string in "([{":
+                depth += 1
+            elif token.string in ")]}":
+                depth -= 1
+            elif token.string == ":" and depth == 0:
+                return first, cls.lineno + token.start[0] - 1
+    except (tokenize.TokenError, SyntaxError, StopIteration):
+        pass
+    return first, _own_lines(cls)[1]
 
 
 _OWN_ROOTS = frozenset({"object", "Generic"})

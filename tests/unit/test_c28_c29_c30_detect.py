@@ -5,10 +5,13 @@ module and name: two classes called ``Store`` are two classes."""
 
 from __future__ import annotations
 
-from moses.commandments._ast_helpers import parse_file
+import signal
+
+from moses.commandments._ast_helpers import parse_file, statement_lines
 from moses.commandments.c28_program_to_interfaces import ProgramToInterfaces
 from moses.commandments.c29_composition import Composition
 from moses.commandments.c30_pattern_parsimony import PatternParsimony
+from moses.tablets import statement_share
 
 
 def _run(rule_class, make_codebase, files, **config):
@@ -137,12 +140,63 @@ LAYERS = """
 """
 
 
-def test_a_class_more_than_one_layer_below_the_top_is_flagged_whole(make_codebase):
+def test_a_class_more_than_one_layer_below_the_top_is_flagged_on_its_header(make_codebase):
+    # The evidence is the `class` statement naming its base, not the body:
+    # spanning the class made the share measure the size of deep classes.
     assert _run(Composition, make_codebase, LAYERS) == [
-        ("deep_inheritance", "Leaf", 7, 8, {"depth": 2}),
-        ("deep_inheritance", "Deepest", 10, 11, {"depth": 3}),
+        ("deep_inheritance", "Leaf", 7, 7, {"depth": 2}),
+        ("deep_inheritance", "Deepest", 10, 10, {"depth": 3}),
     ]
     assert [symbol for _r, symbol, *_ in _run(Composition, make_codebase, LAYERS, budget=2.0)] == ["Deepest"]
+
+
+def test_the_header_runs_from_the_first_decorator_to_the_colon(make_codebase):
+    source = LAYERS + """
+    @register
+    @dataclass_like(
+        frozen=True,
+    )
+    class Wrapped(
+        Leaf,
+        metaclass=Meta,
+    ):  # the colon ends the header
+        # a comment before the body
+        \"\"\"A docstring.\"\"\"
+
+        x = 1
+"""
+    found = _run(Composition, make_codebase, source)
+    assert found[-1] == ("deep_inheritance", "Wrapped", 13, 20, {"depth": 3})
+    codebase = make_codebase({"a.py": source})
+    wrapped = [v for v in Composition().detect(codebase, Composition.RuleConfig()) if v.symbol == "Wrapped"]
+    assert statement_share(wrapped, codebase.files) == 1 / len(statement_lines(codebase.files[0]))
+
+
+def test_classes_that_name_each_other_as_bases_do_not_loop(make_codebase):
+    # A cycle of bases is an error at import time, but it is text this rule
+    # must read without walking round it for ever.
+    source = """
+        class A(B):
+            pass
+
+        class B(A):
+            pass
+
+        class D(A):
+            pass
+    """
+
+    def stuck(signum, frame):
+        raise TimeoutError("the walk went round the cycle")
+
+    previous = signal.signal(signal.SIGALRM, stuck)
+    signal.alarm(5)
+    try:
+        found = _run(Composition, make_codebase, source)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+    assert found == [("deep_inheritance", "D", 7, 7, {"depth": 2})]
 
 
 def test_depth_follows_the_class_that_is_meant_not_its_name(make_codebase):

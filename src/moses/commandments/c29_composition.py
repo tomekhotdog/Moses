@@ -5,7 +5,10 @@ whose name isn't defined in this codebase). Curve: 100 − 50·max(0, M − 1).
 
 Score v3 (``detect``) flags the class instead of averaging: ``deep_inheritance``
 for a class more than ``budget`` layers of in-Codebase classes below the top
-of its hierarchy, with the class as its Span and the count as ``depth``.
+of its hierarchy, with the count as ``depth``. The Span is the header of the
+``class`` statement (from its first decorator to the colon before the body):
+the base it names is the evidence; spanning the body made the share measure
+the size of a few deep classes.
 Against ``evaluate``:
 
 - a base is the class its module and name say it is (``ClassIndex``).
@@ -25,7 +28,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, iter_classes, mean
+from ._ast_helpers import clamp, class_header_span, iter_classes, mean
 from ._class_index import ClassIndex, ClassKey
 from .base import Commandment
 
@@ -153,13 +156,14 @@ class Composition(Commandment):
                 continue
             judged = True
             if depth[entry.key] > config.budget:
+                line, end_line = class_header_span(entry.node, entry.source)
                 found.append(
                     Violation(
                         commandment=NUMBER,
                         reason="deep_inheritance",
                         file=entry.source.relpath,
-                        line=entry.node.lineno,
-                        end_line=entry.node.end_lineno or entry.node.lineno,
+                        line=line,
+                        end_line=end_line,
                         symbol=entry.key[1],
                         detail={"depth": depth[entry.key]},
                     )
