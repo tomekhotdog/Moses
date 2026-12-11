@@ -13,7 +13,7 @@ dist/
 # Generated history stratum (built by evals/build_history_stratum.py)
 evals/corpus/projects/moses_*/
 # Virtualenvs
-.venv/
+.venv
 venv/
 # Benchmark checkouts (built by evals/benchmark/build.py)
 evals/benchmark/.cache/

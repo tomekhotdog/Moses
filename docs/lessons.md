@@ -135,24 +135,27 @@ non-obvious things worth remembering.
 - **uv venv creation and sync can hang under a sandbox** that blocks the
   interpreter symlink pointing outside the working directory. Run uv commands
   (venv, sync, run, pytest) with the sandbox disabled.
-- **A venv under `~/Documents` can lose its editable install to the macOS
-  `hidden` flag.** Python ≥ 3.12 `site.py` skips `.pth` files flagged
-  `UF_HIDDEN` (`python -v` prints "Skipping hidden .pth file"), so `moses`
-  fails with `No module named 'moses.cli'` while in-process pytest still passes
-  via `pythonpath`. Something re-applies the flag within seconds of
-  `chflags nohidden` (`~/Documents` is a File Provider domain — the likely
-  source, not proven), so clearing it is not a fix. Work around with
-  `PYTHONPATH=src` and the venv's `bin/` on `PATH`, or keep the venv outside
-  `~/Documents` (`UV_PROJECT_ENVIRONMENT`). Diagnosed 2026-12-11; the earlier
-  "`.pth` without a trailing newline" explanation was probably this defect.
+- **Under `~/Documents`, everything dot-named is flagged `hidden`, and Python
+  skips hidden `.pth` files.** `~/Documents` is a File Provider domain on this
+  machine: within about 20 seconds any dot-named file or directory, and
+  everything inside it, gets `UF_HIDDEN` (probed 2026-12-11: `.x/a.pth` and
+  `x/.a.pth` flagged, `x/a.pth` and `~/.cache/.venv/a.pth` not). Python ≥ 3.12
+  `site.py` skips such `.pth` files (`python -v`: "Skipping hidden .pth
+  file"), so the editable install in `.venv` vanished and `moses` failed with
+  `No module named 'moses.cli'` while in-process pytest passed via
+  `pythonpath`. `chflags nohidden` does not last. Fix applied: the environment
+  lives at `~/.venvs/moses` and `.venv` is a symlink to it (`.gitignore` has
+  `.venv`, not `.venv/`, so the symlink is ignored); `uv run`, `uv sync` and
+  `.venv/bin/moses` all work through the symlink. If the environment is ever
+  recreated in place, move it out again:
+  `mv .venv ~/.venvs/moses && chflags -R nohidden ~/.venvs/moses && ln -s ~/.venvs/moses .venv`.
   Keep `[tool.pytest.ini_options] pythonpath = ["src"]` for test imports.
 - **A branch ref can be left as `refs/heads/main.lock` (seen once, 2026-12-11).**
   After a normal `git commit`, `HEAD` stopped resolving (`git status` listed
   every file as added; `git archive HEAD` exited 128): `.git/refs/heads/main`
   was gone and `main.lock` held the new commit, though git had read the ref
   just after committing. Objects and reflog were intact. Cause not proven; the
-  file carried the same `hidden` flag as the `.pth` files above, so the File
-  Provider on `~/Documents` is the suspect. Recovery: check that no git process
+  File Provider that flags everything under `.git` (see above) is the suspect. Recovery: check that no git process
   is running and that `main.lock` equals the last line of
   `.git/logs/refs/heads/main`, then rename `main.lock` to `main`. Keeping the
   repository outside `~/Documents` would avoid both defects.
