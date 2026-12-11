@@ -353,3 +353,22 @@ def leaves_methods_to_subclasses(cls: ast.ClassDef) -> bool:
         if isinstance(raised, ast.Name) and raised.id == "NotImplementedError":
             return True
     return False
+
+
+def is_closure(function: FunctionInfo) -> bool:
+    """Whether ``function`` is defined inside another function (directly, or
+    in a class defined there): only the function around it calls it, so its
+    signature is nobody else's business."""
+    nested = getattr(function.file, "_moses_closures", None)
+    if nested is None:
+        nested = set()
+        tree = parse_file(function.file)
+        pending: list[tuple[ast.AST, bool]] = [(tree, False)] if tree is not None else []
+        while pending:
+            node, inside = pending.pop()
+            is_function = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            if is_function and inside:
+                nested.add(id(node))
+            pending.extend((child, inside or is_function) for child in ast.iter_child_nodes(node))
+        function.file._moses_closures = nested  # type: ignore[attr-defined]
+    return id(function.node) in nested

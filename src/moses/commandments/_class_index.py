@@ -279,6 +279,21 @@ class ClassIndex:
             level = [above for base in fresh for above in self.bases(base)]
         return found
 
+    def overrides(self, source: SourceFile, qualname: str) -> bool:
+        """Whether the method ``qualname`` of ``source`` redefines a method
+        that a class of the Codebase above its own class defines: its
+        signature was chosen there."""
+        owner, _, name = qualname.rpartition(".")
+        key = self.defined(source, owner) if owner else None
+        if key is None:
+            return False
+        return any(
+            isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)) and member.name == name
+            for above in self.ancestors(key)
+            if (entry := self.get(above)) is not None
+            for member in entry.node.body
+        )
+
     def subclasses(self, key: ClassKey) -> list[ClassKey]:
         """The classes of the Codebase that name ``key`` as a base."""
         return list(self._subclasses.get(key, ()))

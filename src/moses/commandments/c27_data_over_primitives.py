@@ -6,6 +6,23 @@ a weak type (Literal) = 0.5, a Primitive (str/int/.../Any/bare container) = 0.0.
 Containers score by their type arguments: list[X] -> score(X); dict[K, V] ->
 min(score(K), score(V)); Optional[X] -> score(X). The Metric is the mean across
 qualifying slots — the Domain Surface Ratio. Curve: 100 * DSR / TARGET_RATIO.
+
+Score v3 (``detect``) flags the signature instead of averaging, over the
+public functions ``evaluate`` scores (not private, not dunders, not property
+accessors), closures aside (only the function around one calls it):
+
+- ``untyped_signature``: a parameter has no annotation (``self``/``cls``,
+  ``*args`` and ``**kwargs`` aside), detail ``parameters``;
+- ``primitive_signature``: every parameter is annotated and the mean score of
+  the function's Slots is below ``violation_threshold``, detail
+  ``domain_score`` and ``worst_type``. The Slots are those ``evaluate``
+  scores: annotated parameters, and the return unless it should be primitive
+  (``-> None``, ``is_x -> bool``, ``count -> int``).
+
+The Span is the ``def`` statement: the function is not long or tangled
+because of what its parameters are called. ``None`` when the Codebase has no
+annotated Slot at all (``evaluate``'s gate): a repository that never adopted
+annotations is not judged on them.
 """
 
 from __future__ import annotations
@@ -13,8 +30,19 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp, is_dunder, is_private, iter_classes, iter_functions, mean, parse_file
+from ..models import CommandmentResult, Violation
+from ._ast_helpers import (
+    FunctionInfo,
+    clamp,
+    def_span,
+    is_closure,
+    is_dunder,
+    is_private,
+    iter_classes,
+    iter_functions,
+    mean,
+    parse_file,
+)
 from .base import Commandment
 
 NUMBER = 27
@@ -290,3 +318,76 @@ class DataOverPrimitives(Commandment):
             },
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        found = []
+        annotated = False
+        for f in iter_functions(codebase):
+            if f.file.is_test or is_dunder(f.name) or is_private(f.name):
+                continue
+            if _is_property_or_setter(f.node):
+                continue
+            slots = _signature_slots(f)
+            annotated = annotated or bool(slots)
+            if is_closure(f):
+                continue
+            violation = _signature_violation(f, slots, config)
+            if violation is not None:
+                found.append(violation)
+        annotated = annotated or any(
+            isinstance(statement, ast.AnnAssign)
+            and isinstance(statement.target, ast.Name)
+            and not is_private(statement.target.id)
+            and not is_dunder(statement.target.id)
+            for _source, cls in iter_classes(codebase)
+            if not is_private(cls.name)
+            for statement in cls.body
+        )
+        return sorted(found, key=lambda v: (v.file, v.line)) if annotated else None
+
+
+def _signature_slots(f: FunctionInfo) -> list[ast.expr]:
+    """The annotations ``evaluate`` scores for ``f``: annotated parameters,
+    then the return unless it should be primitive. The return is last, so it
+    wins a tie for the worst type, as in ``evaluate``."""
+    slots = [annotation for annotation in _param_annotations(f.node) if annotation is not None]
+    if f.node.returns is not None and not _exempt_return(f.name, f.node.returns):
+        slots.append(f.node.returns)
+    return slots
+
+
+def _unannotated_parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+    args = node.args
+    named = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+    if named and named[0].arg in ("self", "cls"):
+        named = named[1:]
+    return [arg.arg for arg in named if arg.annotation is None]
+
+
+def _signature_violation(f: FunctionInfo, slots: list[ast.expr], config: RuleConfig) -> Violation | None:
+    line, end_line = def_span(f.node)
+    untyped = _unannotated_parameters(f.node)
+    if untyped:
+        reason, detail = "untyped_signature", {"parameters": untyped}
+    elif slots:
+        scores = [classify_annotation(slot) for slot in slots]
+        score = mean(scores)
+        if score >= config.violation_threshold:
+            return None
+        # The first worst parameter, unless the return is as bad (``evaluate``).
+        worst = min(range(len(scores)), key=lambda i: (scores[i], i))
+        if slots[-1] is f.node.returns and scores[-1] <= scores[worst]:
+            worst = len(scores) - 1
+        reason = "primitive_signature"
+        detail = {"domain_score": round(score, 2), "worst_type": ast.unparse(slots[worst])}
+    else:
+        return None
+    return Violation(
+        commandment=NUMBER,
+        reason=reason,
+        file=f.file.relpath,
+        line=line,
+        end_line=end_line,
+        symbol=f.qualname or f.name,
+        detail=detail,
+    )

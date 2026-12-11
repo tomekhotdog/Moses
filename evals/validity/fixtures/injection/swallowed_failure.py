@@ -1,6 +1,6 @@
-def record_total(ledger, lines: list[Line], tax_rate: float) -> None:
+def record_total(ledger: "Ledger", lines: list[Line]) -> None:
     """Write the order total to the ledger."""
     try:
-        ledger.write(order_total(lines, tax_rate))
+        ledger.write(order_total(lines, ledger.tax_rate))
     except Exception:
         pass
