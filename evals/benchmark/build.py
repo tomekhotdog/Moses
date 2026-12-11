@@ -3,21 +3,27 @@
     python -m evals.benchmark.build [--only name,name]
 
 Writes ``evals/benchmark/metrics.json`` (raw FlaggedShares per repository) and
-``src/moses/data/benchmark.json`` (the quantile table Normalisation reads).
+``src/moses/data/benchmark.json`` (the quantile table Normalisation reads,
+signed with the detectors that produced it).
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
+import hashlib
 import json
 import re
 import subprocess
 import tomllib
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
+import moses
 from moses import __version__
+from moses.commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
 from moses.config import Config
 from moses.engine import run
 
@@ -100,6 +106,8 @@ def measure(repo: Repo, checkout: Path) -> dict:
         "name": repo.name,
         "sha": repo.sha,
         "kind": repo.kind,
+        "stars": repo.stars,
+        "signature": _detectors_digest(),
         "non_blank_loc": verdict.overview["non_blank_loc"],
         "tablets": {
             tablet.name: round(tablet.flagged_share, 6)
@@ -132,13 +140,90 @@ def quantiles(values: list[float], count: int = QUANTILE_COUNT) -> list[float]:
     return result
 
 
+MOSES_SOURCE = Path(moses.__file__).parent
+SIGNED_SOURCES = ("commandments/*.py", "tablets.py")
+
+
+def code_digest(text: str) -> str:
+    """A digest of what Python code does: its syntax tree, so that comments
+    and layout do not count as a change."""
+    return hashlib.sha256(ast.dump(ast.parse(text)).encode("utf-8")).hexdigest()
+
+
+def _plain(value):
+    """A RuleConfig value as JSON writes it: a set in order."""
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
+    return list(value) if isinstance(value, tuple) else value
+
+
+def detector_signature(root: Path = MOSES_SOURCE) -> dict:
+    """What the Benchmark's FlaggedShares depend on: the code of every
+    detector, its helpers and the Tablets, and every RuleConfig default."""
+    sources = {
+        path.relative_to(root).as_posix(): code_digest(path.read_text(encoding="utf-8"))
+        for pattern in SIGNED_SOURCES
+        for path in sorted(root.glob(pattern))
+    }
+    defaults = {
+        str(c.number): {key: _plain(value) for key, value in asdict(c.RuleConfig()).items()}
+        for c in sorted((*ALL_COMMANDMENTS, *PREVIEW_COMMANDMENTS), key=lambda c: c.number)
+    }
+    return {"sources": sources, "defaults": defaults}
+
+
+def signature_digest(signature: dict) -> str:
+    return hashlib.sha256(json.dumps(signature, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _source_named(path: str, change: str) -> str:
+    """``#11 source changed (commandments/c11_small_functions.py)``: a
+    detector's file is named by its rule, any other file by its path."""
+    rule = re.fullmatch(r"commandments/c(\d+)_\w+\.py", path)
+    return f"#{int(rule.group(1))} source {change} ({path})" if rule else f"{path} source {change}"
+
+
+def stale_parts(recorded: dict | None, current: dict) -> list[str]:
+    """What changed between the signature a table was built with and
+    ``current``, each part named by its rule: empty when nothing did."""
+    if not recorded:
+        return ["the table records no signature"]
+    parts = []
+    old, new = recorded["sources"], current["sources"]
+    for path in sorted(old.keys() | new.keys()):
+        if old.get(path) == new.get(path):
+            continue
+        change = "added" if path not in old else "removed" if path not in new else "changed"
+        parts.append(_source_named(path, change))
+    old, new = recorded["defaults"], current["defaults"]
+    for number in sorted(old.keys() | new.keys(), key=int):
+        fields_old, fields_new = old.get(number, {}), new.get(number, {})
+        for field in sorted(fields_old.keys() | fields_new.keys()):
+            before, after = fields_old.get(field, "unset"), fields_new.get(field, "unset")
+            if before != after:
+                parts.append(f"#{number} default {field}: {before} -> {after}")
+    return parts
+
+
+@lru_cache(maxsize=1)
+def _detectors_digest() -> str:
+    return signature_digest(detector_signature())
+
+
 def _name(entry: dict) -> str:
     return entry["name"]
 
 
-def build_table(metrics: list[dict]) -> dict:
+def build_table(metrics: list[dict], signature: dict | None = None) -> dict:
     """The shipped table: which commits were judged, by which Moses, and the
-    quantiles of their FlaggedShares."""
+    quantiles of their FlaggedShares. With ``signature``, the table is signed
+    with the detectors that judged every repository, and refused when any was
+    judged by others."""
+    if signature is not None:
+        digest = signature_digest(signature)
+        others = [entry["name"] for entry in metrics if entry.get("signature") != digest]
+        if others:
+            raise ValueError(f"judged by other detectors than the signature's: {', '.join(others)}")
     tablets: dict[str, list[float]] = defaultdict(list)
     commandments: dict[str, list[float]] = defaultdict(list)
     for entry in metrics:
@@ -146,7 +231,7 @@ def build_table(metrics: list[dict]) -> dict:
             tablets[name].append(share)
         for number, share in entry["commandments"].items():
             commandments[number].append(share)
-    return {
+    table = {
         "provisional": True,
         "moses_version": __version__,
         "repositories": {entry["name"]: entry["sha"] for entry in sorted(metrics, key=_name)},
@@ -156,6 +241,9 @@ def build_table(metrics: list[dict]) -> dict:
             for number, values in sorted(commandments.items(), key=lambda item: int(item[0]))
         },
     }
+    if signature is not None:
+        table["signature"] = signature
+    return table
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -173,7 +261,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{repo.name}: {entry['tablets']}", flush=True)
         metrics.append(entry)
     METRICS_FILE.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
-    SHIPPED_TABLE.write_text(json.dumps(build_table(metrics), indent=2) + "\n", encoding="utf-8")
+    table = build_table(metrics, detector_signature())
+    SHIPPED_TABLE.write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {METRICS_FILE} and {SHIPPED_TABLE}")
 
 

@@ -1,0 +1,60 @@
+"""The Benchmark's quantiles hold only for the detectors that produced them.
+The shipped table signs those detectors; a detector or a default changed
+since then must fail here, by name, until the Benchmark is rebuilt."""
+
+from __future__ import annotations
+
+import copy
+
+from evals.benchmark.build import code_digest, detector_signature, stale_parts
+
+
+def test_a_changed_detector_is_named_by_its_rule():
+    recorded = detector_signature()
+    current = copy.deepcopy(recorded)
+    current["sources"]["commandments/c11_small_functions.py"] = "0" * 64
+    current["sources"]["tablets.py"] = "0" * 64
+    assert stale_parts(recorded, current) == [
+        "#11 source changed (commandments/c11_small_functions.py)",
+        "tablets.py source changed",
+    ]
+
+
+def test_a_changed_default_is_named_with_both_values():
+    # A Budget moved without a rebuild is the change this guards against most:
+    # every FlaggedShare of the Benchmark was measured at the old value.
+    recorded = detector_signature()
+    current = copy.deepcopy(recorded)
+    current["defaults"]["11"]["statement_budget"] = 30
+    assert stale_parts(recorded, current) == ["#11 default statement_budget: 25 -> 30"]
+
+
+def test_a_new_or_removed_detector_is_named():
+    recorded = detector_signature()
+    current = copy.deepcopy(recorded)
+    current["sources"]["commandments/c35_new.py"] = current["sources"].pop(
+        "commandments/c34_comments.py"
+    )
+    assert stale_parts(recorded, current) == [
+        "#34 source removed (commandments/c34_comments.py)",
+        "#35 source added (commandments/c35_new.py)",
+    ]
+
+
+def test_a_table_without_a_signature_is_stale():
+    assert stale_parts(None, detector_signature()) == ["the table records no signature"]
+
+
+def test_comments_and_layout_are_not_a_change_but_code_is():
+    # Rebuilding takes the better part of an hour; re-wrapping a detector or
+    # rewording its comments changes nothing it measures.
+    assert code_digest("x = f(a,\n      b)  # why\n") == code_digest("x = f(a, b)\n")
+    assert code_digest("x = f(a, b)\n") != code_digest("x = f(b, a)\n")
+
+
+def test_the_signature_covers_every_detector_and_every_default():
+    signature = detector_signature()
+    assert "tablets.py" in signature["sources"]
+    assert "commandments/_complexity.py" in signature["sources"]  # shared helpers measure too
+    assert signature["defaults"]["25"]["allowed"] == [-1, 0, 1]  # a set, written in order
+    assert {"32", "33", "34"} <= set(signature["defaults"])  # preview rules are judged too

@@ -18,10 +18,12 @@ from evals.benchmark.build import (
     STAR_TIERS,
     Repo,
     build_table,
+    detector_signature,
     fetch,
     load_repos,
     measure,
     quantiles,
+    signature_digest,
 )
 from moses import normalisation, tablets
 from moses.config import Config
@@ -238,7 +240,8 @@ def test_the_shipped_benchmark_is_the_one_the_recorded_metrics_give():
     # The table is generated: editing it by hand, or rebuilding one file and
     # not the other, would move every score without a trace.
     shipped = json.loads(SHIPPED_TABLE.read_text(encoding="utf-8"))
-    assert shipped == build_table(json.loads(METRICS_FILE.read_text(encoding="utf-8")))
+    metrics = json.loads(METRICS_FILE.read_text(encoding="utf-8"))
+    assert shipped == build_table(metrics, shipped.get("signature"))
     assert Benchmark.from_table(shipped) == load_benchmark()
     complexity = load_benchmark().tablet("Complexity")
     assert len(complexity) == 21 and list(complexity) == sorted(complexity)
@@ -294,3 +297,17 @@ def test_a_benchmark_cannot_be_changed_by_a_caller():
     with pytest.raises(TypeError):
         benchmark.tablets["Complexity"] = ()
     assert benchmark.tablet("Unknown") == () and benchmark.commandment(99) == ()
+
+
+def test_a_table_is_built_only_from_metrics_judged_by_its_detectors():
+    # Quantiles mixing two versions of a detector would be neither's.
+    signature = detector_signature()
+    current = signature_digest(signature)
+    metrics = [
+        {"name": "a", "sha": "1" * 40, "signature": current, "tablets": {"Complexity": 0.2}, "commandments": {}},
+        {"name": "b", "sha": "2" * 40, "signature": "0" * 64, "tablets": {"Complexity": 0.4}, "commandments": {}},
+    ]
+    with pytest.raises(ValueError, match="b"):
+        build_table(metrics, signature)
+    table = build_table(metrics[:1], signature)
+    assert table["signature"] == signature
