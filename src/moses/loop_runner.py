@@ -85,7 +85,11 @@ def _copy_template(state_dir: Path) -> None:
 
 def _exclude_state_dir(worktree: Path, state_dir_name: str) -> None:
     """Hide the state dir from git, so the harness's own ``git clean -fd`` and
-    ``git add -A`` can neither delete nor commit the campaign ledger."""
+    ``git add -A`` can neither delete nor commit the campaign ledger.
+
+    The entry goes in the repository's ``info/exclude``: it touches no tracked
+    file, applies to every worktree of the repository, and is left in place.
+    """
     exclude = Path(_git_ok(["rev-parse", "--git-path", "info/exclude"], worktree))
     if not exclude.is_absolute():
         exclude = worktree / exclude
@@ -94,12 +98,15 @@ def _exclude_state_dir(worktree: Path, state_dir_name: str) -> None:
     prefix = _git_ok(["rev-parse", "--show-prefix"], worktree)
     literal = re.sub(r"([\\\[*?])", r"\\\1", f"{prefix}{state_dir_name}")
     entry = f"/{literal}/"
-    existing = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
-    if entry in existing.splitlines():
-        return
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    separator = "" if not existing or existing.endswith("\n") else "\n"
-    exclude.write_text(f"{existing}{separator}{entry}\n", encoding="utf-8")
+    try:
+        existing = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+        if entry in existing.splitlines():
+            return
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        separator = "" if not existing or existing.endswith("\n") else "\n"
+        exclude.write_text(f"{existing}{separator}{entry}\n", encoding="utf-8")
+    except OSError as error:
+        raise LoopError(f"cannot hide {state_dir_name}/ from git: {error}") from error
 
 
 def _score_of(target: Path, target_path: str, deep: bool = False) -> dict:
@@ -194,8 +201,8 @@ def loop_init(
         _git_ok(["worktree", "add", "-b", branch, str(worktree), base_ref], target)
 
     state_dir = worktree / state_dir_name
-    _copy_template(state_dir)
     _exclude_state_dir(worktree, state_dir_name)
+    _copy_template(state_dir)
 
     baseline = _score_of(worktree, target_path)
     campaign = {

@@ -166,3 +166,12 @@ def test_state_dir_is_hidden_under_a_path_git_would_read_as_a_pattern(temp_repo)
         ["git", "status", "--porcelain"], cwd=temp_repo, check=True, capture_output=True, text=True
     )
     assert status.stdout == ""
+
+
+def test_initialising_twice_excludes_the_state_dir_once(temp_repo):
+    exclude = temp_repo / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    exclude.write_text("*.log", encoding="utf-8")  # no trailing newline
+    loop_init(target=temp_repo, in_place=True, target_path="src/")
+    loop_init(target=temp_repo, in_place=True, target_path="src/")
+    assert exclude.read_text(encoding="utf-8") == "*.log\n/.moses/\n"
