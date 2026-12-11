@@ -211,9 +211,12 @@ def test_c26_detect_a_test_without_an_assertion_is_still_flagged(codebase_from_f
     # CLOSED: importing a module is not testing it when the test asserts nothing.
     lazy = IMPORT_EVERYTHING.replace("assert True", "mod.business_logic(order=None)")
     cb = codebase_from_files({"mod.py": UNTESTED_SOURCE, "other.py": UNTESTED_SOURCE, "test_mod.py": lazy})
-    assert [(v.reason, v.symbol) for v in TestHealth().detect(cb, C26Config())] == [
-        ("no_assertions", "test_imports")
+    assert sorted((v.reason, v.file) for v in TestHealth().detect(cb, C26Config())) == [
+        ("no_assertions", "test_mod.py"),
+        ("untested_module", "mod.py"),
+        ("untested_module", "other.py"),
     ]
+    assert _tests_tablet(cb).flagged_share == 1.0  # it tests nothing
 
 
 def test_c26_detect_deleting_the_tests_drives_the_tablet_to_zero(codebase_from_files):

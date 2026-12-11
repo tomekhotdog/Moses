@@ -293,14 +293,17 @@ def _handed_on(module: str, listed, modules: dict) -> dict[str, str]:
     return names
 
 
-def _tested(modules: dict, imports: dict) -> set[str]:
+def _tested(modules: dict, imports: dict, idle: set[str]) -> set[str]:
     """The modules the test files import, directly or by one hop of
-    re-export through a package's ``__init__``."""
+    re-export through a package's ``__init__``. A test file in ``idle`` has
+    tests and none of them asserts: it runs what it imports but checks
+    nothing, so its imports speak for nothing. A test file without tests
+    (``conftest.py``, helpers) serves the tests that use it, and counts."""
     known = set(modules)
     tested: set[str] = set()
     taken: set[tuple[str, str]] = set()
     for name, source in modules.items():
-        tree = parse_file(source) if source.is_test else None
+        tree = parse_file(source) if source.is_test and source.relpath not in idle else None
         if tree is not None:
             reached, names = _imported_names(name, source, tree, imports[name], known)
             tested |= reached
@@ -323,10 +326,18 @@ def _assertion_free(tests, trees) -> list[Violation]:
     ]
 
 
-def _untested_modules(codebase, has_tests: bool) -> list[Violation]:
-    """Source modules no test imports. Without a single test, every one."""
+def _idle_files(tests, lazy: list[Violation]) -> set[str]:
+    """Test files that have tests, none of which asserts."""
+    idle = {(v.file, v.symbol) for v in lazy}
+    with_tests = {source.relpath for source, _symbol, _node in tests}
+    asserting = {source.relpath for source, symbol, _node in tests if (source.relpath, symbol) not in idle}
+    return with_tests - asserting
+
+
+def _untested_modules(codebase, has_tests: bool, idle: set[str]) -> list[Violation]:
+    """Source modules no asserting test imports. Without a single test, every one."""
     modules = rooted_modules(codebase)
-    tested = _tested(modules, rooted_imports(codebase)) if has_tests else set()
+    tested = _tested(modules, rooted_imports(codebase), idle) if has_tests else set()
     found = []
     for name, source in modules.items():
         statements = statement_lines(source) if not source.is_test else []
@@ -412,5 +423,6 @@ class TestHealth(Commandment):
             if source.relpath in trees
             for symbol, node in _tests_of(trees[source.relpath])
         ]
-        found = _assertion_free(tests, trees.values()) + _untested_modules(codebase, bool(tests))
+        lazy = _assertion_free(tests, trees.values())
+        found = lazy + _untested_modules(codebase, bool(tests), _idle_files(tests, lazy))
         return sorted(found, key=lambda v: (v.file, v.line))

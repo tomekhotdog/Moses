@@ -248,24 +248,54 @@ def test_a_test_file_without_a_test_does_not_make_a_codebase_tested(make_codebas
     assert sorted(v.file for v in found) == ["pkg/__init__.py", "pkg/a.py"]
 
 
-def test_a_tests_only_codebase_is_measured_on_its_tests(make_codebase):
+def test_a_tests_only_codebase_has_nothing_to_test(make_codebase):
+    # The Tablet judges source code no test speaks for; with no source there is
+    # none. A lazy test is still reported.
     codebase = make_codebase({
         "tests/test_a.py": "def test_good():\n    assert 1 + 1 == 2\n\ndef test_lazy():\n    print(1)\n",
     })
     found = TestHealth().detect(codebase, RuleConfig())
     assert [(v.reason, v.symbol) for v in found] == [("no_assertions", "test_lazy")]
-    tablet = _tests_tablet(codebase)
-    assert tablet.status == "measured" and tablet.flagged_share == pytest.approx(2 / 4)
+    assert _tests_tablet(codebase).flagged_share is None
 
 
-def test_the_population_is_every_statement_tests_included(make_codebase):
-    # Writing tests both clears modules and grows the population.
-    codebase = make_codebase({
+def test_the_population_is_the_source_so_tests_cannot_dilute_it(make_codebase):
+    # fastapi has 15 of 47 modules untested, but 85% of its statements are
+    # tests: counted in the population, they made it read 0.006. More tests of
+    # a module already tested must not make an untested one weigh less.
+    files = {
         "a.py": TWO_FUNCTIONS,  # 4 statements, tested
         "b.py": TWO_FUNCTIONS,  # 4 statements, untested
-        "tests/test_a.py": TESTED_A.replace("pkg.a", "a"),  # 3 statements
+        "tests/test_a.py": TESTED_A.replace("pkg.a", "a"),
+    }
+    assert _tests_tablet(make_codebase(files)).flagged_share == pytest.approx(4 / 8)
+    many = "".join(f"def test_add_{i}():\n    assert add({i}, 1) == {i + 1}\n\n" for i in range(50))
+    files["tests/test_more.py"] = "from a import add\n\n" + many
+    assert _tests_tablet(make_codebase(files)).flagged_share == pytest.approx(4 / 8)
+
+
+def test_a_test_file_whose_tests_assert_nothing_tests_nothing(make_codebase):
+    # Importing a module in a test that asserts nothing runs it, but checks
+    # nothing about it.
+    lazy = "from a import add\n\ndef test_add():\n    add(1, 2)\n"
+    found = _untested(make_codebase, {
+        "a.py": TWO_FUNCTIONS,
+        "b.py": TWO_FUNCTIONS,
+        "tests/test_a.py": lazy,
+        "tests/test_b.py": "from b import add\n\ndef test_add():\n    assert add(1, 2) == 3\n",
     })
-    assert _tests_tablet(codebase).flagged_share == pytest.approx(4 / 11)
+    assert found == ["a.py"]
+
+
+def test_a_conftest_without_tests_still_speaks_for_its_imports(make_codebase):
+    # Services import the application in conftest fixtures; the tests that use
+    # the fixtures assert.
+    assert _untested(make_codebase, {
+        "app.py": TWO_FUNCTIONS,
+        "other.py": TWO_FUNCTIONS,
+        "tests/conftest.py": "import pytest\nfrom app import add\n\n@pytest.fixture\ndef adder():\n    return add\n",
+        "tests/test_app.py": "def test_add(adder):\n    assert adder(1, 2) == 3\n",
+    }) == ["other.py"]
 
 
 def test_an_empty_codebase_is_not_measured(make_codebase):

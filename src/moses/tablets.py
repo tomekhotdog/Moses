@@ -146,17 +146,22 @@ def _run_detector(commandment, view: Codebase, config) -> tuple[str, list[Violat
     return "measured", list(found), ""
 
 
-def _share(tablet: Tablet, violations: list[Violation], view: Codebase, masses) -> float | None:
+def _share(tablet: Tablet, violations: list[Violation], population: Codebase, masses) -> float | None:
+    """Every Tablet's population is the source code, the Tests Tablet's too:
+    it asks how much of the source no asserting test speaks for, so writing
+    more tests of what is tested cannot make the untested weigh less.
+    Violations in test files (a test that asserts nothing) are reported and
+    weigh nothing."""
     if tablet.by_mass:
         return mass_share(violations, masses)
-    return statement_share(violations, view.files)
+    return statement_share(violations, population.files)
 
 
 def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[Violation]]:
     """Run every migrated, enabled Commandment and score its Tablet.
 
     Source Tablets see the Codebase without its test files; the Tests Tablet
-    sees all of it. A Tablet with no migrated Commandment is omitted. A
+    sees all of it, and like every Tablet is shared over the source. A Tablet with no migrated Commandment is omitted. A
     Commandment that raises is reported on its row and left out of the share;
     a Tablet none of whose Commandments could run is itself an ``error``.
     """
@@ -177,7 +182,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
             status, found, error = _run_detector(commandment, view, config)
             if status == "unmigrated":
                 continue
-            share = _share(tablet, found, view, masses) if status == "measured" else None
+            share = _share(tablet, found, source, masses) if status == "measured" else None
             row = {
                 "number": number,
                 "status": status,
@@ -198,7 +203,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
         if "measured" not in statuses and "error" in statuses:
             result.status = "error"
         if "measured" in statuses:
-            share = _share(tablet, found_here, view, masses)
+            share = _share(tablet, found_here, source, masses)
             if share is not None:
                 result.status = "measured"
                 result.flagged_share = share
