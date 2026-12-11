@@ -54,3 +54,52 @@ def test_nothing_to_look_at_is_not_measured(make_codebase):
     codebase = make_codebase({"a.py": "X = 1\n"})
     assert FewParameters().detect(codebase, FewParameters.RuleConfig()) is None
     assert ShallowNesting().detect(codebase, ShallowNesting.RuleConfig()) is None
+
+
+def test_every_kind_of_parameter_counts_and_methods_are_named_by_class(make_codebase):
+    codebase = make_codebase({
+        "a.py": """
+            class K:
+                @classmethod
+                def build(cls, a, *, b, c, d):
+                    return a
+
+            async def spread(a, *args, b=1, **kwargs):
+                return a
+        """,
+    })
+    found = FewParameters().detect(codebase, FewParameters.RuleConfig())
+    assert [(v.symbol, v.detail) for v in found] == [
+        ("K.build", {"params": 4}),
+        ("spread", {"params": 4}),
+    ]
+
+
+def test_the_thresholds_are_configurable(make_codebase):
+    codebase = make_codebase({
+        "a.py": """
+            def three(a, b, c):
+                for x in a:
+                    if x:
+                        return x
+        """,
+    })
+    assert FewParameters().detect(codebase, FewParameters.RuleConfig(violation_threshold=3))
+    assert ShallowNesting().detect(codebase, ShallowNesting.RuleConfig(violation_threshold=2))
+
+
+def test_a_wide_closure_is_flagged_on_its_own_span(make_codebase):
+    # The Tablet attributes it to the holder through the closure's def line.
+    codebase = make_codebase({
+        "a.py": """
+            def holder():
+                x = 1
+
+                def inner(a, b, c, d):
+                    return a
+
+                return inner
+        """,
+    })
+    found = FewParameters().detect(codebase, FewParameters.RuleConfig())
+    assert [(v.symbol, v.line, v.end_line) for v in found] == [("holder.inner", 4, 5)]
