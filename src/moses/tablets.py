@@ -86,17 +86,20 @@ def mass_share(violations: Iterable[Violation], masses: Sequence[FunctionMass]) 
     return flagged / total
 
 
-def _run_detector(commandment, view: Codebase, config) -> tuple[str, list[Violation]]:
-    rule_config = config.commandments.config_for(commandment.number) or commandment.RuleConfig()
+def _run_detector(commandment, view: Codebase, config) -> tuple[str, list[Violation], str]:
+    """(status, Violations, error text) for one Commandment."""
+    rule_config = config.commandments.config_for(commandment.number)
+    if rule_config is None:
+        rule_config = commandment.RuleConfig()
     try:
         found = commandment.detect(view, rule_config)
-    except Exception:  # noqa: BLE001 - one bad rule must not crash the run
-        return "error", []
+    except Exception as exc:  # noqa: BLE001 - one bad rule must not crash the run
+        return "error", [], f"{type(exc).__name__}: {exc}"
     if found is UNMIGRATED:
-        return "unmigrated", []
+        return "unmigrated", [], ""
     if found is None:
-        return "not_measured", []
-    return "measured", list(found)
+        return "not_measured", [], ""
+    return "measured", list(found), ""
 
 
 def _share(tablet: Tablet, violations: list[Violation], view: Codebase, masses) -> float | None:
@@ -109,7 +112,8 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
     """Run every migrated, enabled Commandment and score its Tablet.
 
     Source Tablets see the Codebase without its test files; the Tests Tablet
-    sees all of it. A Tablet with no migrated Commandment is omitted.
+    sees all of it. A Tablet with no migrated Commandment is omitted. A
+    Commandment that raises is reported on its row and left out of the share.
     """
     source = codebase.without_tests()
     by_number = {c.number: c for c in ALL_COMMANDMENTS}
@@ -124,18 +128,19 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
             commandment = by_number.get(number)
             if commandment is None or not config.is_enabled(number):
                 continue
-            status, found = _run_detector(commandment, view, config)
+            status, found, error = _run_detector(commandment, view, config)
             if status == "unmigrated":
                 continue
             share = _share(tablet, found, view, masses) if status == "measured" else None
-            rows.append(
-                {
-                    "number": number,
-                    "status": status,
-                    "flagged_share": None if share is None else round(share, 4),
-                    "violation_count": len(found),
-                }
-            )
+            row = {
+                "number": number,
+                "status": status,
+                "flagged_share": None if share is None else round(share, 4),
+                "violation_count": len(found),
+            }
+            if error:
+                row["error"] = error
+            rows.append(row)
             found_here.extend(found)
         if not rows:
             continue

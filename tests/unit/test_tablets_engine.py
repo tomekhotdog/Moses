@@ -69,6 +69,11 @@ def test_a_raising_detector_is_isolated(tmp_path, monkeypatch):
     verdict = run(_write(tmp_path, {"pkg/a.py": LONG}))
     rows = {c["number"]: c for t in verdict.tablets for c in t.commandments}
     assert rows[11]["status"] == "error"
+    assert rows[11]["error"] == "RuntimeError: boom"
+    assert _complexity(verdict).status == "not_measured"
+    out = io.StringIO()
+    render_terminal(verdict, Console(file=out, width=120))
+    assert "#11 (error)" in out.getvalue()
 
 
 def test_terminal_report_shows_the_tablet(tmp_path):

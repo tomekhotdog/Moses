@@ -77,7 +77,10 @@ def render_terminal(verdict: Verdict, console: Console | None = None) -> None:
         for t in verdict.tablets:
             flagged = "—" if t.flagged_share is None else f"{100 * t.flagged_share:.1f}%"
             score = "—" if t.score is None else f"{t.score:.1f}"
-            rules = ", ".join(f"#{c['number']}" for c in t.commandments)
+            rules = ", ".join(
+                f"#{c['number']} (error)" if c["status"] == "error" else f"#{c['number']}"
+                for c in t.commandments
+            )
             tablets.add_row(t.name, flagged, score, rules)
         console.print(tablets)
 
