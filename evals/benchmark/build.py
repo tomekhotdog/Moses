@@ -1,10 +1,18 @@
 """Build the Benchmark: fetch pinned repositories, judge them, write quantiles.
 
-    python -m evals.benchmark.build [--only name,name]
+    python -m evals.benchmark.build [--only name,name] [--jobs N] [--rejudge]
 
 Writes ``evals/benchmark/metrics.json`` (raw FlaggedShares per repository) and
 ``src/moses/data/benchmark.json`` (the quantile table Normalisation reads,
 signed with the detectors that produced it).
+
+Each repository judged leaves ``.cache/units/<name>.json`` (gitignored): its
+metrics, its per-unit values for every Budget (``evals.benchmark.units``),
+and its run time. A repository whose unit file was written for the same
+commit, paths and detectors is not judged again, so a build that stops
+resumes where it stopped; ``--only`` judges just those repositories and
+builds the table from every unit file that is current. A repository that
+cannot be fetched or judged is listed and left out.
 """
 
 from __future__ import annotations
@@ -13,19 +21,28 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 import re
+import resource
 import subprocess
+import sys
 import tomllib
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
+from time import perf_counter
 
 import moses
-from moses import __version__
+from moses import __version__, engine
 from moses.commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
 from moses.config import Config
 from moses.engine import run
+from moses.loader import load_codebase
+
+from . import units as units_module
 
 HERE = Path(__file__).parent
 REPOS_FILE = HERE / "repos.toml"
@@ -78,16 +95,54 @@ def load_repos(path: Path = REPOS_FILE) -> list[Repo]:
     ]
 
 
+# A checkout is untrusted data. git runs on it with none of the user's own
+# configuration: no filter (git-lfs would reach the network), no hook, no
+# credential helper, no prompt.
+_UNTRUSTED = {
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_TERMINAL_PROMPT": "0",
+    "GIT_LFS_SKIP_SMUDGE": "1",
+}
+_SUSPECT = re.compile(r"hook|filter|lfs", re.IGNORECASE)
+
+
+class FetchError(RuntimeError):
+    """git failed on a repository, or said something it should have no
+    reason to: the repository is left out of the build."""
+
+
 def _git(args: list[str], cwd: Path) -> str:
-    done = subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+    done = subprocess.run(
+        ["git", "-c", f"core.hooksPath={os.devnull}", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        env=os.environ | _UNTRUSTED,
+    )
+    if done.returncode != 0:
+        raise FetchError(f"git {' '.join(args[:2])} failed: {done.stderr.strip()}")
+    if _SUSPECT.search(done.stderr):
+        raise FetchError(f"git {' '.join(args[:2])} mentioned a hook, filter or LFS: {done.stderr.strip()}")
     return done.stdout.strip()
+
+
+def _head(checkout: Path) -> str | None:
+    """The commit checked out in ``checkout``; ``None`` when nothing is (a
+    fetch that stopped halfway leaves a repository without one)."""
+    if not (checkout / ".git").exists():
+        return None
+    try:
+        return _git(["rev-parse", "--verify", "-q", "HEAD"], checkout)
+    except FetchError:
+        return None
 
 
 def fetch(repo: Repo, cache: Path = CACHE_DIR) -> Path:
     """Check out exactly ``repo.sha`` under ``cache``, fetching only when it is
     not already there. What is judged must be that commit and nothing else."""
     checkout = cache / repo.name
-    if not ((checkout / ".git").exists() and _git(["rev-parse", "HEAD"], checkout) == repo.sha):
+    if _head(checkout) != repo.sha:
         checkout.mkdir(parents=True, exist_ok=True)
         _git(["init", "-q"], checkout)
         _git(["fetch", "-q", "--depth", "1", "--", repo.url, repo.sha], checkout)
@@ -96,6 +151,26 @@ def fetch(repo: Repo, cache: Path = CACHE_DIR) -> Path:
     if stray:
         raise RuntimeError(f"{checkout} is not a clean checkout of {repo.sha}:\n{stray}")
     return checkout
+
+
+@contextmanager
+def _timing_tablets(seconds: list[float]):
+    """Time ``judge_tablets`` inside ``engine.run``: the rest of ``run`` is
+    loading the files and the v2 score, which the switch to v3 removes."""
+    original = engine.judge_tablets
+
+    def timed(*args, **kwargs):
+        started = perf_counter()
+        try:
+            return original(*args, **kwargs)
+        finally:
+            seconds.append(perf_counter() - started)
+
+    engine.judge_tablets = timed
+    try:
+        yield
+    finally:
+        engine.judge_tablets = original
 
 
 def measure(repo: Repo, checkout: Path) -> dict:
@@ -210,6 +285,129 @@ def _detectors_digest() -> str:
     return signature_digest(detector_signature())
 
 
+def _judged_key(repo: Repo) -> dict:
+    """What a unit file must have been written for to be reused: the same
+    commit and paths, the same detectors, the same unit extraction."""
+    return {
+        "sha": repo.sha,
+        "path": repo.path,
+        "tests": list(repo.tests),
+        "signature": _detectors_digest(),
+        "units": code_digest(Path(units_module.__file__).read_text(encoding="utf-8")),
+    }
+
+
+def _unit_file(repo: Repo, cache: Path) -> Path:
+    return cache / "units" / f"{repo.name}.json"
+
+
+def _summary(record: dict) -> dict:
+    """A unit file without its units: what the build reports and tables."""
+    return {key: value for key, value in record.items() if key != "units"}
+
+
+def _stored(repo: Repo, cache: Path) -> dict | None:
+    """The unit file of ``repo``, if it was written for what would be judged now."""
+    path = _unit_file(repo, cache)
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return _summary(record) if record.get("key") == _judged_key(repo) else None
+
+
+def judge(repo: Repo, cache: Path = CACHE_DIR) -> dict:
+    """Fetch, judge and measure the units of one repository; write its unit
+    file and return it without the units."""
+    started = perf_counter()
+    checkout = fetch(repo, cache)
+    fetched = perf_counter()
+    tablets: list[float] = []
+    with _timing_tablets(tablets):
+        entry = measure(repo, checkout)
+    judged = perf_counter()
+    units = units_module.measure_units(load_codebase(checkout, include=[repo.path, *repo.tests]))
+    done = perf_counter()
+    scale = 1 if sys.platform == "darwin" else 1024  # ru_maxrss: bytes on macOS, KiB elsewhere
+    record = {
+        "name": repo.name,
+        "key": _judged_key(repo),
+        "seconds": {
+            "fetch": round(fetched - started, 2),
+            "judge": round(judged - fetched, 2),
+            "tablets": round(sum(tablets), 2),
+            "units": round(done - judged, 2),
+        },
+        "peak_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * scale / 2**20),
+        "metrics": entry,
+        "units": units,
+    }
+    path = _unit_file(repo, cache)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, separators=(",", ":")), encoding="utf-8")
+    return _summary(record)
+
+
+def _judge_or_fail(repo: Repo, cache: Path) -> tuple[dict | None, str | None]:
+    """``judge`` that reports a failure instead of raising it: one repository
+    must not stop a build of eighty."""
+    try:
+        return judge(repo, cache), None
+    except Exception as error:  # noqa: BLE001 - listed, and the build goes on
+        return None, f"{type(error).__name__}: {error}"
+
+
+def build(
+    repos: list[Repo],
+    cache: Path = CACHE_DIR,
+    *,
+    jobs: int = 1,
+    only: set[str] | None = None,
+    rejudge: bool = False,
+    log=lambda _line: None,
+) -> tuple[list[dict], list[tuple[str, str]]]:
+    """The unit file summary of every repository, in listed order, and the
+    (name, error) of every repository left out. A repository is judged when
+    it has no current unit file, or when ``rejudge`` is set; with ``only``,
+    no other is judged, and one without a current unit file is left out."""
+    records: dict[str, dict] = {}
+    failures: dict[str, str] = {}
+    todo = []
+    for repo in repos:
+        stored = None if rejudge and (only is None or repo.name in only) else _stored(repo, cache)
+        if stored is not None:
+            records[repo.name] = stored
+        elif only is None or repo.name in only:
+            todo.append(repo)
+        else:
+            failures[repo.name] = "not judged: no unit file for this commit and these detectors"
+
+    def settle(repo: Repo, record: dict | None, error: str | None) -> None:
+        if record is None:
+            failures[repo.name] = error
+            log(f"{repo.name}: FAILED {error}")
+        else:
+            records[repo.name] = record
+            log(f"{repo.name}: {record['seconds']} peak {record['peak_rss_mb']} MB")
+
+    if jobs <= 1:
+        for repo in todo:
+            settle(repo, *_judge_or_fail(repo, cache))
+    else:
+        # A fresh process per repository: memory goes back after each, and its
+        # peak is that repository's own.
+        with ProcessPoolExecutor(max_workers=jobs, max_tasks_per_child=1) as pool:
+            pending = {pool.submit(_judge_or_fail, repo, cache): repo for repo in todo}
+            for future in as_completed(pending):
+                try:
+                    outcome = future.result()
+                except Exception as error:  # noqa: BLE001 - a worker killed (out of memory) is listed too
+                    outcome = (None, f"{type(error).__name__}: {error}")
+                settle(pending[future], *outcome)
+    ordered = [records[r.name] for r in repos if r.name in records]
+    return ordered, [(r.name, failures[r.name]) for r in repos if r.name in failures]
+
+
 def _name(entry: dict) -> str:
     return entry["name"]
 
@@ -246,25 +444,46 @@ def build_table(metrics: list[dict], signature: dict | None = None) -> dict:
     return table
 
 
-def main(argv: list[str] | None = None) -> None:
+def _report(records: list[dict], failures: list[tuple[str, str]], wall: float) -> str:
+    lines = [f"{'repository':<28}{'fetch':>8}{'judge':>8}{'tablets':>9}{'units':>8}{'peak MB':>9}"]
+    for record in records:
+        s = record["seconds"]
+        lines.append(
+            f"{record['name']:<28}{s['fetch']:>8.1f}{s['judge']:>8.1f}{s['tablets']:>9.1f}{s['units']:>8.1f}"
+            f"{record['peak_rss_mb']:>9}"
+        )
+    totals = {key: sum(r["seconds"][key] for r in records) for key in ("fetch", "judge", "tablets", "units")}
+    lines.append(
+        f"{'total (summed)':<28}{totals['fetch']:>8.1f}{totals['judge']:>8.1f}{totals['tablets']:>9.1f}"
+        f"{totals['units']:>8.1f}"
+    )
+    lines.append(f"wall time {wall:.0f} s; {len(records)} judged, {len(failures)} left out")
+    lines.extend(f"LEFT OUT {name}: {error}" for name, error in failures)
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--only", help="comma-separated repository names")
+    parser.add_argument("--only", help="comma-separated repository names: judge only these")
+    parser.add_argument("--jobs", type=int, default=1, help="repositories judged at once")
+    parser.add_argument("--rejudge", action="store_true", help="judge even where a unit file is current")
     args = parser.parse_args(argv)
-    repos = load_repos()
-    if args.only:
-        wanted = set(args.only.split(","))
-        repos = [r for r in repos if r.name in wanted]
-    metrics = []
-    for repo in repos:
-        print(f"{repo.name}: fetching {repo.sha[:12]}", flush=True)
-        entry = measure(repo, fetch(repo))
-        print(f"{repo.name}: {entry['tablets']}", flush=True)
-        metrics.append(entry)
+    started = perf_counter()
+    records, failures = build(
+        load_repos(),
+        jobs=args.jobs,
+        only=set(args.only.split(",")) if args.only else None,
+        rejudge=args.rejudge,
+        log=lambda line: print(line, flush=True),
+    )
+    metrics = [record["metrics"] for record in records]
     METRICS_FILE.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     table = build_table(metrics, detector_signature())
     SHIPPED_TABLE.write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
+    print(_report(records, failures, perf_counter() - started))
     print(f"wrote {METRICS_FILE} and {SHIPPED_TABLE}")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

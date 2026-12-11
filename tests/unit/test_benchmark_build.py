@@ -11,12 +11,14 @@ import tomllib
 
 import pytest
 
+from evals.benchmark import build as build_module
 from evals.benchmark.build import (
     METRICS_FILE,
     REPOS_FILE,
     SHIPPED_TABLE,
     STAR_TIERS,
     Repo,
+    build,
     build_table,
     detector_signature,
     fetch,
@@ -297,6 +299,84 @@ def test_a_benchmark_cannot_be_changed_by_a_caller():
     with pytest.raises(TypeError):
         benchmark.tablets["Complexity"] = ()
     assert benchmark.tablet("Unknown") == () and benchmark.commandment(99) == ()
+
+
+def _origin(root, name, files):
+    origin = root / f"origin-{name}"
+    origin.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=origin, check=True)
+    for relpath, text in files.items():
+        (origin / relpath).parent.mkdir(parents=True, exist_ok=True)
+        (origin / relpath).write_text(text, encoding="utf-8")
+    return Repo(name, str(origin), _commit(origin, "one"), "service", "pkg", ("tests",), "<1k")
+
+
+PACKAGE = {
+    "pkg/a.py": "def f(x):\n    return x\n",
+    "tests/test_a.py": "from pkg.a import f\n\n\ndef test_f():\n    assert f(1)\n",
+}
+
+
+def test_git_on_a_checkout_runs_nothing_the_users_own_config_names(tmp_path, monkeypatch):
+    # A repository's .gitattributes may name a filter; the user's own git
+    # config defines what it runs (here git-lfs, which would reach the
+    # network). A checkout of untrusted code must run none of it.
+    marker = tmp_path / "filter-ran"
+    config = tmp_path / "gitconfig"
+    config.write_text(
+        f'[filter "evil"]\n\tclean = cat\n\tsmudge = touch {marker}; cat\n\trequired = true\n', encoding="utf-8"
+    )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    repo = _origin(tmp_path, "demo", {**PACKAGE, ".gitattributes": "*.py filter=evil\n"})
+
+    checkout = fetch(repo, tmp_path / "cache")
+
+    assert not marker.exists()
+    assert (checkout / "pkg" / "a.py").read_text(encoding="utf-8") == PACKAGE["pkg/a.py"]
+
+
+def test_a_repository_that_cannot_be_fetched_is_listed_and_the_build_goes_on(tmp_path):
+    good = _origin(tmp_path, "good", PACKAGE)
+    gone = Repo("gone", str(tmp_path / "nowhere"), "b" * 40, "service", "pkg", ("tests",), "<1k")
+    records, failures = build([gone, good], tmp_path / "cache")
+    assert [record["metrics"]["name"] for record in records] == ["good"]
+    assert [name for name, _error in failures] == ["gone"]
+    assert "nowhere" in failures[0][1]  # what git said, to act on
+
+
+def test_a_judged_repository_records_its_units_and_is_not_judged_again(tmp_path, monkeypatch):
+    # The full build takes hours: one that stops halfway resumes where it
+    # stopped, and Budgets are re-derived without judging again.
+    repo = _origin(tmp_path, "demo", PACKAGE)
+    cache = tmp_path / "cache"
+    (first,), _ = build([repo], cache)
+    stored = json.loads((cache / "units" / "demo.json").read_text(encoding="utf-8"))
+    assert stored["metrics"] == first["metrics"]
+    assert stored["units"]["budgets"]["11.statement_budget"] == [[0, 1, 2, 2, [0]]]
+    assert set(stored["seconds"]) == {"fetch", "judge", "tablets", "units"}
+
+    monkeypatch.setattr(build_module, "measure", lambda *_: pytest.fail("judged again"))
+    (again,), failures = build([repo], cache)
+    assert again["metrics"] == first["metrics"] and failures == []
+
+
+def test_a_repository_judged_by_other_detectors_is_judged_again(tmp_path):
+    repo = _origin(tmp_path, "demo", PACKAGE)
+    cache = tmp_path / "cache"
+    build([repo], cache)
+    stored_path = cache / "units" / "demo.json"
+    stored = json.loads(stored_path.read_text(encoding="utf-8"))
+    stored["key"]["signature"] = "0" * 64
+    stored["metrics"]["tablets"] = {}
+    stored_path.write_text(json.dumps(stored), encoding="utf-8")
+    (record,), _ = build([repo], cache)
+    assert record["metrics"]["tablets"]  # judged afresh
+
+
+def test_repositories_are_judged_in_parallel_in_their_listed_order(tmp_path):
+    repos = [_origin(tmp_path, name, PACKAGE) for name in ("b", "a")]
+    records, failures = build(repos, tmp_path / "cache", jobs=2)
+    assert failures == [] and [r["metrics"]["name"] for r in records] == ["b", "a"]
 
 
 def test_a_table_is_built_only_from_metrics_judged_by_its_detectors():
