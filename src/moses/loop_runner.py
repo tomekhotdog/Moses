@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -88,10 +89,11 @@ def _exclude_state_dir(worktree: Path, state_dir_name: str) -> None:
     exclude = Path(_git_ok(["rev-parse", "--git-path", "info/exclude"], worktree))
     if not exclude.is_absolute():
         exclude = worktree / exclude
-    # Exclude patterns are anchored at the repository root, which is not the
-    # worktree when the target is a subdirectory of a larger repository.
+    # Exclude entries are glob patterns anchored at the repository root, which
+    # is not the worktree when the target is a subdirectory of a larger repo.
     prefix = _git_ok(["rev-parse", "--show-prefix"], worktree)
-    entry = f"/{prefix}{state_dir_name}/"
+    literal = re.sub(r"([\\\[*?])", r"\\\1", f"{prefix}{state_dir_name}")
+    entry = f"/{literal}/"
     existing = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
     if entry in existing.splitlines():
         return

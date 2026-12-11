@@ -152,3 +152,17 @@ def test_state_dir_is_hidden_when_the_target_is_a_subdirectory(temp_repo):
     )
     assert status.stdout == ""
     assert (temp_repo / "src" / ".moses" / "campaign.json").exists()
+
+
+def test_state_dir_is_hidden_under_a_path_git_would_read_as_a_pattern(temp_repo):
+    # Exclude entries are glob patterns: `pkg[1]` unescaped matches `pkg1`.
+    package = temp_repo / "pkg[1]"
+    package.mkdir()
+    (package / "m.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    _git(["add", "-A"], temp_repo)
+    _git(["commit", "-qm", "pkg"], temp_repo)
+    loop_init(target=package, in_place=True, target_path=".")
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=temp_repo, check=True, capture_output=True, text=True
+    )
+    assert status.stdout == ""
