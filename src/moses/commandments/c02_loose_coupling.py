@@ -2,6 +2,15 @@
 
 Per class: count distinct *imported* names referenced inside the class body.
 Mean across classes. Curve: 100 at M ≤ 14, → 0 at M ≥ 20 (linear between).
+
+Score v3 (``detect``) flags the class instead of averaging: ``high_coupling``
+for a class that refers to more than ``floor`` distinct imported names, with
+the class as its Span and the count as ``cbo``. Names imported from
+``typing``, ``typing_extensions`` and ``collections.abc`` are not counted:
+they are the vocabulary of annotations, and annotating a class must not make
+it look entangled. A class nested in another is judged on its own and also
+counts toward the class that holds it. ``None`` when the Codebase has no
+class.
 """
 
 from __future__ import annotations
@@ -9,8 +18,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult
-from ._ast_helpers import clamp, iter_classes, mean, parse_file
+from ..models import CommandmentResult, Violation
+from ._ast_helpers import clamp, iter_classes, mean, parse_file, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 2
@@ -44,6 +53,25 @@ def _referenced_imports(cls: ast.ClassDef, imports: set[str]) -> set[str]:
             if node.value.id in imports:
                 used.add(node.value.id)
     return used
+
+
+_VOCABULARY = frozenset({"typing", "typing_extensions", "collections.abc"})
+
+
+def _coupling_names(tree: ast.Module) -> set[str]:
+    """The imported names that tie a class to another module: all of them but
+    the vocabulary of annotations (``Any``, ``Callable``, ``Iterator``)."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(
+                (alias.asname or alias.name).split(".")[0]
+                for alias in node.names
+                if alias.name not in _VOCABULARY
+            )
+        elif isinstance(node, ast.ImportFrom) and not (node.level == 0 and node.module in _VOCABULARY):
+            names.update(alias.asname or alias.name for alias in node.names)
+    return names
 
 
 class LooseCoupling(Commandment):
@@ -97,3 +125,30 @@ class LooseCoupling(Commandment):
             detail={"mean_cbo": round(m, 2), "class_count": len(cbos)},
             violations=violations[:50],
         )
+
+    def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        found = []
+        judged = False
+        for source in codebase.files:
+            tree = parse_file(source)
+            if tree is None:
+                continue
+            imports = _coupling_names(tree)
+            for symbol, node in walk_with_symbol(tree):
+                if not isinstance(node, ast.ClassDef):
+                    continue
+                judged = True
+                cbo = len(_referenced_imports(node, imports))
+                if cbo > config.floor:
+                    found.append(
+                        Violation(
+                            commandment=NUMBER,
+                            reason="high_coupling",
+                            file=source.relpath,
+                            line=node.lineno,
+                            end_line=node.end_lineno or node.lineno,
+                            symbol=symbol,
+                            detail={"cbo": cbo},
+                        )
+                    )
+        return sorted(found, key=lambda v: (v.file, v.line)) if judged else None
