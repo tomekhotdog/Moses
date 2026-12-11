@@ -108,3 +108,55 @@ def test_a_module_without_a_public_function_is_not_judged(make_codebase):
 
 def test_a_file_that_does_not_parse_is_skipped(make_codebase):
     assert _detect(make_codebase, {"a.py": "def broken(:\n"}) is None
+
+
+def _overloaded(decorator: str) -> str:
+    signatures = "".join(
+        f"@{decorator}\ndef parse(value: {kind}, strict: bool, base: int, sep: str) -> {kind}: ...\n\n"
+        for kind in ("int", "str", "bytes", "float", "list", "dict")
+    )
+    body = "".join(f"    step{i} = work(value, {i})\n" for i in range(23))
+    return f"{signatures}def parse(value, strict, base, sep):\n{body}    return step0\n"
+
+
+@pytest.mark.parametrize("decorator", ["overload", "typing.overload"])
+def test_overload_signatures_are_no_surface_of_their_own(make_codebase, decorator):
+    # One real function of 25 statements behind six typing signatures: the
+    # caller learns one function, not seven.
+    found = _detect(make_codebase, {"a.py": _overloaded(decorator)})
+    assert found == []
+    assert _detect(make_codebase, {"a.py": _overloaded("register")})[0].detail["surface"] == 7 * 5  # guard
+
+
+def test_abstract_methods_and_property_setters_are_no_surface_of_their_own(make_codebase):
+    # An abstract method is the contract a subclass fills in; a setter or a
+    # deleter is the property the getter already put on the surface.
+    source = """
+        import abc
+
+        class Shape(abc.ABC):
+            @abc.abstractmethod
+            def area(self, unit, precision):
+                ...
+
+            @abstractmethod
+            def scale(self, factor, origin):
+                ...
+
+            @property
+            def name(self):
+                return self._name
+
+            @name.setter
+            def name(self, value):
+                self._name = value
+
+            @name.deleter
+            def name(self):
+                del self._name
+    """
+    found = _detect(make_codebase, {"a.py": source}, RuleConfig(depth_budget=100.0))
+    assert found[0].detail["surface"] == 1  # the getter
+    plain = source.replace("@abc.abstractmethod", "@cached").replace("@abstractmethod", "@cached")
+    plain = plain.replace("@name.setter", "@cached").replace("@name.deleter", "@cached")
+    assert _detect(make_codebase, {"a.py": plain}, RuleConfig(depth_budget=100.0))[0].detail["surface"] == 3 + 3 + 1 + 2 + 1

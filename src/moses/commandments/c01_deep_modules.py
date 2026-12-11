@@ -12,13 +12,15 @@ Score v3 (``detect``) flags the module instead of averaging, reason
   a module or commenting it does not deepen it;
 - the surface is what a caller can reach: public functions, and public
   methods of public classes. Closures, private helpers and the members of a
-  private class are implementation (``evaluate`` counts every ``def``);
+  private class are implementation (``evaluate`` counts every ``def``), and
+  ``@overload`` signatures, abstract methods and property setters and
+  deleters add nothing to it;
 - a module with no public function is not judged, and ``None`` is returned
   when no module is.
 
 What is flagged and may be argued with: a module that only declares a
-contract (an abstract base of stubs, a null implementation) is shallow by
-this measure, and so is a facade of wide signatures that forward to one
+contract without ``abc`` (stubs raising ``NotImplementedError``, a null
+implementation) is shallow by this measure, and so is a facade of wide signatures that forward to one
 function (``requests.api``, ``httpx._api``).
 """
 
@@ -28,7 +30,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, is_private, mean, param_names, parse_file, statement_lines
+from ._ast_helpers import clamp, decorator_names, is_private, mean, param_names, parse_file, statement_lines
 from .base import Commandment
 
 NUMBER = 1
@@ -59,17 +61,24 @@ def _api_surface_and_impl(tree: ast.Module, source) -> tuple[float, int]:
 
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
+# A function so decorated adds nothing a caller must learn: a typing
+# signature of the function after it, a contract a subclass fills in, or the
+# setter or deleter of a property the getter already put on the surface.
+_NO_SURFACE = frozenset({"overload", "abstractmethod", "setter", "deleter"})
+
 
 def _public_surface(tree: ast.Module) -> int:
     """Σ(1 + parameters) over what a caller of the module can reach: public
     functions, and public methods of public classes. A closure, a private
-    helper and anything inside a private class are implementation."""
+    helper and anything inside a private class are implementation; an
+    ``@overload`` signature, an abstract method and a property's setter or
+    deleter add nothing to the surface."""
     surface = 0
     pending: list[ast.AST] = [tree]
     while pending:
         node = pending.pop()
         if isinstance(node, _DEFS):
-            if not is_private(node.name):
+            if not is_private(node.name) and not _NO_SURFACE & set(decorator_names(node)):
                 surface += 1 + len(param_names(node, skip_self=True))
         elif not (isinstance(node, ast.ClassDef) and is_private(node.name)):
             pending.extend(child for child in ast.iter_child_nodes(node) if isinstance(child, ast.stmt))
