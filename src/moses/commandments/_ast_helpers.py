@@ -372,3 +372,52 @@ def is_closure(function: FunctionInfo) -> bool:
             pending.extend((child, inside or is_function) for child in ast.iter_child_nodes(node))
         function.file._moses_closures = nested  # type: ignore[attr-defined]
     return id(function.node) in nested
+
+
+_COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+_NAME_SCOPES = (*_SCOPES, ast.Lambda, *_COMPREHENSIONS)
+
+
+def _bound_in(scope: ast.AST) -> set[str]:
+    """The names a nested function, lambda, class or comprehension binds for
+    itself, and so hides from the scope around it."""
+    if isinstance(scope, _COMPREHENSIONS):
+        return {
+            node.id
+            for generator in scope.generators
+            for node in ast.walk(generator.target)
+            if isinstance(node, ast.Name)
+        }
+    bound: set[str] = set()
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        args = scope.args
+        every = (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg)
+        bound |= {arg.arg for arg in every if arg is not None}
+    if not isinstance(scope, ast.Lambda):
+        nodes = list(own_nodes(scope))
+        shared = {
+            name for node in nodes if isinstance(node, (ast.Global, ast.Nonlocal)) for name in node.names
+        }
+        bound |= {
+            node.id
+            for node in nodes
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id not in shared
+        }
+    return bound
+
+
+def scope_names(function: FunctionNode) -> list[ast.Name]:
+    """Every ``Name`` in the body of ``function`` that refers to a variable of
+    its own scope, wherever it is read: a closure or a comprehension reading
+    it counts, a nested function, lambda, class or comprehension that binds
+    the name itself has its own. Not in source order."""
+    found: list[ast.Name] = []
+    pending: list[tuple[ast.AST, frozenset[str]]] = [(statement, frozenset()) for statement in function.body]
+    while pending:
+        node, hidden = pending.pop()
+        if isinstance(node, _NAME_SCOPES):
+            hidden = hidden | _bound_in(node)
+        elif isinstance(node, ast.Name) and node.id not in hidden:
+            found.append(node)
+        pending.extend((child, hidden) for child in ast.iter_child_nodes(node))
+    return found

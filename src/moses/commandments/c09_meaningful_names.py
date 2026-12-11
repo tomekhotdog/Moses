@@ -30,9 +30,10 @@ that binds the name:
 - ``cryptic_name``: a one-letter local whose live range, counted in
   statements (those that begin after its first binding, up to its last use),
   is over ``live_range_budget``. Counting statements, not lines, keeps a
-  reformat from turning a name cryptic. A nested function's own locals are
-  its own; a closure reading the outer name is a use of it. Symbol: the
-  function. Detail: ``name``, ``live_range``.
+  reformat from turning a name cryptic. A nested function's or a
+  comprehension's own variables are its own; a closure or a comprehension
+  reading the outer name uses it. Symbol: the function. Detail: ``name``,
+  ``live_range``.
 - ``short_public_name``: as above; the Span is the ``def`` or ``class``
   statement, the symbol and detail ``name`` the name.
 
@@ -53,8 +54,8 @@ from ._ast_helpers import (
     is_dunder,
     is_private,
     iter_functions,
-    own_nodes,
     parse_file,
+    scope_names,
     statement_lines,
 )
 from .base import Commandment
@@ -224,49 +225,12 @@ class MeaningfulNames(Commandment):
 
 
 _DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
-
-
-def _bound_in(scope: ast.AST) -> set[str]:
-    """The names a nested function, lambda or class binds for itself."""
-    bound: set[str] = set()
-    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-        args = scope.args
-        bound |= {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg) if a}
-    if not isinstance(scope, ast.Lambda):
-        bound |= {
-            node.id for node in own_nodes(scope) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
-        }
-    return bound
-
-
-def _one_letter_names(function: ast.AST) -> list[ast.Name]:
-    """The one-letter names (``_`` aside) of the variables of ``function``'s
-    own scope, wherever they are read: a nested scope that binds the name
-    has its own, and a comprehension's target is the comprehension's."""
-    skip = _comprehension_name_ids(function)
-    found: list[ast.Name] = []
-    pending: list[tuple[ast.AST, frozenset[str]]] = [(statement, frozenset()) for statement in function.body]
-    while pending:
-        node, shadowed = pending.pop()
-        if isinstance(node, _SCOPES):
-            shadowed = shadowed | _bound_in(node)
-        elif (
-            isinstance(node, ast.Name)
-            and len(node.id) == 1
-            and node.id != "_"
-            and node.id not in shadowed
-            and id(node) not in skip
-        ):
-            found.append(node)
-        pending.extend((child, shadowed) for child in ast.iter_child_nodes(node))
-    return found
 
 
 def _cryptic_names(f: FunctionInfo, budget: int) -> list[Violation]:
     """A Violation for each one-letter local of ``f`` whose live range runs
     over ``budget`` statements."""
-    names = _one_letter_names(f.node)
+    names = [node for node in scope_names(f.node) if len(node.id) == 1 and node.id != "_"]
     bindings: dict[str, ast.Name] = {}
     for node in names:
         if isinstance(node.ctx, ast.Store):

@@ -51,6 +51,11 @@ def test_a_comprehension_target_lives_in_its_own_scope(make_codebase):
         + "    return first + [a * 3 for a in rows]\n"
     )
     assert _run(MeaningfulNames, make_codebase, source) == []
+    # guard: a comprehension reading a one-letter local of the function uses it
+    late = "def scale(rows):\n    t = len(rows)\n" + _body(12) + "    return [a / t for a in rows]\n"
+    assert [(r, d["name"]) for r, _s, _l, _e, d in _run(MeaningfulNames, make_codebase, late)] == [
+        ("cryptic_name", "t")
+    ]
 
 
 def test_a_nested_function_has_its_own_locals(make_codebase):
