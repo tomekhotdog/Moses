@@ -50,6 +50,31 @@ def test_a_pass_through_method_is_flagged_with_its_span(make_codebase):
     ]
 
 
+def test_forwarding_that_the_language_or_a_framework_asks_for_is_left_alone(make_codebase):
+    codebase = make_codebase({
+        "a.py": """
+            class Child(Base):
+                def __init__(self, name):
+                    super().__init__(name)
+
+                def save(self, row):
+                    return super().save(row)
+
+                def __len__(self):
+                    return self.items.__len__()
+
+                @property
+                def lowered(self):
+                    return self.name.lower()
+
+            @register.filter
+            def upper(value):
+                return value.upper()
+        """,
+    })
+    assert PassThrough().detect(codebase, PassThrough.RuleConfig()) == []
+
+
 def test_a_class_that_only_forwards_is_flagged_whole(make_codebase):
     codebase = make_codebase({"a.py": WRAPPER})
     found = Layers().detect(codebase, Layers.RuleConfig())

@@ -3,6 +3,9 @@
 Token-level near-duplicate detection across files. Built-in tokeniser by
 default (min block ≥ 50 tokens), or shell out to jscpd if jscpd_path is set.
 Metric: duplicated-token fraction. Curve: 100 − 1000·M (0 at ≥ 10%).
+
+That is the v2 score. ``detect`` (Score v3) finds Clones instead: runs of
+statements with the same normalised syntax tree, see ``_clones``.
 """
 
 from __future__ import annotations

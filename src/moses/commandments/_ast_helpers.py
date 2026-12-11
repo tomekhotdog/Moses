@@ -30,8 +30,8 @@ def parse_file(source: SourceFile) -> ast.Module | None:
         return cached
     try:
         tree = ast.parse(source.text, filename=str(source.path))
-    except (SyntaxError, ValueError):
-        tree = None
+    except (SyntaxError, ValueError, RecursionError):
+        tree = None  # RecursionError: nested too deeply for the parser
     source._moses_ast = tree  # type: ignore[attr-defined]
     return tree
 
@@ -104,24 +104,25 @@ def iter_functions(codebase: Codebase) -> Iterator[FunctionInfo]:
 
 
 def _iter_functions_in_tree(tree: ast.Module, source: SourceFile) -> Iterator[FunctionInfo]:
-    def walk(node: ast.AST, prefix: str) -> Iterator[FunctionInfo]:
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                qual = f"{prefix}{child.name}" if prefix else child.name
-                yield FunctionInfo(
-                    file=source,
-                    node=child,
-                    name=child.name,
-                    non_blank_loc=sloc(child, source),
-                    qualname=qual,
-                )
-                yield from walk(child, f"{qual}.")
-            elif isinstance(child, ast.ClassDef):
-                yield from walk(child, f"{prefix}{child.name}.")
-            else:
-                yield from walk(child, prefix)
-
-    yield from walk(tree, "")
+    # An explicit stack, in source order: a recursive walk dies on an
+    # expression a few thousand operands deep, and one such file would take
+    # every rule that lists functions down with it.
+    pending: list[tuple[ast.AST, str]] = [(tree, "")]
+    while pending:
+        node, prefix = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            qual = f"{prefix}{node.name}"
+            yield FunctionInfo(
+                file=source,
+                node=node,
+                name=node.name,
+                non_blank_loc=sloc(node, source),
+                qualname=qual,
+            )
+            prefix = f"{qual}."
+        elif isinstance(node, ast.ClassDef):
+            prefix = f"{prefix}{node.name}."
+        pending.extend((child, prefix) for child in reversed(list(ast.iter_child_nodes(node))))
 
 
 def iter_classes(codebase: Codebase) -> Iterator[tuple[SourceFile, ast.ClassDef]]:

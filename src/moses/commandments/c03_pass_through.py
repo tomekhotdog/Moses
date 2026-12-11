@@ -11,7 +11,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, iter_functions, param_names
+from ._ast_helpers import clamp, is_dunder, iter_functions, param_names
 from .base import Commandment
 
 NUMBER = 3
@@ -69,6 +69,18 @@ def _is_pass_through(node) -> bool:
     return forwarded == data_params
 
 
+def _is_asked_for(node) -> bool:
+    """Forwarding the author did not choose: a dunder, a call up to
+    ``super()``, or a function a decorator turns into something else (a
+    property, a registered filter). Only ``detect`` leaves these alone."""
+    if node.decorator_list or is_dunder(node.name):
+        return True
+    return any(
+        isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "super"
+        for n in ast.walk(node)
+    )
+
+
 class PassThrough(Commandment):
     number = NUMBER
     name = NAME
@@ -118,5 +130,5 @@ class PassThrough(Commandment):
                 symbol=f.qualname or f.name,
             )
             for f in functions
-            if _is_pass_through(f.node)
+            if _is_pass_through(f.node) and not _is_asked_for(f.node)
         ]

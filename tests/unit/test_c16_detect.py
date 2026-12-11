@@ -104,3 +104,51 @@ def test_a_long_duplicate_is_one_violation_per_copy(make_codebase):
 def test_no_parsable_file_is_not_measured(make_codebase):
     assert _found(make_codebase, {"a.py": "def broken(:\n"}) is None
     assert _found(make_codebase, {"a.py": "X = 1\n"}) == []
+
+
+def test_tables_of_literals_are_data_not_duplicated_logic(make_codebase):
+    colours = "def colours():\n    return {" + ", ".join(f'"c{i}": ({i}, 0, 0)' for i in range(8)) + "}\n"
+    sizes = "def sizes():\n    return {" + ", ".join(f'"s{i}": (0, {i}, 9)' for i in range(8)) + "}\n"
+    numbers = "def numbers():\n    return [" + ", ".join(str(i) for i in range(40)) + "]\n"
+    letters = "def letters():\n    return [" + ", ".join(f'"{i}"' for i in range(40)) + "]\n"
+    files = {"a.py": colours + numbers, "b.py": sizes + letters}
+    assert _found(make_codebase, files, min_clone_nodes=20) == []
+
+
+def test_adjacent_copies_point_at_a_copy_outside_themselves_when_there_is_one(make_codebase):
+    block = "    major, minor = v.split('.')[:2]\n    major, minor = int(major), int(minor)\n    check((2, 0) <= (major, minor))\n"
+    files = {"a.py": "def thrice(v):\n" + block * 3, "b.py": "def once(v):\n" + block}
+    found = _found(make_codebase, files, min_clone_nodes=25)
+    assert [(v.file, v.line, v.end_line) for v in found] == [("a.py", 2, 10), ("b.py", 2, 4)]
+    assert found[0].detail["also_at"] == "b.py:2"
+
+
+def test_an_expression_too_deep_to_walk_does_not_stop_the_rule(make_codebase):
+    deep = "def deep(a):\n    x = " + "+".join(["a"] * 3000) + "\n    return x\n"
+    found = _found(make_codebase, {"a.py": ORIGINAL + deep, "b.py": ADAPTED}, min_clone_nodes=20)
+    assert [v.symbol for v in found] == ["total_price", "sum_invoices"]
+
+
+def test_a_long_elif_chain_is_walked_once(make_codebase):
+    arms = "".join(f"    elif x == {i}:\n        y = f{i}(x)\n" for i in range(600))
+    source = "def pick(x):\n    if x is None:\n        y = 0\n" + arms + "    return y\n"
+    import time
+    start = time.perf_counter()
+    assert _found(make_codebase, {"a.py": source}, min_clone_nodes=20) == []
+    assert time.perf_counter() - start < 2.0
+
+
+def test_match_captures_are_names_like_any_other(make_codebase):
+    template = """
+        def {name}(command):
+            match command:
+                case [{a}, {b}]:
+                    return {a}.strip() + {b}.strip()
+                case _:
+                    return str(command).strip().lower().title()
+    """
+    files = {
+        "a.py": template.format(name="one", a="left", b="right"),
+        "b.py": template.format(name="two", a="first", b="second"),
+    }
+    assert len(_found(make_codebase, files, min_clone_nodes=20)) == 2

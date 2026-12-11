@@ -7,6 +7,8 @@ Python via ast.parse. Metric: such runs per 1000 LOC. Curve: 100 − 20·M.
 from __future__ import annotations
 
 import ast
+import textwrap
+import warnings
 from dataclasses import dataclass
 
 from ..models import Comment, CommandmentResult, SourceFile, Violation
@@ -86,6 +88,9 @@ def _parses_as_code(code: str) -> bool:
     return bool(tree.body)
 
 
+MAX_BLOCK = 30  # comment lines searched together for commented-out code
+
+
 def _does_something(statement: ast.stmt) -> bool:
     """Not a bare value (``"2005-07-29"``, ``{host}``) or a bare annotation
     (``note: this``): prose and examples parse as those."""
@@ -97,9 +102,19 @@ def _does_something(statement: ast.stmt) -> bool:
 
 
 def _reads_as_code(code: str) -> bool:
-    """Stricter than ``_parses_as_code``, which the v2 score keeps: some
+    """Stricter than ``_parses_as_code``, which the v2 score keeps: the lines
+    may share an indent (code commented out inside a function), and some
     statement has to do something."""
-    return _parses_as_code(code) and any(_does_something(s) for s in ast.parse(code).body)
+    code = textwrap.dedent(code)
+    if not any(ch in code for ch in "=()[].:"):
+        return False
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # e.g. an invalid escape in prose
+            tree = ast.parse(code)
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    return any(_does_something(statement) for statement in tree.body)
 
 
 def _comment_blocks(comments: tuple[Comment, ...]) -> list[list[Comment]]:
@@ -123,12 +138,16 @@ def _uncommented(comment: Comment) -> str:
 def _code_spans(source: SourceFile, min_run: int) -> list[tuple[int, int]]:
     """(first line, last line) of each stretch of commented-out code."""
     spans = []
-    for block in _comment_blocks(source.comments):
-        found = _largest_code_subrun([_uncommented(c) for c in block], min_run, _reads_as_code)
-        if found is not None:
-            offset, code = found
-            first = block[offset].line
-            spans.append((first, first + code.count("\n")))
+    for whole in _comment_blocks(source.comments):
+        # The search tries every window of a block, which is cubic in its
+        # length; a long block is read a stretch at a time.
+        for start in range(0, len(whole), MAX_BLOCK):
+            block = whole[start : start + MAX_BLOCK]
+            found = _largest_code_subrun([_uncommented(c) for c in block], min_run, _reads_as_code)
+            if found is not None:
+                offset, code = found
+                first = block[offset].line
+                spans.append((first, first + code.count("\n")))
     return spans
 
 

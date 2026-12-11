@@ -92,3 +92,28 @@ def test_two_blocks_are_two_violations(make_codebase):
 
 def test_no_parsable_file_is_not_measured(make_codebase):
     assert _found(make_codebase, "def broken(:\n") is None
+
+
+def test_commented_out_code_that_was_indented_is_still_code(make_codebase):
+    source = """
+        def f():
+            pass
+        #     x = compute(1)
+        #     y = other(x)
+
+        class K:
+            def m(self):
+                return 1
+                #     if self.ready:
+                #         self.go()
+    """
+    assert [(v.line, v.end_line) for v in _found(make_codebase, source)] == [(3, 4), (9, 10)]
+
+
+def test_a_long_block_of_prose_is_read_in_bounded_time(make_codebase):
+    import time
+
+    prose = "".join(f"# Sentence {i}: it ends with a full stop.\n" for i in range(400))
+    start = time.perf_counter()
+    assert _found(make_codebase, prose + "X = 1\n") == []
+    assert time.perf_counter() - start < 2.0
