@@ -90,3 +90,93 @@ def function_masses(codebase: Codebase) -> list[FunctionMass]:
             mass = cyclomatic(node) * math.sqrt(sloc(node, source))
             masses.append(FunctionMass(file=source.relpath, lines=def_lines(node), mass=mass))
     return masses
+
+
+class _Cognitive(ast.NodeVisitor):
+    """SonarSource cognitive complexity: +1 per break in linear flow, plus the
+    current nesting level for structures that nest."""
+
+    def __init__(self) -> None:
+        self.score = 0
+        self._nesting = 0
+
+    def _nested(self, nodes) -> None:
+        self._nesting += 1
+        for node in nodes:
+            self.visit(node)
+        self._nesting -= 1
+
+    def visit_If(self, node: ast.If, is_elif: bool = False) -> None:
+        self.score += 1 if is_elif else 1 + self._nesting
+        self.visit(node.test)
+        self._nested(node.body)
+        orelse = node.orelse
+        # An `elif` parses as a lone If in `orelse` at the parent's own column;
+        # an `if` written inside an `else:` block sits further right.
+        if len(orelse) == 1 and isinstance(orelse[0], ast.If) and orelse[0].col_offset == node.col_offset:
+            self.visit_If(orelse[0], is_elif=True)
+        elif orelse:
+            self.score += 1
+            self._nested(orelse)
+
+    def _loop(self, node) -> None:
+        self.score += 1 + self._nesting
+        for field in ("target", "iter", "test"):
+            child = getattr(node, field, None)
+            if child is not None:
+                self.visit(child)
+        self._nested(node.body)
+        self._nested(node.orelse)
+
+    visit_For = _loop
+    visit_AsyncFor = _loop
+    visit_While = _loop
+
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        self.score += 1 + self._nesting
+        self._nested(node.body)
+
+    def visit_Match(self, node: ast.Match) -> None:
+        # One flow break however many cases: mutually exclusive arms are a real
+        # reduction in load (see docs/lessons.md).
+        self.score += 1 + self._nesting
+        self.visit(node.subject)
+        self._nested(node.cases)
+
+    def visit_IfExp(self, node: ast.IfExp) -> None:
+        self.score += 1 + self._nesting
+        self._nested([node.test, node.body, node.orelse])
+
+    def visit_With(self, node) -> None:
+        # Nests, but is not itself a flow break.
+        for item in node.items:
+            self.visit(item)
+        self._nested(node.body)
+
+    visit_AsyncWith = visit_With
+
+    def visit_BoolOp(self, node: ast.BoolOp) -> None:
+        self.score += 1
+        self.generic_visit(node)
+
+    def visit_Break(self, node: ast.Break) -> None:
+        self.score += 1
+
+    visit_Continue = visit_Break
+
+    def _closure(self, node) -> None:
+        self._nesting += 1
+        self.generic_visit(node)
+        self._nesting -= 1
+
+    visit_FunctionDef = _closure
+    visit_AsyncFunctionDef = _closure
+    visit_Lambda = _closure
+
+
+def cognitive(function: FunctionNode) -> int:
+    """Cognitive complexity of a function's body, its closures included."""
+    visitor = _Cognitive()
+    for statement in function.body:
+        visitor.visit(statement)
+    return visitor.score
