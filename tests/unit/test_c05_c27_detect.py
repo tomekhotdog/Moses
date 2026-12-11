@@ -165,42 +165,52 @@ def test_self_cls_args_and_kwargs_need_no_annotation(make_codebase):
     assert _run(DataOverPrimitives, make_codebase, source) == []
 
 
-def test_a_fully_annotated_signature_of_primitives_is_flagged(make_codebase):
+def test_two_parameters_annotated_with_primitives_are_a_primitive_signature(make_codebase):
+    # Primitive obsession: the caller hands over an id and an amount where a
+    # Customer and a Money would say what they are.
     source = """
         class Order:
             total: "Money"
 
-        def charge(customer_id: str, amount: float) -> dict:
+        def charge(customer_id: str, amount: float, *notes: str, **extra: str) -> dict:
             return {}
 
         def refund(order: Order, amount: float) -> Order:
             return order
     """
-    # refund: (1 + 0 + 1) / 3 is not below the threshold; charge scores 0.
     assert _run(DataOverPrimitives, make_codebase, source) == [
-        ("primitive_signature", "charge", 4, 4, {"domain_score": 0.0, "worst_type": "dict"})
+        ("primitive_signature", "charge", 4, 4, {"parameters": ["customer_id", "amount"]})
     ]
 
 
-def test_returns_that_should_be_primitive_do_not_count_against_the_signature(make_codebase):
+def test_one_primitive_parameter_or_a_primitive_return_is_not_obsession(make_codebase):
+    # A name, a count, a flag: one Primitive is how most functions take a
+    # value. And what a function hands back is not what its caller must build.
     source = """
         class Order:
             total: "Money"
 
-            def is_paid(self) -> bool:
+            def paid(self) -> bool:
                 return True
 
-            def count(self) -> int:
-                return 1
+            def scaled(self, factor: float) -> float:
+                return factor
 
-            def pay(self) -> None:
-                return None
+            def entries(self, kind: list[str], limit: "Limit") -> dict:
+                return {}
     """
     assert _run(DataOverPrimitives, make_codebase, source) == []
-    # guard: the same return on another name is a Primitive
-    assert [(r, s) for r, s, *_ in _run(DataOverPrimitives, make_codebase, source.replace("is_paid", "paid"))] == [
-        ("primitive_signature", "Order.paid")
+    # guard: a second primitive parameter makes it one
+    two = source.replace('limit: "Limit"', "limit: int")
+    assert [(r, s, d) for r, s, _l, _e, d in _run(DataOverPrimitives, make_codebase, two)] == [
+        ("primitive_signature", "Order.entries", {"parameters": ["kind", "limit"]})
     ]
+
+
+def test_the_number_of_primitive_parameters_is_a_rule_config_field(make_codebase):
+    source = "def charge(customer_id: str, amount: float) -> None:\n    return None\n"
+    assert _run(DataOverPrimitives, make_codebase, source, primitive_budget=2) == []
+    assert len(_run(DataOverPrimitives, make_codebase, source, primitive_budget=1)) == 1
 
 
 def test_private_dunder_and_property_functions_are_not_the_public_surface(make_codebase):
@@ -245,9 +255,16 @@ def test_a_closure_is_not_the_public_surface(make_codebase):
     ]
 
 
-def test_a_codebase_without_any_annotation_is_not_measured(make_codebase):
-    # As in evaluate: with nothing annotated there is no Slot to score, and a
-    # repository that never adopted annotations is not judged on them.
+def test_a_codebase_without_any_annotation_is_judged_on_it(make_codebase):
+    # Skipping a repository that never annotated would reward deleting the
+    # annotations: its untyped signatures are what #27 flags.
     source = "def ship(order, address):\n    return order\n"
-    assert _run(DataOverPrimitives, make_codebase, source) is None
-    assert _run(DataOverPrimitives, make_codebase, source + "def label(order) -> str:\n    return ''\n") != []
+    assert _run(DataOverPrimitives, make_codebase, source) == [
+        ("untyped_signature", "ship", 1, 1, {"parameters": ["order", "address"]})
+    ]
+
+
+def test_a_codebase_without_a_public_function_is_not_judged(make_codebase):
+    private = "def _ship(order, address):\n    return order\n\nclass Order:\n    total: int\n"
+    assert _run(DataOverPrimitives, make_codebase, private) is None
+    assert _run(DataOverPrimitives, make_codebase, private + "def ship(order: Order) -> Order:\n    return order\n") == []

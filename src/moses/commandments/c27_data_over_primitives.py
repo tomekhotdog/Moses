@@ -13,16 +13,19 @@ accessors), closures aside (only the function around one calls it):
 
 - ``untyped_signature``: a parameter has no annotation (``self``/``cls``,
   ``*args`` and ``**kwargs`` aside), detail ``parameters``;
-- ``primitive_signature``: every parameter is annotated and the mean score of
-  the function's Slots is below ``violation_threshold``, detail
-  ``domain_score`` and ``worst_type``. The Slots are those ``evaluate``
-  scores: annotated parameters, and the return unless it should be primitive
-  (``-> None``, ``is_x -> bool``, ``count -> int``).
+- ``primitive_signature``: primitive obsession. Every parameter is annotated
+  and more than ``primitive_budget`` of them (so two or more, ``self``/``cls``,
+  ``*args`` and ``**kwargs`` aside) are annotated with Primitives, scored 0
+  on the scale above (``str``, ``list[int]``, ``Optional[float]``); detail
+  ``parameters``, the names of those. One Primitive is how most functions
+  take a name, a count or a flag, and the return is not counted: what a
+  function hands back is not what its caller has to build.
 
 The Span is the ``def`` statement: the function is not long or tangled
-because of what its parameters are called. ``None`` when the Codebase has no
-annotated Slot at all (``evaluate``'s gate): a repository that never adopted
-annotations is not judged on them.
+because of what its parameters are called. Unlike ``evaluate``, a Codebase
+with nothing annotated is judged, and its untyped signatures flagged:
+skipping it would reward deleting annotations. ``None`` only when the
+Codebase has no public function.
 """
 
 from __future__ import annotations
@@ -53,6 +56,9 @@ NAME = "Data over primitives"
 class RuleConfig:
     target_ratio: float = 0.6  # DSR earning full marks (opinionated, calibration-pending)
     violation_threshold: float = 0.5  # functions whose mean slot score is below this are flagged
+    # Score v3: a signature is primitive when more than this many of its
+    # parameters are annotated with Primitives.
+    primitive_budget: int = 1
 
 PRIMITIVE_NAMES = frozenset(
     {"str", "int", "float", "bool", "bytes", "complex", "bytearray", "object", "Any", "None", "NoneType"}
@@ -321,65 +327,44 @@ class DataOverPrimitives(Commandment):
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found = []
-        annotated = False
+        judged = False
         for f in iter_functions(codebase):
             if f.file.is_test or is_dunder(f.name) or is_private(f.name):
                 continue
-            if _is_property_or_setter(f.node):
+            if _is_property_or_setter(f.node) or is_closure(f):
                 continue
-            slots = _signature_slots(f)
-            annotated = annotated or bool(slots)
-            if is_closure(f):
-                continue
-            violation = _signature_violation(f, slots, config)
+            judged = True
+            violation = _signature_violation(f, config)
             if violation is not None:
                 found.append(violation)
-        annotated = annotated or any(
-            isinstance(statement, ast.AnnAssign)
-            and isinstance(statement.target, ast.Name)
-            and not is_private(statement.target.id)
-            and not is_dunder(statement.target.id)
-            for _source, cls in iter_classes(codebase)
-            if not is_private(cls.name)
-            for statement in cls.body
-        )
-        return sorted(found, key=lambda v: (v.file, v.line)) if annotated else None
+        return sorted(found, key=lambda v: (v.file, v.line)) if judged else None
 
 
-def _signature_slots(f: FunctionInfo) -> list[ast.expr]:
-    """The annotations ``evaluate`` scores for ``f``: annotated parameters,
-    then the return unless it should be primitive. The return is last, so it
-    wins a tie for the worst type, as in ``evaluate``."""
-    slots = [annotation for annotation in _param_annotations(f.node) if annotation is not None]
-    if f.node.returns is not None and not _exempt_return(f.name, f.node.returns):
-        slots.append(f.node.returns)
-    return slots
-
-
-def _unannotated_parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+def _named_parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.arg]:
+    """The parameters a caller fills in by position or name: ``self``/``cls``,
+    ``*args`` and ``**kwargs`` aside."""
     args = node.args
     named = [*args.posonlyargs, *args.args, *args.kwonlyargs]
     if named and named[0].arg in ("self", "cls"):
         named = named[1:]
-    return [arg.arg for arg in named if arg.annotation is None]
+    return named
 
 
-def _signature_violation(f: FunctionInfo, slots: list[ast.expr], config: RuleConfig) -> Violation | None:
+def _signature_violation(f: FunctionInfo, config: RuleConfig) -> Violation | None:
     line, end_line = def_span(f.node)
-    untyped = _unannotated_parameters(f.node)
+    parameters = _named_parameters(f.node)
+    untyped = [arg.arg for arg in parameters if arg.annotation is None]
+    primitive = [
+        arg.arg
+        for arg in parameters
+        if arg.annotation is not None and classify_annotation(arg.annotation) == 0.0
+    ]
     if untyped:
-        reason, detail = "untyped_signature", {"parameters": untyped}
-    elif slots:
-        scores = [classify_annotation(slot) for slot in slots]
-        score = mean(scores)
-        if score >= config.violation_threshold:
-            return None
-        # The first worst parameter, unless the return is as bad (``evaluate``).
-        worst = min(range(len(scores)), key=lambda i: (scores[i], i))
-        if slots[-1] is f.node.returns and scores[-1] <= scores[worst]:
-            worst = len(scores) - 1
+        reason = "untyped_signature"
+        detail = {"parameters": untyped}
+    elif len(primitive) > config.primitive_budget:
         reason = "primitive_signature"
-        detail = {"domain_score": round(score, 2), "worst_type": ast.unparse(slots[worst])}
+        detail = {"parameters": primitive}
     else:
         return None
     return Violation(
