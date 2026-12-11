@@ -319,6 +319,13 @@ def own_nodes(block) -> Iterator[ast.AST]:
             pending.extend(ast.iter_child_nodes(node))
 
 
+def own_lines(statement: ast.stmt) -> tuple[int, int]:
+    """(first line, last line) of ``statement`` itself: all of a simple
+    statement, the header of a compound one. The Span of a smell found in
+    the statement and not in the statements inside it."""
+    return _own_lines(statement)
+
+
 def def_span(function: FunctionNode) -> tuple[int, int]:
     """(first line, last line) of the ``def`` statement of ``function``: its
     ``def`` line through the end of its signature. The Span of a smell of the
