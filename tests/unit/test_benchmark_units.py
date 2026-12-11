@@ -115,3 +115,52 @@ def test_units_are_measured_on_the_source_alone(tmp_path):
     assert units["files"] == ["pkg/a.py"]
     assert [row[2] for row in units["budgets"]["11.statement_budget"]] == [2]
     assert units["statements"] == 2
+
+
+REDEFINED = '''
+import sys
+
+if sys.version_info > (3,):
+    def run(x):
+        if x == 1:
+            return 1
+        elif x == 2:
+            return 2
+        elif x == 3:
+            return 3
+        elif x == 4:
+            return 4
+        return 0
+else:
+    def run(x):
+        return _helper(x) + _other(x)
+
+
+def _helper(x):
+    return x
+
+
+def _other(x):
+    return [y for y in range(x)]
+'''
+
+
+def test_a_function_defined_twice_covers_only_its_own_helpers(tmp_path):
+    # The second `run` folds both helpers in; the first, flagged, has none.
+    # Matching helpers to their function by name gave the first all of them.
+    (tmp_path / "a.py").write_text(REDEFINED, encoding="utf-8")
+    codebase = load_codebase(tmp_path)
+    budget, _extract = BUDGETS["12.violation_threshold"]
+    detector = DETECTORS[12]
+    found = detector.detect(codebase, replace(detector.RuleConfig(), violation_threshold=4))
+    assert [(v.symbol, v.line) for v in found] == [("run", 5)]
+    expected = mass_share(found, function_masses(codebase))
+    assert share_at(budget, measure_units(codebase), 4) == pytest.approx(expected)
+
+
+def test_a_module_depth_is_not_rounded(tmp_path):
+    # A depth of 1.6667 reads 1.67 rounded: a Budget of 1.67 would flag it,
+    # the unit file would say it is not flagged.
+    (tmp_path / "a.py").write_text("def f(a, b):\n    x = a\n    y = b\n    z = x\n    return y\n", encoding="utf-8")
+    (value,) = [row[2] for row in measure_units(load_codebase(tmp_path))["budgets"]["1.depth_budget"]]
+    assert value == pytest.approx(5 / 3, abs=1e-12)

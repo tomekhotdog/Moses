@@ -39,7 +39,6 @@ from moses.commandments import (
     c08_dependency_architecture,
     c09_meaningful_names,
     c11_small_functions,
-    c12_cognitive_complexity,
     c13_few_parameters,
     c14_shallow_nesting,
     c23_narrow_scope,
@@ -60,7 +59,7 @@ from moses.commandments._ast_helpers import (
     walk_with_symbol,
 )
 from moses.commandments._class_index import ClassIndex
-from moses.commandments._complexity import function_masses, statements
+from moses.commandments._complexity import folded_functions, function_masses, statements
 from moses.commandments._import_graph import rooted_imports, rooted_modules
 from moses.models import Codebase, Violation
 from moses.tablets import tablet_of
@@ -199,12 +198,17 @@ def _per_module(found: list[Violation]) -> dict[str, list[Violation]]:
     return by_file
 
 
+def _depth(detail: dict) -> float:
+    """The depth the detector compared, not the rounded one it reports."""
+    return detail["statements"] / detail["surface"]
+
+
 def _deep_modules(repo: _Repository) -> list[Unit]:
     """#1: one unit per judged module: its depth, statements per unit of
     public surface; flagging it flags the ``def`` of each surface function."""
     found = _detected(c01_deep_modules.DeepModules(), repo.codebase, "shallow_module", depth_budget=math.inf)
     return [
-        (file, 1, spans[0].detail["depth"], spans[0].detail["statements"], [repo.covered(v) for v in spans])
+        (file, 1, _depth(spans[0].detail), spans[0].detail["statements"], [repo.covered(v) for v in spans])
         for file, spans in sorted(_per_module(found).items())
     ]
 
@@ -293,20 +297,20 @@ def _one_letter_locals(repo: _Repository) -> list[Unit]:
 
 def _folded(repo: _Repository) -> list[Unit]:
     """#12: one unit per FoldedFunction: the larger of its cognitive and
-    cyclomatic complexity; flagging it flags it and every helper folded in."""
-    detector = c12_cognitive_complexity.LowCognitiveComplexity()
-    found = detector.detect(repo.codebase, replace(detector.RuleConfig(), violation_threshold=0)) or []
-    helpers: dict[tuple[str, str], list[Violation]] = defaultdict(list)
-    for v in found:
-        if v.reason == "folded_into_over_budget":
-            helpers[(v.file, v.detail["folded_into"])].append(v)
+    cyclomatic complexity; flagging it flags it and every helper folded in.
+    Read from the folding itself, as the detector reads it: its Violations
+    name a helper's function only by a name two functions may share."""
     units = []
-    for root in (v for v in found if v.reason == "over_budget"):
-        members = [root, *helpers[(root.file, root.symbol)]]
-        weight = sum(repo.function_size[(m.file, m.line)] for m in members)
-        cover = sorted(set().union(*(repo.masses_in(m.file, m.line, m.end_line) for m in members)))
-        value = max(root.detail["cognitive"], root.detail["cyclomatic"])
-        units.append((root.file, root.line, value, weight, cover))
+    for relpath, source in repo.files.items():
+        tree = parse_file(source)
+        for function in folded_functions(tree) if tree is not None else ():
+            nodes = [node for _name, node in function.members]
+            weight = sum(statements(node) for node in nodes)
+            cover = sorted(
+                set().union(*(repo.masses_in(relpath, n.lineno, n.end_lineno or n.lineno) for n in nodes))
+            )
+            value = max(function.cognitive, function.cyclomatic)
+            units.append((relpath, nodes[0].lineno, value, weight, cover))
     return sorted(units)
 
 
