@@ -23,7 +23,9 @@ from moses.commandments.c28_program_to_interfaces import (
     ProgramToInterfaces,
     RuleConfig as C28Config,
 )
+from moses.config import Config
 from moses.loader import load_codebase
+from moses.tablets import judge_tablets
 
 
 @pytest.fixture
@@ -184,6 +186,43 @@ def test_c26_padding_is_a_known_residual(codebase_from_files):
     # >= 90 (not == 100) tolerates future curve tuning while still failing
     # the moment the assert-density signal stops crediting tautologies.
     assert result.score_contribution >= 90.0  # the padding dodge works
+
+
+def _tests_tablet(codebase):
+    results, _violations = judge_tablets(codebase, Config())
+    (tablet,) = [t for t in results if t.name == "Tests"]
+    return tablet
+
+
+IMPORT_EVERYTHING = "import mod\nimport other\n\n\ndef test_imports():\n    assert True\n"
+
+
+def test_c26_detect_importing_every_module_is_a_known_residual(codebase_from_files):
+    # ACCEPTED RESIDUAL (as for evaluate's padding): a test that imports every
+    # module and asserts `True` clears untested_module. Whether an assertion
+    # means anything is beyond AST analysis.
+    cb = codebase_from_files({"mod.py": UNTESTED_SOURCE, "other.py": UNTESTED_SOURCE,
+                              "test_mod.py": IMPORT_EVERYTHING})
+    assert TestHealth().detect(cb, C26Config()) == []  # the dodge works
+    assert _tests_tablet(cb).flagged_share == 0.0
+
+
+def test_c26_detect_a_test_without_an_assertion_is_still_flagged(codebase_from_files):
+    # CLOSED: importing a module is not testing it when the test asserts nothing.
+    lazy = IMPORT_EVERYTHING.replace("assert True", "mod.business_logic(order=None)")
+    cb = codebase_from_files({"mod.py": UNTESTED_SOURCE, "other.py": UNTESTED_SOURCE, "test_mod.py": lazy})
+    assert [(v.reason, v.symbol) for v in TestHealth().detect(cb, C26Config())] == [
+        ("no_assertions", "test_imports")
+    ]
+
+
+def test_c26_detect_deleting_the_tests_drives_the_tablet_to_zero(codebase_from_files):
+    # CLOSED: deleting every test must never take the Tests Tablet out of the
+    # Score (not measured); it scores 0 (spec invariant 6).
+    cb = codebase_from_files({"mod.py": UNTESTED_SOURCE, "other.py": UNTESTED_SOURCE})
+    tablet = _tests_tablet(cb)
+    assert tablet.status == "measured"
+    assert tablet.flagged_share == 1.0 and tablet.score == 0.0
 
 
 def test_c08_cycle_through_relative_imports(codebase_from_files):
