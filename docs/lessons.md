@@ -33,6 +33,97 @@ non-obvious things worth remembering.
   one unrecorded single-shot LLM judge. A Score must beat a plain-LOC baseline,
   survive metamorphic transforms and agree with an independent metric
   (`scb-check`). Judge scores stay as history; nothing is tuned against them.
+- **[decision] Size is counted in statements, never in lines (2026-12-11).**
+  The design had line-based FlaggedShares and mass `CC·√SLOC`; its own Reformat
+  invariance criterion (1%) cannot hold for either. Measured on the corpus:
+  mass by lines moved up to 0.035 under `ast.unparse`, and a line-based Hygiene
+  share moved 0.093 when twenty comment lines were removed. Lines also let a
+  share be diluted by wrapping, comments and docstrings, which is what an agent
+  told to raise the Score would do first. So: FunctionMass is
+  `CC·√statements`, and every other Tablet's share is flagged statements over
+  statements (`tablets.statement_share`). A compound statement counts by its
+  header; docstrings are not counted; a Span lying wholly in comments is
+  charged one statement per comment line, and an unflagged comment weighs
+  nothing, and a comment inside code another Span already flags is not charged
+  again. A rule's Budget must be in statements too: #11 flagged above 50
+  lines, and re-printing `report/html.py` moved its Complexity share by 0.904;
+  #11 now flags above 25 statements (about as many functions as 50 lines did;
+  fastapi has 77 functions over 50 lines that are under 15 statements). After
+  the change Reformat invariance reads 0.000 over 105 files (the corpus and
+  Moses' own source) under four transforms. Still in lines, for plan 2b: #1
+  and #26. Cost: shares are no longer "share of lines" as SlopCodeBench
+  reports them; the Convergent criterion is a rank correlation and does not
+  need them to be. The reformat check disables #17 and #34, because its
+  transforms delete and add comments and a deleted flagged comment is a real
+  change.
+- **[decision] Preview-only Commandments live in `PREVIEW_COMMANDMENTS`
+  (2026-12-11).** #32, #33 and #34 were minted for Score v3 and #4 was never in
+  the v2 enabled-set. They are kept out of `ALL_COMMANDMENTS`, `DESCRIPTIONS`
+  and `WEIGHTS`, and `Config.detects()` lets the Tablets run them, so the v2
+  Score cannot move while v3 is a preview. Plan 3 folds the two lists together.
+- **[decision] The v3 detector of #7 does not flag missing docstrings
+  (2026-12-11).** On the 24 corpus pairs it flagged the clean tier 76 times and
+  the primitive tier 54, and with it the Hygiene Tablet ordered the tiers at
+  chance (12 right, 12 wrong); without it 16 right, 4 wrong. A rule that
+  demands a docstring on every public name rewards docstrings that repeat the
+  name, the padding #34 exists to flag. The v2 `evaluate` still counts them.
+- **[decision] #6 treats a declared `None` return as a contract
+  (2026-12-11).** The design said "flag mixed None/value returns". Every one of
+  the seven hits on the clean tier was a function annotated `-> X | None` with
+  a docstring saying when; the primitive tier had none. A function is flagged
+  for returning None on some paths only when its annotation does not say so
+  (no annotation, or one without `None`/`Optional`). `-> Any` is still flagged.
+  Review added two exemptions with the same reasoning: `if <parameter> is
+  None: return None` passes a missing argument through, and `raise error` of a
+  name the function bound is not a new kind of failure. Known limit: a
+  function that falls off its end without `return` is not seen as returning
+  None. On unannotated code the rule still fires often (django: 188).
+- **[decision] In #18 `None` and a bool are answers, not stand-ins
+  (2026-12-11).** The design said "handlers that return a literal". Sampled on
+  the seed repositories, 23 of 24 such handlers were predicates and lookups
+  (`except OSError: return False` in `is_ipv4_address`, `except DoesNotExist:
+  return None`): the caller can tell the answer from a value. Only a string, a
+  number or an empty container stands in for a result, and only those are
+  `returns_default`. A broad handler is not flagged when it re-raises, ends
+  the program, or hands the exception on to something other than a log
+  (`errors.append(e)`). Known limits: `contextlib.suppress`, and a narrow
+  handler that only `continue`s, are not flagged.
+- **[decision] Clones are sought inside functions, and callee and attribute
+  names are part of a Clone's shape (2026-12-11).** Abstracting every
+  identifier (classic Type-2) made runs of `self.a = a` and
+  `parser.add_argument(…)` Clones of themselves, and module-level tables
+  Clones of each other. Kept: structure, operators, attribute names, names of
+  called functions, keyword names. Dropped: variable and parameter names,
+  string and number literals, annotations, docstrings. A run that repeats one
+  simple statement shape is not a Clone. Minimum size 30 syntax nodes (about a
+  six-statement function); at 30 and at 40 every sampled hit on the five seed
+  repositories was a real duplicate (sync/async twins, repeated route
+  methods). Known limit: module-level scripts are not searched.
+- **[decision] #33 flags an unused parameter only where the function owns its
+  signature (2026-12-11).** Flagging every unread parameter of a module-level
+  function was mostly wrong on the seed repositories: click callbacks, signal
+  receivers and exception handlers must take what their caller passes. The
+  rule now requires that the Codebase calls the function by its plain name
+  and never hands it on as a value or reaches it as an attribute (a method of
+  the same name made mod_wsgi's `check_password(environ, …)` look called);
+  methods, nested, decorated and stub functions are exempt, and a function
+  that only returns a constant is a stub (the null twin of a real
+  implementation). What is left is rare (django 2, fastapi 3, requests 1).
+- **[decision] #34 calls a comment a restatement only if it narrates
+  (2026-12-11).** A comment restates when it has a verb of narration ("set",
+  "return", "create"…) and every other content word is one of the next
+  statement's names. Without the verb requirement a fifth of the hits on the
+  seed repositories were labels for a group (`# Aggregates`, `# server
+  errors`), which name things and narrate nothing. Words inside string
+  literals do not count as names. A banner is a rule of punctuation that opens
+  or closes the comment, so tables and links are not banners.
+- **[decision] In #7 setting an object up is wiring and running it is work
+  (2026-12-11).** A module-level call is exempt from `import_side_effect` when
+  it registers something (`register*`, `connect`, on any receiver) or calls a
+  set-up method (`add*`, `include*`, `set*`, `mount`, `configure`, `install`)
+  on a name the module itself assigned or defined. `app.run()`,
+  `conn.execute(…)` and `thread.start()` stay flagged. Exempting every method
+  call on a module-made object, the first version, let those through.
 - **[decision] #12 folds single-use private helpers into their caller.** Helper
   splitting is the best-documented way to game a complexity budget (after
   inlining single-use helpers only 3–46% of metric gains remain — Chapados et

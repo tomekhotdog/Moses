@@ -81,7 +81,9 @@ def _parses_as_code(code: str) -> bool:
     if not any(ch in stripped for ch in "=()[].:"):
         return False
     try:
-        tree = ast.parse(code)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # prose with a backslash in it
+            tree = ast.parse(code)
     except (SyntaxError, ValueError):
         return False
     # An empty module or pure expression of a bare name is likely prose.

@@ -54,16 +54,25 @@ Each carries a **Fingerprint** that survives line shifts.
 
 ### FlaggedShare
 
-A Tablet's metric is the share of its population covered by the union of its
+A Tablet's metric is the share of its population flagged by the union of its
 Commandments' unsuppressed Spans:
 
 ```
-FlaggedShare = |flagged non-blank lines| / |population non-blank lines|
+FlaggedShare = |flagged statements| / |statements of the population|
 ```
 
-A line hit by three Commandments is charged once. The Complexity Tablet
-weights by function mass `CC · √SLOC` over all functions, which makes it
-directly comparable with SlopCodeBench erosion.
+A statement hit by three Commandments is charged once. A Span flags every
+statement it touches; a compound statement counts by its header, and the
+statements in its body count themselves. Docstrings are not counted. A Span
+that lies wholly in comments (commented-out code, a banner) is charged one
+statement per comment line; a comment that is not flagged weighs nothing.
+
+Size is counted in statements, never in lines, so that re-wrapping code,
+spacing it out, or adding comments and docstrings cannot move a share.
+
+The Complexity Tablet weights functions by mass, `CC · √statements`, over
+all functions: the measure SlopCodeBench calls erosion, with statements in
+place of lines.
 
 Source Tablets see non-test files only. The Tests Tablet sees test files and
 flags source modules that no test imports.
@@ -114,6 +123,8 @@ with suppressed Violations counted.
   function into private helpers to dodge the Budget gains nothing. Public
   helpers and helpers moved to another module are not folded.
 - **No test dilution.** Test code is scored only in the Tests Tablet.
+- **No layout dilution.** Shares count statements: blank lines, wrapping,
+  comments and docstrings add nothing to a population.
 - **Counted suppression.** `# moses: ignore[C30]` removes a Violation from
   `score` but not from the Verdict or `strict_score`.
 - **Comparability.** `compare` reports when two Verdicts differ in Moses
