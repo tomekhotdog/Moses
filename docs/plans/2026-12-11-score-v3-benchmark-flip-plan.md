@@ -132,7 +132,17 @@ delete `evals/calibrate.py` and the Weights and γ; `docs/commandments.md`,
   HTML report opened and read.
 
 ### Task 7: Convergence with SlopCodeBench
-**Depends on:** Task 4. **Needs the user's permission to run `scb-check`.**
+**Depends on:** Task 4. The user allowed running `uvx scb-check` on the
+Benchmark checkouts on 2026-12-11.
+
+`scb-check` 0.2.0: `uvx scb-check check <path> --output-format json` (run from
+a scratch directory, never inside a checkout). Exit code 1 means findings,
+not failure. Fields used: `erosion` (mass share of high-CC functions),
+`cog_erosion`, `clone_loc / total_loc`. It also reads non-Python files (a
+django `.js` file fails to parse with a warning). Early reading on the five
+seed repositories, Tablet shares of 2026-12-11: Spearman 0.9 for Complexity
+against `erosion`, 0.9 for Duplication against the clone ratio (n = 5,
+indicative only).
 
 - Run `scb-check` on every Benchmark checkout (static analysis only) and
   compute Spearman between the Complexity FlaggedShare and its erosion score,
