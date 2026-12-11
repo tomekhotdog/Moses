@@ -11,9 +11,14 @@ loneliness only. Curve: 100 - slope*ratio.
 
 Score v3 (``detect``) flags the class, with the class as its Span:
 
-- ``tiny_class`` (detail ``methods``): a function in disguise. The class has
-  at least one and at most ``tiny_method_max`` named (non-dunder) methods,
-  stands alone, and nothing in the Codebase inherits from it.
+- ``tiny_class`` (detail ``methods``): a function in disguise, the shape of
+  "stop writing classes". The class has an ``__init__`` that only stores
+  arguments on ``self`` (each statement a plain ``self.x = <expression of
+  the parameters>``, no call), no other dunder, one named method (up to
+  ``tiny_method_max``) that assigns nothing on ``self``, so nothing changes
+  after construction: ``Greeter(name).greet(other)`` is ``greet(name,
+  other)``. It stands alone, nothing in the Codebase inherits from it, and
+  no parameter is annotated with it.
 - ``lone_abstraction`` (detail ``subclasses``): an abstraction with at most
   one direct subclass in the Codebase that no parameter asks for.
 
@@ -24,14 +29,16 @@ classes of django. What the samples showed, and what is therefore left alone:
   nothing about its size: it is a framework hook, a Strategy, one variant
   among many (``class TruncMonth(TruncBase): kind = "month"``). ``evaluate``
   exempts only direct implementers of an ABC or Protocol;
-- a class with no named method (60): a value with ``__eq__``, a sentinel, a
-  descriptor, a callable. Its dunders are what it is for;
+- a class with no named method (60), or with a dunder besides ``__init__``:
+  a value with ``__eq__``, a sentinel, a descriptor, a callable, an
+  iterator, a proxy. Its dunders are what it is for;
 - a class other classes inherit from, and one that leaves a method to its
   subclasses (``raise NotImplementedError``): a mixin or a base, not a
-  function.
-
-Still flagged, and arguable: a value object with one extra method
-(``httpx.Timeout.as_dict``), a descriptor with one named helper.
+  function;
+- a class whose constructor builds something (a compiled pattern, a
+  connection), checks its arguments, or is missing; a class whose method
+  keeps state (a counter, a cache); a class some signature asks for (a type
+  in use). Before these, the samples held 2 or 3 functions in disguise of 8.
 
 A class is the one its module and name say it is (``ClassIndex``):
 ``evaluate`` counts subclasses by bare name. Nested classes are not judged
@@ -51,6 +58,7 @@ from ._ast_helpers import (
     is_abstraction,
     is_data_type,
     is_dunder,
+    is_string_statement,
     iter_classes,
     iter_functions,
     leaves_methods_to_subclasses,
@@ -84,13 +92,89 @@ def _asked_for(index: ClassIndex, codebase) -> set[ClassKey]:
     return asked
 
 
-def _is_function_in_disguise(index: ClassIndex, entry, config: RuleConfig) -> bool:
-    """One named method (up to ``tiny_method_max``) on a class that stands
-    alone and that nothing builds on."""
+_SIMPLE = (
+    ast.Name, ast.Constant, ast.Attribute, ast.Subscript, ast.Slice, ast.BoolOp, ast.BinOp,
+    ast.UnaryOp, ast.Compare, ast.IfExp, ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred,
+    ast.expr_context, ast.boolop, ast.operator, ast.unaryop, ast.cmpop,
+)
+
+
+def _instance_root(target: ast.AST, instance: str) -> bool:
+    """Whether ``target`` is ``self.x``, ``self.x[k]``, ``self.x.y``…"""
+    while isinstance(target, (ast.Attribute, ast.Subscript)):
+        target = target.value
+        if isinstance(target, ast.Name):
+            return target.id == instance
+    return False
+
+
+def _only_stores_arguments(init: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Whether the body of ``init`` is plain ``self.x = <expression of the
+    parameters>`` statements, storing at least one parameter."""
+    every = [*init.args.posonlyargs, *init.args.args, *init.args.kwonlyargs, init.args.vararg, init.args.kwarg]
+    parameters = [arg.arg for arg in every if arg is not None]
+    if not parameters:
+        return False
+    instance, parameters = parameters[0], set(parameters[1:])
+    stored = False
+    for statement in init.body:
+        if is_string_statement(statement):
+            continue
+        if isinstance(statement, ast.Assign):
+            targets, value = statement.targets, statement.value
+        elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
+            targets, value = [statement.target], statement.value
+        else:
+            return False
+        if not all(isinstance(t, ast.Attribute) and _instance_root(t, instance) for t in targets):
+            return False
+        nodes = list(ast.walk(value))
+        if not all(isinstance(node, _SIMPLE) for node in nodes):
+            return False
+        names = {node.id for node in nodes if isinstance(node, ast.Name)}
+        if not names <= parameters:
+            return False
+        stored = stored or bool(names)
+    return stored
+
+
+def _changes_instance(method: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Whether ``method`` assigns, augments or deletes anything on ``self``."""
+    if not method.args.args:
+        return False
+    instance = method.args.args[0].arg
+    for node in ast.walk(method):
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+            targets = [node.target]
+        elif isinstance(node, ast.Delete):
+            targets = node.targets
+        else:
+            continue
+        for target in targets:
+            parts = target.elts if isinstance(target, (ast.Tuple, ast.List)) else [target]
+            if any(_instance_root(part, instance) for part in parts):
+                return True
+    return False
+
+
+def _is_function_in_disguise(index: ClassIndex, entry, asked_for: set[ClassKey], config: RuleConfig) -> bool:
+    """A constructor that stores its arguments, no other dunder, and one named
+    method (up to ``tiny_method_max``) that changes nothing on the instance,
+    on a class that stands alone, that nothing builds on and that no
+    signature asks for."""
     cls = entry.node
     if not stands_alone(cls) or leaves_methods_to_subclasses(cls) or index.subclasses(entry.key):
         return False
-    return 1 <= _non_dunder_method_count(cls) <= config.tiny_method_max
+    if entry.key in asked_for:
+        return False
+    methods = methods_of(cls)
+    dunders = [method for method in methods if is_dunder(method.name)]
+    named = [method for method in methods if not is_dunder(method.name)]
+    if [method.name for method in dunders] != ["__init__"] or not 1 <= len(named) <= config.tiny_method_max:
+        return False
+    return _only_stores_arguments(dunders[0]) and not any(_changes_instance(method) for method in named)
 
 
 class PatternParsimony(Commandment):
@@ -204,6 +288,6 @@ class PatternParsimony(Commandment):
                 if subclasses <= 1 and entry.key not in asked_for:
                     flag(entry, "lone_abstraction", subclasses=subclasses)
                 continue
-            if _is_function_in_disguise(index, entry, config):
+            if _is_function_in_disguise(index, entry, asked_for, config):
                 flag(entry, "tiny_class", methods=_non_dunder_method_count(entry.node))
         return sorted(found, key=lambda v: (v.file, v.line)) if judged else None

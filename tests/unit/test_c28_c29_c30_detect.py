@@ -269,6 +269,9 @@ def test_a_class_with_one_method_is_a_function_in_disguise(make_codebase):
                 return "hi " + self.name
 
         class Account:
+            def __init__(self, owner):
+                self.owner = owner
+
             def deposit(self, amount):
                 return amount
 
@@ -321,8 +324,11 @@ def test_a_subclass_is_as_large_as_what_it_inherits(make_codebase):
                     return 3
 
             class Lonely(object):
+                def __init__(self, n):
+                    self.n = n
+
                 def run(self):
-                    return 4
+                    return self.n
         """,
     }
     found = _run(PatternParsimony, make_codebase, files)
@@ -330,6 +336,83 @@ def test_a_subclass_is_as_large_as_what_it_inherits(make_codebase):
         ("lone_abstraction", "Rule"),
         ("tiny_class", "Lonely"),
     ]
+
+
+DISGUISED = """
+    class Greeter:
+        def __init__(self, name, greeting="hi", config=None):
+            self.name = name
+            self.greeting: str = greeting or config.greeting
+            self.loud = False
+
+        def greet(self, other):
+            return self.greeting + " " + self.name + other
+"""
+
+
+def _tiny(make_codebase, source):
+    return [symbol for reason, symbol, *_ in _run(PatternParsimony, make_codebase, source) if reason == "tiny_class"]
+
+
+def test_the_shape_flagged_is_a_constructor_that_stores_its_arguments_and_one_method(make_codebase):
+    # "Stop writing classes": the arguments wait in `self` for the one call
+    # that uses them. greet(name, greeting, other) says the same.
+    assert _tiny(make_codebase, DISGUISED) == ["Greeter"]
+
+
+def test_a_class_without_a_constructor_is_not_that_shape(make_codebase):
+    # A namespace of one method, a mixin, a registry: nothing waits in self.
+    namespace = """
+    class Greeter:
+        greeting = "hi"
+
+        def greet(self, other):
+            return self.greeting + " " + other
+"""
+    assert _tiny(make_codebase, namespace) == []
+    assert _tiny(make_codebase, DISGUISED) == ["Greeter"]  # guard: with the constructor
+
+
+def test_a_constructor_that_does_work_is_not_only_storing(make_codebase):
+    # The class holds something built once and used many times: a connection,
+    # a compiled pattern, a checked value.
+    built = DISGUISED.replace('greeting or config.greeting', 'compile(greeting)')
+    connected = DISGUISED.replace('greeting or config.greeting', 'config.connect(greeting)')
+    assert _tiny(make_codebase, connected) == []
+    checked = DISGUISED.replace('self.loud = False', 'if not name:\n                raise ValueError(name)')
+    assert _tiny(make_codebase, built) == []
+    assert _tiny(make_codebase, checked) == []
+
+
+def test_another_dunder_makes_it_a_protocol_object(make_codebase):
+    # A callable, an iterator, a proxy, a printable value: its dunders are
+    # what it is for.
+    for dunder in ("__call__", "__iter__", "__getattr__", "__repr__"):
+        source = DISGUISED + f"""
+        def {dunder}(self, *args):
+            return self.name
+"""
+        assert _tiny(make_codebase, source) == [], dunder
+
+
+def test_a_method_that_changes_the_instance_keeps_state_after_construction(make_codebase):
+    # A counter, a cache, a builder: the object outlives the call that uses it.
+    for change in ("self.loud = True", "self.count += 1", "self.seen[other] = 1", "del self.name"):
+        source = DISGUISED.replace('return self.greeting', f'{change}\n            return self.greeting')
+        assert _tiny(make_codebase, source) == [], change
+
+
+def test_a_class_a_signature_asks_for_is_a_type_in_use(make_codebase):
+    asked = DISGUISED + """
+    def welcome(greeter: Greeter, other: str):
+        return greeter.greet(other)
+"""
+    assert _tiny(make_codebase, asked) == []
+    unasked = DISGUISED + """
+    def welcome(greeter, other: str):
+        return greeter.greet(other)
+"""
+    assert _tiny(make_codebase, unasked) == ["Greeter"]
 
 
 def test_a_class_others_build_on_is_a_base_not_a_function_in_disguise(make_codebase):
@@ -346,8 +429,11 @@ def test_a_class_others_build_on_is_a_base_not_a_function_in_disguise(make_codeb
                 return []
 
         class Unused:
+            def __init__(self, data):
+                self.data = data
+
             def to_json(self):
-                return "{}"
+                return str(self.data)
     """
     assert [symbol for _r, symbol, *_ in _run(PatternParsimony, make_codebase, source)] == ["Unused"]
 
@@ -387,12 +473,18 @@ def test_a_class_with_no_named_method_is_a_value_a_marker_or_a_protocol_object(m
 def test_a_base_that_leaves_its_method_to_subclasses_is_an_abstraction(make_codebase):
     source = """
         class Stream:
+            def __init__(self, raw):
+                self.raw = raw
+
             def read(self):
                 raise NotImplementedError("subclasses read")
 
         class Concrete:
+            def __init__(self, raw):
+                self.raw = raw
+
             def read(self):
-                return b""
+                return self.raw
     """
     assert [symbol for _r, symbol, *_ in _run(PatternParsimony, make_codebase, source)] == ["Concrete"]
 
