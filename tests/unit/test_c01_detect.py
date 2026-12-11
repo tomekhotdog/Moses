@@ -251,3 +251,48 @@ def test_a_click_group_of_the_module_registers_its_commands(make_codebase):
     assert _detect(make_codebase, {"cli.py": imported}, RuleConfig(depth_budget=100.0))[0].detail[
         "surface"
     ] == 1 + 4 + 2
+
+
+CONTRACT = """
+    class Store:
+        def get(self, key, default):
+            raise NotImplementedError
+
+        def put(self, key, value, ttl):
+            raise NotImplementedError
+"""
+
+IMPLEMENTATION = """
+    from .contract import Store
+
+
+    class MemoryStore(Store):
+        def get(self, key, default):
+            return self.items.get(key, default)
+
+        def put(self, key, value, ttl):
+            self.items[key] = value
+"""
+
+
+def test_a_method_implementing_a_contract_of_the_codebase_is_no_surface(make_codebase):
+    # The signatures of `get` and `put` were chosen by the contract, and a
+    # caller learns them there: counting them again in every implementation
+    # made each one shallow (the Idioms check flagged an exception hierarchy
+    # and a contract's implementations). The contract still counts them once.
+    files = {"pkg/__init__.py": "", "pkg/contract.py": CONTRACT, "pkg/memory.py": IMPLEMENTATION}
+    found = _detect(make_codebase, files, RuleConfig(depth_budget=100.0))
+    assert {v.file for v in found} == {"pkg/contract.py"}
+    assert found[0].detail["surface"] == 3 + 4
+
+
+def test_a_new_public_method_of_a_subclass_is_still_surface(make_codebase):
+    # Guard: only what the contract defines is the contract's. A method the
+    # subclass adds is a signature its own callers must learn.
+    extended = IMPLEMENTATION + "\n        def flush(self, everything):\n            self.items.clear()\n"
+    files = {"pkg/__init__.py": "", "pkg/contract.py": CONTRACT, "pkg/memory.py": extended}
+    found = _detect(make_codebase, files, RuleConfig(depth_budget=100.0))
+    assert [(v.symbol, v.detail["surface"]) for v in found if v.file == "pkg/memory.py"] == [
+        ("MemoryStore.flush", 2)
+    ]
+

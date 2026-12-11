@@ -22,6 +22,10 @@ module's size (httpx's 2,000-line client, fastapi's 5,000-line
   deleters add nothing to it, and neither does a function registered on an
   object of the module (``@router.get("/")``, ``@cli.command()``,
   ``@bp.route``), which that object calls, not a caller of the module;
+- a method that implements or overrides a method of a class of the Codebase
+  above its own adds nothing either: its signature is the contract's, counted
+  once, in the contract's module (an exception hierarchy, the implementations
+  of a store). A method the subclass adds is surface;
 - a module with no public function is not judged, and ``None`` is returned
   when no module is.
 
@@ -37,6 +41,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import CommandmentResult, Violation
+from ._class_index import ClassIndex
 from ._ast_helpers import (
     clamp,
     decorator_names,
@@ -137,9 +142,16 @@ def _surface_defs(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.Asy
     return found
 
 
-def _public_surface(tree: ast.Module) -> int:
-    """Σ(1 + parameters) over the functions of ``_surface_defs``."""
-    return sum(1 + len(param_names(node, skip_self=True)) for _name, node in _surface_defs(tree))
+def _contract_free_defs(tree: ast.Module, source, index: ClassIndex):
+    """``_surface_defs`` less the methods that implement or override a method
+    of a class of the Codebase above their own: their signature is the
+    contract's, and the contract's module counts it, once."""
+    return [(symbol, node) for symbol, node in _surface_defs(tree) if not index.overrides(source, symbol)]
+
+
+def _public_surface(defs) -> int:
+    """Σ(1 + parameters) over ``defs``."""
+    return sum(1 + len(param_names(node, skip_self=True)) for _name, node in defs)
 
 
 class DeepModules(Commandment):
@@ -187,11 +199,13 @@ class DeepModules(Commandment):
         )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
+        index = ClassIndex.of(codebase)
         found = []
         judged = False
         for source in codebase.files:
             tree = parse_file(source)
-            surface = _public_surface(tree) if tree is not None else 0
+            defs = _contract_free_defs(tree, source, index) if tree is not None else []
+            surface = _public_surface(defs)
             if not surface:
                 continue
             judged = True
@@ -199,7 +213,7 @@ class DeepModules(Commandment):
             depth = statements / surface
             if depth < config.depth_budget:
                 detail = {"depth": round(depth, 2), "statements": statements, "surface": surface}
-                for symbol, node in _surface_defs(tree):
+                for symbol, node in defs:
                     first, last = def_span(node)
                     found.append(
                         Violation(
