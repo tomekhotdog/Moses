@@ -28,16 +28,50 @@ def _leaning_on(count: int) -> str:
 # --- #2 -------------------------------------------------------------------
 
 
-def test_a_class_using_more_imported_names_than_the_budget_is_flagged_whole(make_codebase):
+def _sites(found):
+    return [(v.reason, v.symbol, v.line, v.end_line, v.column, v.detail) for v in found]
+
+
+def test_a_class_over_the_budget_is_flagged_where_it_uses_its_imports(make_codebase):
+    # The Span is the evidence, not the container: charging the whole class
+    # made the share measure the size of a few large classes.
     assert _coupling(make_codebase, {"a.py": _leaning_on(14)}) == []  # at the Budget
     found = _coupling(make_codebase, {"a.py": _leaning_on(15)})
-    assert [(v.reason, v.symbol, v.line, v.end_line, v.detail) for v in found] == [
-        ("high_coupling", "Hub", 3, 19, {"cbo": 15})
+    assert _sites(found) == [
+        ("high_coupling", "Hub.run", 5 + i, 5 + i, 8, {"cbo": 15, "names": [f"n{i}"]}) for i in range(15)
     ]
     assert _coupling(make_codebase, {"a.py": _leaning_on(14)}, floor=13.0) != []
 
 
+def test_only_the_statements_that_use_an_import_are_coupling_sites(make_codebase):
+    source = """
+        import os, sys, json
+        from lib import Base, LibError
+
+        class Store(Base):
+            path: str = "x"
+
+            def load(self, name: json.JSONDecoder) -> dict:
+                cleaned = name.strip()
+                try:
+                    return json.loads(os.environ[cleaned]) or sys.exit()
+                except LibError:
+                    return {}
+    """
+    found = _coupling(make_codebase, {"a.py": source}, floor=4.0)
+    assert [(v.symbol, v.line, v.end_line, v.detail["names"]) for v in found] == [
+        ("Store", 4, 4, ["Base"]),  # the class statement: its bases
+        ("Store.load", 7, 7, ["json"]),  # the def statement: its signature
+        ("Store.load", 9, 9, ["LibError"]),  # the handler's type, on the try
+        ("Store.load", 10, 10, ["json", "os", "sys"]),
+    ]
+    assert {v.detail["cbo"] for v in found} == {5}
+    assert _coupling(make_codebase, {"a.py": source}, floor=5.0) == []  # guard: at the Budget
+
+
 def test_coupling_is_counted_per_class_not_per_module(make_codebase):
+    # A class nested in another counts toward the class that holds it, but
+    # its statements are its own: they are charged when it is flagged itself.
     source = """
         import os, sys, json, re
 
@@ -46,6 +80,9 @@ def test_coupling_is_counted_per_class_not_per_module(make_codebase):
                 return json.loads(os.environ["X"])
 
         class Outer:
+            def size(self):
+                return os.sep
+
             class Inner:
                 def run(self):
                     return re.compile(sys.argv[1])
@@ -54,10 +91,10 @@ def test_coupling_is_counted_per_class_not_per_module(make_codebase):
             return os, sys, json, re
     """
     found = _coupling(make_codebase, {"a.py": source}, floor=1.0)
-    assert [(v.symbol, v.detail) for v in found] == [
-        ("Reader", {"cbo": 2}),
-        ("Outer", {"cbo": 2}),
-        ("Outer.Inner", {"cbo": 2}),
+    assert [(v.symbol, v.line, v.detail) for v in found] == [
+        ("Reader.read", 5, {"cbo": 2, "names": ["json", "os"]}),
+        ("Outer.size", 9, {"cbo": 3, "names": ["os"]}),
+        ("Outer.Inner.run", 13, {"cbo": 2, "names": ["re", "sys"]}),
     ]
 
 
@@ -75,7 +112,9 @@ def test_the_vocabulary_of_annotations_is_not_coupling(make_codebase):
                 return a(b(f, m))
     """
     assert _coupling(make_codebase, {"a.py": typed}, floor=2.0) == []
-    assert [v.detail for v in _coupling(make_codebase, {"a.py": typed}, floor=1.0)] == [{"cbo": 2}]
+    assert [(v.line, v.detail) for v in _coupling(make_codebase, {"a.py": typed}, floor=1.0)] == [
+        (9, {"cbo": 2, "names": ["a", "b"]})
+    ]
 
 
 def test_without_a_class_there_is_no_coupling_to_judge(make_codebase):
