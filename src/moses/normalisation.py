@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import json
 import math
+import warnings
 from bisect import bisect_right
 from collections import defaultdict
+from dataclasses import dataclass
 from functools import lru_cache
 from importlib import resources
-from typing import Sequence
+from types import MappingProxyType
+from typing import Mapping, Sequence
 
 BEST = 95.0
 WORST = 5.0
@@ -60,11 +63,46 @@ def score_from_share(share: float, quantiles: Sequence[float] = ()) -> float:
     return y0 + (y1 - y0) * (share - x0) / (x1 - x0)
 
 
+@dataclass(frozen=True)
+class Benchmark:
+    """Quantiles of the Benchmark repositories' FlaggedShares, per Tablet and
+    per Commandment. An empty Benchmark puts every score on the linear scale."""
+
+    tablets: Mapping[str, tuple[float, ...]] = MappingProxyType({})
+    commandments: Mapping[str, tuple[float, ...]] = MappingProxyType({})
+
+    def tablet(self, name: str) -> tuple[float, ...]:
+        return self.tablets.get(name, ())
+
+    def commandment(self, number: int) -> tuple[float, ...]:
+        return self.commandments.get(str(number), ())
+
+    @classmethod
+    def from_table(cls, table: dict) -> Benchmark:
+        """Read a table written by ``evals.benchmark.build``. Raises
+        ``ValueError`` or ``TypeError`` when it is not one."""
+        return cls(_section(table, "tablets"), _section(table, "commandments"))
+
+
+def _section(table: dict, name: str) -> Mapping[str, tuple[float, ...]]:
+    section = {str(key): tuple(map(float, values)) for key, values in table[name].items()}
+    for key, values in section.items():
+        if not all(0.0 <= value <= 1.0 for value in values):
+            raise ValueError(f"{name}[{key}] holds a quantile outside 0..1")
+    return MappingProxyType(section)
+
+
 @lru_cache(maxsize=1)
-def load_benchmark() -> dict:
-    """The shipped Benchmark quantile table. Empty before one has been built,
-    in which case every score falls back to the linear mapping."""
-    table = resources.files("moses.data") / "benchmark.json"
-    if not table.is_file():
-        return {"tablets": {}, "commandments": {}}
-    return json.loads(table.read_text(encoding="utf-8"))
+def load_benchmark() -> Benchmark:
+    """The shipped Benchmark. Empty before one has been built; a table that
+    cannot be read is reported and ignored, so judging never fails on it."""
+    source = resources.files("moses.data") / "benchmark.json"
+    if not source.is_file():
+        return Benchmark()
+    try:
+        return Benchmark.from_table(json.loads(source.read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        warnings.warn(
+            f"Benchmark table ignored, scores use the linear scale: {error!r}", stacklevel=2
+        )
+        return Benchmark()

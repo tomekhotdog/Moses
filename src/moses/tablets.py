@@ -140,7 +140,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
                 "flagged_share": None if share is None else round(share, 4),
                 "score": None
                 if share is None
-                else round(score_from_share(share, benchmark["commandments"].get(str(number), ())), 2),
+                else round(score_from_share(share, benchmark.commandment(number)), 2),
                 "violation_count": len(found),
             }
             if error:
@@ -158,7 +158,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
             if share is not None:
                 result.status = "measured"
                 result.flagged_share = share
-                result.score = score_from_share(share, benchmark["tablets"].get(tablet.name, ()))
+                result.score = score_from_share(share, benchmark.tablet(tablet.name))
         results.append(result)
         violations.extend(found_here)
     return results, fingerprinted(violations)

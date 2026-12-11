@@ -175,7 +175,7 @@ class CommandmentResult:
 @dataclass
 class TabletResult:
     """One Tablet's outcome: its FlaggedShare, its score, and a row per
-    Commandment that ran (number, status, flagged_share, violation_count)."""
+    Commandment that ran (number, status, flagged_share, score, violation_count)."""
 
     name: str
     status: str = "not_measured"

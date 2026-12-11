@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import tomllib
 from collections import defaultdict
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from moses import __version__
 from moses.config import Config
 from moses.engine import run
 
@@ -32,13 +34,32 @@ class Repo:
     name: str
     url: str
     sha: str
-    kind: str
+    kind: str  # library | service | tool: recorded now, for strata in the full Benchmark
     path: str
+
+
+def _stays_inside(part: str) -> bool:
+    path = PurePosixPath(part)
+    return bool(part) and not path.is_absolute() and ".." not in path.parts
+
+
+def _checked(repo: Repo) -> Repo:
+    """The list is project data, but its values reach git and the file system."""
+    ok = (
+        re.fullmatch(r"[\w.-]+", repo.name)
+        and re.fullmatch(r"[0-9a-f]{40}", repo.sha)
+        and repo.url.startswith("https://")
+        and _stays_inside(repo.name)
+        and _stays_inside(repo.path)
+    )
+    if not ok:
+        raise ValueError(f"not a pinned https repository with a relative path: {repo}")
+    return repo
 
 
 def load_repos(path: Path = REPOS_FILE) -> list[Repo]:
     data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
-    return [Repo(**entry) for entry in data["repo"]]
+    return [_checked(Repo(**entry)) for entry in data["repo"]]
 
 
 def _git(args: list[str], cwd: Path) -> str:
@@ -47,14 +68,17 @@ def _git(args: list[str], cwd: Path) -> str:
 
 
 def fetch(repo: Repo, cache: Path = CACHE_DIR) -> Path:
-    """Check out exactly ``repo.sha`` under ``cache``; a no-op when already there."""
+    """Check out exactly ``repo.sha`` under ``cache``, fetching only when it is
+    not already there. What is judged must be that commit and nothing else."""
     checkout = cache / repo.name
-    if (checkout / ".git").exists() and _git(["rev-parse", "HEAD"], checkout) == repo.sha:
-        return checkout
-    checkout.mkdir(parents=True, exist_ok=True)
-    _git(["init", "-q"], checkout)
-    _git(["fetch", "-q", "--depth", "1", repo.url, repo.sha], checkout)
-    _git(["checkout", "-q", "FETCH_HEAD"], checkout)
+    if not ((checkout / ".git").exists() and _git(["rev-parse", "HEAD"], checkout) == repo.sha):
+        checkout.mkdir(parents=True, exist_ok=True)
+        _git(["init", "-q"], checkout)
+        _git(["fetch", "-q", "--depth", "1", "--", repo.url, repo.sha], checkout)
+        _git(["checkout", "-q", "--force", "FETCH_HEAD"], checkout)
+    stray = _git(["status", "--porcelain", "--ignored"], checkout)
+    if stray:
+        raise RuntimeError(f"{checkout} is not a clean checkout of {repo.sha}:\n{stray}")
     return checkout
 
 
@@ -66,7 +90,9 @@ def measure(repo: Repo, checkout: Path) -> dict:
         "kind": repo.kind,
         "non_blank_loc": verdict.overview["non_blank_loc"],
         "tablets": {
-            t.name: round(t.flagged_share, 6) for t in verdict.tablets if t.flagged_share is not None
+            tablet.name: round(tablet.flagged_share, 6)
+            for tablet in verdict.tablets
+            if tablet.flagged_share is not None
         },
         "commandments": {
             str(row["number"]): row["flagged_share"]
@@ -79,6 +105,8 @@ def measure(repo: Repo, checkout: Path) -> dict:
 
 def quantiles(values: list[float], count: int = QUANTILE_COUNT) -> list[float]:
     """``count`` evenly spaced quantiles of ``values``, ascending."""
+    if count < 2:
+        raise ValueError("quantiles need both ends: count must be at least 2")
     ordered = sorted(values)
     if not ordered:
         return []
@@ -92,7 +120,13 @@ def quantiles(values: list[float], count: int = QUANTILE_COUNT) -> list[float]:
     return result
 
 
+def _name(entry: dict) -> str:
+    return entry["name"]
+
+
 def build_table(metrics: list[dict]) -> dict:
+    """The shipped table: which commits were judged, by which Moses, and the
+    quantiles of their FlaggedShares."""
     tablets: dict[str, list[float]] = defaultdict(list)
     commandments: dict[str, list[float]] = defaultdict(list)
     for entry in metrics:
@@ -102,7 +136,8 @@ def build_table(metrics: list[dict]) -> dict:
             commandments[number].append(share)
     return {
         "provisional": True,
-        "repositories": sorted(entry["name"] for entry in metrics),
+        "moses_version": __version__,
+        "repositories": {entry["name"]: entry["sha"] for entry in sorted(metrics, key=_name)},
         "tablets": {name: quantiles(values) for name, values in sorted(tablets.items())},
         "commandments": {
             number: quantiles(values)
