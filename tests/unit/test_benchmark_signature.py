@@ -5,8 +5,17 @@ since then must fail here, by name, until the Benchmark is rebuilt."""
 from __future__ import annotations
 
 import copy
+import json
 
-from evals.benchmark.build import code_digest, detector_signature, stale_parts
+from evals.benchmark.build import SHIPPED_TABLE, code_digest, detector_signature, stale_parts
+
+
+def test_the_shipped_benchmark_was_judged_by_the_detectors_in_this_tree():
+    # A detector or a default changed without a rebuild ships scores against
+    # quantiles no detector here produced.
+    shipped = json.loads(SHIPPED_TABLE.read_text(encoding="utf-8"))
+    stale = stale_parts(shipped.get("signature"), detector_signature())
+    assert not stale, "the Benchmark is stale, rebuild it (python -m evals.benchmark.build): " + "; ".join(stale)
 
 
 def test_a_changed_detector_is_named_by_its_rule():
