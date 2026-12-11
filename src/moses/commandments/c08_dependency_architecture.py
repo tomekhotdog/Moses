@@ -62,8 +62,12 @@ NAME = "Dependency architecture"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    fanout_budget: int = 8
-    god_threshold: int = 12
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 13 (p70 10, p90 18).
+    fanout_budget: int = 13
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 24 (p70 18, p90 35).
+    god_threshold: int = 24
     god_min_fanout: int = 3
     slope: float = 150.0
 

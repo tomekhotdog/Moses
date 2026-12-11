@@ -34,8 +34,9 @@ def test_a_changed_default_is_named_with_both_values():
     # every FlaggedShare of the Benchmark was measured at the old value.
     recorded = detector_signature()
     current = copy.deepcopy(recorded)
-    current["defaults"]["11"]["statement_budget"] = 30
-    assert stale_parts(recorded, current) == ["#11 default statement_budget: 25 -> 30"]
+    old = recorded["defaults"]["11"]["statement_budget"]
+    current["defaults"]["11"]["statement_budget"] = old + 5
+    assert stale_parts(recorded, current) == [f"#11 default statement_budget: {old} -> {old + 5}"]
 
 
 def test_a_new_or_removed_detector_is_named():

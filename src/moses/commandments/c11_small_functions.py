@@ -22,10 +22,12 @@ class RuleConfig:
     loc_budget: int = 50
     slope: float = 2.0
     violation_threshold: int = 50
-    # Score v3: statements above which a function is flagged. Lines move with
-    # layout (fastapi has 77 functions over 50 lines that are under 15
-    # statements); 25 flags about as many functions as 50 lines did.
-    statement_budget: int = 25
+    # Score v3: statements above which a function is flagged (statements, not
+    # lines: fastapi has 77 functions over 50 lines that are under 15
+    # statements).
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 31 (p70 23, p90 50).
+    statement_budget: int = 30
 
 
 class SmallFunctions(Commandment):

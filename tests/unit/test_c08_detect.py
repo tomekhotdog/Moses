@@ -11,6 +11,11 @@ def _detect(make_codebase, files, config=RuleConfig()):
     return DependencyArchitecture().detect(make_codebase(files), config)
 
 
+# The fan-out and hub fixtures are sized to these Budgets, so that they test
+# how the rule counts, whatever defaults the Benchmark sets.
+SMALL = RuleConfig(fanout_budget=8, god_threshold=12)
+
+
 def _implicated(found):
     return sorted({(v.reason, v.file) for v in found})
 
@@ -59,7 +64,7 @@ def test_the_span_is_the_import_that_does_it_not_the_module(make_codebase):
 def test_fan_out_spans_every_import_of_another_module_of_the_codebase(make_codebase):
     files = _hub(9)
     files["hub.py"] = "import os\n" + files["hub.py"] + "import json\n"
-    found = _detect(make_codebase, files)
+    found = _detect(make_codebase, files, SMALL)
     assert [(v.reason, v.line, v.end_line) for v in found] == [("fan_out", n, n) for n in range(2, 11)]
 
 
@@ -94,8 +99,8 @@ def _hub(imports: int, importers: int = 0) -> dict[str, str]:
 
 
 def test_a_module_importing_more_modules_than_the_budget_is_flagged(make_codebase):
-    assert _detect(make_codebase, _hub(8)) == []  # at the Budget
-    found = _detect(make_codebase, _hub(9))
+    assert _detect(make_codebase, _hub(8), SMALL) == []  # at the Budget
+    found = _detect(make_codebase, _hub(9), SMALL)
     assert _implicated(found) == [("fan_out", "hub.py")]
     assert all(v.detail == {"fan_out": 9} for v in found)
     assert _implicated(_detect(make_codebase, _hub(8), RuleConfig(fanout_budget=7))) == [
@@ -106,26 +111,26 @@ def test_a_module_importing_more_modules_than_the_budget_is_flagged(make_codebas
 def test_a_package_gathering_its_own_modules_is_packaging_not_fan_out(make_codebase):
     inside = {f"pkg/m{i}.py": "X = 1\n" for i in range(9)}
     gathering = {"pkg/__init__.py": "".join(f"from . import m{i}\n" for i in range(9)), **inside}
-    assert _detect(make_codebase, gathering) == []
+    assert _detect(make_codebase, gathering, SMALL) == []
     outside = {f"other/m{i}.py": "X = 1\n" for i in range(9)} | {"other/__init__.py": ""}
     reaching_out = {
         "pkg/__init__.py": "".join(f"from other import m{i}\n" for i in range(9)),
         **inside,
         **outside,
     }
-    assert _implicated(_detect(make_codebase, reaching_out)) == [("fan_out", "pkg/__init__.py")]
+    assert _implicated(_detect(make_codebase, reaching_out, SMALL)) == [("fan_out", "pkg/__init__.py")]
 
 
 def test_a_hub_coupled_in_both_directions_is_a_god_module(make_codebase):
-    found = _detect(make_codebase, _hub(imports=7, importers=6))  # 7 + 6 > 12
+    found = _detect(make_codebase, _hub(imports=7, importers=6), SMALL)  # 7 + 6 > 12
     assert _implicated(found) == [("god_module", "hub.py")]
     assert all(v.detail == {"fan_in": 6, "fan_out": 7} for v in found)
 
 
 def test_a_module_everything_imports_is_a_kernel_not_a_god_module(make_codebase):
     # High fan-in alone is a stable abstraction: models.py, base.py.
-    assert _detect(make_codebase, _hub(imports=2, importers=20)) == []
-    assert _detect(make_codebase, _hub(imports=3, importers=20)) != []  # fan-out of 3 makes it a hub
+    assert _detect(make_codebase, _hub(imports=2, importers=20), SMALL) == []
+    assert _detect(make_codebase, _hub(imports=3, importers=20), SMALL) != []  # fan-out of 3 makes it a hub
 
 
 def test_a_codebase_of_one_module_has_no_architecture_to_judge(make_codebase):

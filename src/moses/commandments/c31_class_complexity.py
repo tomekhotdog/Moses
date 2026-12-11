@@ -21,7 +21,9 @@ NAME = "Contain class complexity"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    floor: float = 20.0
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 118 WMC (p70 78, p90 206).
+    floor: float = 120.0
     ceil: float = 60.0
 
 

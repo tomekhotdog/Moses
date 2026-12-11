@@ -165,27 +165,30 @@ def test_self_cls_args_and_kwargs_need_no_annotation(make_codebase):
     assert _run(DataOverPrimitives, make_codebase, source) == []
 
 
-def test_two_parameters_annotated_with_primitives_are_a_primitive_signature(make_codebase):
-    # Primitive obsession: the caller hands over an id and an amount where a
-    # Customer and a Money would say what they are.
+def test_three_parameters_annotated_with_primitives_are_a_primitive_signature(make_codebase):
+    # Primitive obsession: the caller hands over an id, an amount and a
+    # currency code where a Customer and a Money would say what they are.
+    # Three, not two: the Benchmark's statement-weighted 80th percentile of
+    # primitive parameters per signature is 2 (p70 1, p90 3).
     source = """
         class Order:
             total: "Money"
 
-        def charge(customer_id: str, amount: float, *notes: str, **extra: str) -> dict:
+        def charge(customer_id: str, amount: float, currency: str, *notes: str, **extra: str) -> dict:
             return {}
 
-        def refund(order: Order, amount: float) -> Order:
+        def refund(order: Order, amount: float, currency: str) -> Order:
             return order
     """
     assert _run(DataOverPrimitives, make_codebase, source) == [
-        ("primitive_signature", "charge", 4, 4, {"parameters": ["customer_id", "amount"]})
+        ("primitive_signature", "charge", 4, 4, {"parameters": ["customer_id", "amount", "currency"]})
     ]
 
 
-def test_one_primitive_parameter_or_a_primitive_return_is_not_obsession(make_codebase):
-    # A name, a count, a flag: one Primitive is how most functions take a
-    # value. And what a function hands back is not what its caller must build.
+def test_two_primitive_parameters_or_a_primitive_return_are_not_obsession(make_codebase):
+    # A name and a count: up to two Primitives is how 80% of the Benchmark's
+    # statements sit in functions that take their values. And what a function
+    # hands back is not what its caller must build.
     source = """
         class Order:
             total: "Money"
@@ -193,17 +196,17 @@ def test_one_primitive_parameter_or_a_primitive_return_is_not_obsession(make_cod
             def paid(self) -> bool:
                 return True
 
-            def scaled(self, factor: float) -> float:
+            def scaled(self, factor: float, places: int) -> float:
                 return factor
 
-            def entries(self, kind: list[str], limit: "Limit") -> dict:
+            def entries(self, kind: list[str], since: float, limit: "Limit") -> dict:
                 return {}
     """
     assert _run(DataOverPrimitives, make_codebase, source) == []
-    # guard: a second primitive parameter makes it one
-    two = source.replace('limit: "Limit"', "limit: int")
-    assert [(r, s, d) for r, s, _l, _e, d in _run(DataOverPrimitives, make_codebase, two)] == [
-        ("primitive_signature", "Order.entries", {"parameters": ["kind", "limit"]})
+    # guard: a third primitive parameter makes it one
+    three = source.replace('limit: "Limit"', "limit: int")
+    assert [(r, s, d) for r, s, _l, _e, d in _run(DataOverPrimitives, make_codebase, three)] == [
+        ("primitive_signature", "Order.entries", {"parameters": ["kind", "since", "limit"]})
     ]
 
 

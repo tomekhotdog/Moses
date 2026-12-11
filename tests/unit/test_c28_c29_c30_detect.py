@@ -125,6 +125,10 @@ def test_without_contracts_or_without_class_annotations_it_is_not_measured(make_
 
 # --- #29 ------------------------------------------------------------------
 
+# The #29 fixtures are sized to a Budget of one layer, so that they test how
+# depth is followed, whatever default the Benchmark sets.
+ONE_LAYER = {"budget": 1.0}
+
 LAYERS = """
     class Base:
         pass
@@ -143,7 +147,7 @@ LAYERS = """
 def test_a_class_more_than_one_layer_below_the_top_is_flagged_on_its_header(make_codebase):
     # The evidence is the `class` statement naming its base, not the body:
     # spanning the class made the share measure the size of deep classes.
-    assert _run(Composition, make_codebase, LAYERS) == [
+    assert _run(Composition, make_codebase, LAYERS, **ONE_LAYER) == [
         ("deep_inheritance", "Leaf", 7, 7, {"depth": 2}),
         ("deep_inheritance", "Deepest", 10, 10, {"depth": 3}),
     ]
@@ -192,7 +196,7 @@ def test_classes_that_name_each_other_as_bases_do_not_loop(make_codebase):
     previous = signal.signal(signal.SIGALRM, stuck)
     signal.alarm(5)
     try:
-        found = _run(Composition, make_codebase, source)
+        found = _run(Composition, make_codebase, source, **ONE_LAYER)
     finally:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, previous)
@@ -217,12 +221,14 @@ def test_depth_follows_the_class_that_is_meant_not_its_name(make_codebase):
                 pass
         """,
     }
-    found = _run(Composition, make_codebase, files)
+    found = _run(Composition, make_codebase, files, **ONE_LAYER)
     assert [(symbol, detail) for _r, symbol, _l, _e, detail in found] == [
         ("Leaf", {"depth": 2}),
         ("Deepest", {"depth": 3}),
     ]
-    assert {v.file for v in Composition().detect(make_codebase(files), Composition.RuleConfig())} == {"deep.py"}
+    assert {v.file for v in Composition().detect(make_codebase(files), Composition.RuleConfig(**ONE_LAYER))} == {
+        "deep.py"
+    }
 
 
 def test_exception_hierarchies_and_nested_classes_are_not_judged(make_codebase):
@@ -247,8 +253,9 @@ def test_exception_hierarchies_and_nested_classes_are_not_judged(make_codebase):
             class Deep(Middle):
                 pass
     """
-    assert _run(Composition, make_codebase, source) == []
-    assert _run(Composition, make_codebase, source + "\n        class Leaf(Middle):\n            pass\n") != []
+    assert _run(Composition, make_codebase, source, **ONE_LAYER) == []
+    leaf = source + "\n        class Leaf(Middle):\n            pass\n"
+    assert _run(Composition, make_codebase, leaf, **ONE_LAYER) != []
 
 
 def test_a_codebase_without_classes_has_no_inheritance_to_judge(make_codebase):

@@ -44,8 +44,13 @@ def test_sign_test_is_the_exact_two_sided_binomial():
 
 
 # Tidy under every Tablet: a function with something behind its signature. A
-# one-line function alone in its module is what #1 calls a shallow module.
-TIDY = "def tidy(xs):\n    kept = [x for x in xs if x]\n    kept.sort()\n    return kept\n"
+# one-line function alone in its module is what #1 calls a shallow module, and
+# so is one of three statements: #1 flags a module of fewer than 2.8 statements
+# per unit of public surface (the Benchmark's 90th percentile); this is 6 / 2.
+TIDY = (
+    "def tidy(xs):\n    kept = [x for x in xs if x]\n    kept.sort()\n"
+    "    unique = list(dict.fromkeys(kept))\n    unique.reverse()\n    return unique\n"
+)
 TANGLED = """
 def tangled(xs):
     total = 0

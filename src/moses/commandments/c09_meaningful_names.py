@@ -68,7 +68,9 @@ NAME = "Meaningful names"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    live_range_budget: int = 10
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 6 statements (p70 4, p90 11).
+    live_range_budget: int = 6
     min_public_name_len: int = 3
     slope: float = 8.0
 

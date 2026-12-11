@@ -35,8 +35,8 @@ def _sites(found):
 def test_a_class_over_the_budget_is_flagged_where_it_uses_its_imports(make_codebase):
     # The Span is the evidence, not the container: charging the whole class
     # made the share measure the size of a few large classes.
-    assert _coupling(make_codebase, {"a.py": _leaning_on(14)}) == []  # at the Budget
-    found = _coupling(make_codebase, {"a.py": _leaning_on(15)})
+    assert _coupling(make_codebase, {"a.py": _leaning_on(14)}, floor=14.0) == []  # at the Budget
+    found = _coupling(make_codebase, {"a.py": _leaning_on(15)}, floor=14.0)
     assert _sites(found) == [
         ("high_coupling", "Hub.run", 5 + i, 5 + i, 8, {"cbo": 15, "names": [f"n{i}"]}) for i in range(15)
     ]

@@ -100,6 +100,7 @@ def test_law_of_demeter_fires(bad_codebase):
 
 
 def test_composition_flags_deep_inheritance(bad_codebase):
-    result = Composition().evaluate(bad_codebase, Composition.RuleConfig())
+    # The fixture's hierarchy is three deep: sized to a Budget of one layer.
+    result = Composition().evaluate(bad_codebase, Composition.RuleConfig(budget=1.0))
     assert result.status == "measured"
     assert result.score_contribution < 100

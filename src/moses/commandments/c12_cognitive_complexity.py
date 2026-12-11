@@ -27,7 +27,10 @@ class RuleConfig:
     slope: float = 10.0
     cog_weight: float = 0.7
     cyc_weight: float = 0.3
-    violation_threshold: int = 10
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 28 for the folded function's
+    # max(cognitive, cyclomatic) (p70 16, p90 55); flagged at or above.
+    violation_threshold: int = 30
 
 
 class _CognitiveVisitor(ast.NodeVisitor):

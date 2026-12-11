@@ -38,7 +38,10 @@ NAME = "Composition over inheritance"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    budget: float = 1.0
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 2 (p70 1, p90 2): inheritance
+    # depth above it is flagged.
+    budget: float = 2.0
     slope: float = 50.0
 
 

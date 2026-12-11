@@ -4,7 +4,8 @@
 # the only ones there. Money and rates are Decimals, not floats (#27 flags a
 # signature of Primitives), the discount and the rounding are named (#25 flags
 # a bare number), and a line's net price is bound once (#24 flags a rebound
-# local).
+# local). Its public functions hide enough that adding two more to it leaves it
+# deep (#1 flags fewer than 2.8 statements per unit of public surface).
 
 from dataclasses import dataclass
 from decimal import Decimal
@@ -43,9 +44,7 @@ def _billable(lines: list[Line]) -> list[Line]:
 
 def order_total(lines: list[Line], tax_rate: Decimal) -> Decimal:
     """Price of a whole order."""
-    return round(sum(line_total(line, tax_rate) for line in _billable(lines)), CENTS)
-
-
-def largest_line(lines: list[Line], tax_rate: Decimal) -> Line:
-    """The line that costs the most; an order always has one."""
-    return max(lines, key=lambda line: line_total(line, tax_rate))
+    if tax_rate < 0:
+        raise ValueError(f"a tax rate cannot be negative: {tax_rate}")
+    billable = _billable(lines)
+    return round(sum(line_total(line, tax_rate) for line in billable), CENTS)

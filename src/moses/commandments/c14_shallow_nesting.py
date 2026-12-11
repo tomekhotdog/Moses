@@ -23,7 +23,10 @@ NAME = "Shallow nesting"
 class RuleConfig:
     depth_budget: int = 2
     slope: float = 25.0
-    violation_threshold: int = 3
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 3 (p70 2, p90 4); flagged at or
+    # above 4, the first Budget that leaves 80% of statements unflagged.
+    violation_threshold: int = 4
 
 
 _NESTING = (

@@ -44,7 +44,8 @@ def test_deep_function_is_flagged_and_shallow_one_is_not(make_codebase):
                         return x
         """,
     })
-    found = ShallowNesting().detect(codebase, ShallowNesting.RuleConfig())
+    # Sized to a Budget of 3 levels, whatever default the Benchmark sets.
+    found = ShallowNesting().detect(codebase, ShallowNesting.RuleConfig(violation_threshold=3))
     assert [(v.symbol, v.reason, v.line, v.end_line, v.detail) for v in found] == [
         ("deep", "too_deep", 1, 5, {"depth": 3})
     ]

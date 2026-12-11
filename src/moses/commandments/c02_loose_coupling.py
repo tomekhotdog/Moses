@@ -37,7 +37,9 @@ NAME = "Loose coupling"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    floor: float = 14.0
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 23 (p70 16, p90 34).
+    floor: float = 23.0
     ceil: float = 20.0
 
 

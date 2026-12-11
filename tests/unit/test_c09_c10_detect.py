@@ -25,16 +25,21 @@ def _body(statements: int) -> str:
 # --- #9 -------------------------------------------------------------------
 
 
+# The live-range fixtures are sized to a Budget of 10 statements, so that
+# they test how the range is counted, whatever default the Benchmark sets.
+RANGE = {"live_range_budget": 10}
+
+
 def test_a_one_letter_local_carried_past_the_budget_is_flagged_where_it_is_bound(make_codebase):
     source = "def mean(values):\n    t = sum(values)\n" + _body(10) + "    return t / len(values)\n"
-    assert _run(MeaningfulNames, make_codebase, source) == [
+    assert _run(MeaningfulNames, make_codebase, source, **RANGE) == [
         ("cryptic_name", "mean", 2, 2, {"name": "t", "live_range": 11})
     ]
 
 
 def test_a_one_letter_local_used_within_the_budget_is_not(make_codebase):
     source = "def mean(values):\n    t = sum(values)\n" + _body(9) + "    return t / len(values)\n"
-    assert _run(MeaningfulNames, make_codebase, source) == []
+    assert _run(MeaningfulNames, make_codebase, source, **RANGE) == []
 
 
 def test_the_live_range_is_counted_in_statements_not_lines(make_codebase):
@@ -42,7 +47,7 @@ def test_the_live_range_is_counted_in_statements_not_lines(make_codebase):
     # must not turn a name cryptic.
     wrapped = "".join(f"    step{i} = (\n        {i}\n    )\n" for i in range(9))
     source = "def mean(values):\n    t = sum(values)\n" + wrapped + "    return t / len(values)\n"
-    assert _run(MeaningfulNames, make_codebase, source) == []
+    assert _run(MeaningfulNames, make_codebase, source, **RANGE) == []
 
 
 def test_a_comprehension_target_lives_in_its_own_scope(make_codebase):

@@ -58,7 +58,9 @@ class RuleConfig:
     violation_threshold: float = 0.5  # functions whose mean slot score is below this are flagged
     # Score v3: a signature is primitive when more than this many of its
     # parameters are annotated with Primitives.
-    primitive_budget: int = 1
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 80th percentile of the pooled units, 2 (p70 1, p90 3).
+    primitive_budget: int = 2
 
 PRIMITIVE_NAMES = frozenset(
     {"str", "int", "float", "bool", "bytes", "complex", "bytearray", "object", "Any", "None", "NoneType"}

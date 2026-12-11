@@ -12,6 +12,7 @@ import pytest
 from evals.benchmark import budgets
 from evals.benchmark.budgets import budget_at, propose, weighted_percentile
 from evals.benchmark.units import BUDGETS, Budget, share_at
+from moses.commandments.c11_small_functions import RuleConfig as SmallFunctionsConfig
 
 ABOVE = Budget(11, "statement_budget", "function", ">")
 AT_OR_ABOVE = Budget(14, "violation_threshold", "function", ">=")
@@ -93,5 +94,6 @@ def test_the_report_names_every_budget_and_its_default(tmp_path, capsys):
     assert "from 1 Benchmark repositories" in printed
     for key in BUDGETS:
         assert key in printed
-    assert "11.statement_budget" in printed and " 25 " in printed
+    (row,) = [line for line in printed.splitlines() if "11.statement_budget" in line]
+    assert f" {SmallFunctionsConfig().statement_budget} " in row  # the default, on its own row
     assert " 1.667 " in printed and "1.66666" not in printed

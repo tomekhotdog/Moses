@@ -65,11 +65,13 @@ NAME = "Deep modules"
 @dataclass(frozen=True)
 class RuleConfig:
     multiplier: float = 10.0
-    # Score v3: statements per unit of public surface below which a module is
-    # flagged. "Lines / surface < 3" flagged 41 of the 651 Benchmark modules
-    # it judged; in statements, with the surface narrowed to what a caller
-    # can reach, 1.5 flags 24 of 647, 1.7 flags 42 and 1.75 flags 46.
-    depth_budget: float = 1.7
+    # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
+    # 90th percentile of the pooled units, 2.82 (p70 4.22, p80 3.54): a module
+    # is flagged when its statements per unit of public surface fall below it.
+    # The outer decile, not the 80th percentile: at 3.5 the Idioms check
+    # failed on exception hierarchies and contract implementations, and a
+    # shallow module is a module-level smell, judged at the outer decile.
+    depth_budget: float = 2.8
 
 
 def _api_surface_and_impl(tree: ast.Module, source) -> tuple[float, int]:

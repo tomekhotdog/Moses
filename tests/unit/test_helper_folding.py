@@ -303,13 +303,11 @@ def test_both_halves_of_a_property_count_as_users():
 def test_every_piece_of_an_over_budget_function_is_flagged(make_codebase):
     codebase = make_codebase({"after.py": (FIXTURES / "after.py").read_text(encoding="utf-8")})
     found = LowCognitiveComplexity().detect(codebase, LowCognitiveComplexity.RuleConfig())
-    assert [(v.symbol, v.reason) for v in found] == [
-        ("settle", "over_budget"),
-        ("_priced", "folded_into_over_budget"),
-        ("_discounted", "folded_into_over_budget"),
-        ("_fees", "folded_into_over_budget"),
+    helpers = ["_priced", "_discounted", "_with_fees", "_shipped", "_taxed", "_credit"]
+    assert [(v.symbol, v.reason) for v in found] == [("settle", "over_budget")] + [
+        (helper, "folded_into_over_budget") for helper in helpers
     ]
-    assert found[0].detail["folded_helpers"] == 3
+    assert found[0].detail["folded_helpers"] == len(helpers)
     assert all(v.detail == {"folded_into": "settle"} for v in found[1:])
 
 
