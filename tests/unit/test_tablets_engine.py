@@ -93,12 +93,23 @@ def test_a_tablet_none_of_whose_detectors_could_run_is_an_error(tmp_path, monkey
     assert (tablet.status, tablet.flagged_share, tablet.score) == ("error", None, None)
 
 
-def test_the_detector_flags_on_the_violation_threshold(make_codebase):
-    codebase = make_codebase({"pkg/a.py": LONG})
-    lenient = SmallFunctions.RuleConfig(violation_threshold=100)
-    strict = SmallFunctions.RuleConfig(violation_threshold=30, loc_budget=100)
+def test_the_detector_flags_on_the_statement_budget(make_codebase):
+    codebase = make_codebase({"pkg/a.py": LONG})  # 62 statements
+    lenient = SmallFunctions.RuleConfig(statement_budget=62)
+    strict = SmallFunctions.RuleConfig(statement_budget=61)
     assert SmallFunctions().detect(codebase, lenient) == []
-    assert len(SmallFunctions().detect(codebase, strict)) == 1
+    (violation,) = SmallFunctions().detect(codebase, strict)
+    assert violation.detail == {"statements": 62}
+
+
+def test_a_function_is_long_by_its_statements_not_by_its_layout(make_codebase):
+    # Thirty lines of signature and thirty of comments are not a long function;
+    # fastapi has 77 functions over 50 lines that are under 15 statements.
+    parameters = "".join(f"    p{i}: int = {i},\n" for i in range(30))
+    notes = "".join(f"    # note {i}\n" for i in range(30))
+    source = f"def wide(\n{parameters}):\n{notes}    return p0\n"
+    codebase = make_codebase({"pkg/a.py": source})
+    assert SmallFunctions().detect(codebase, SmallFunctions.RuleConfig()) == []
 
 
 def test_clean_code_is_measured_and_scores_full_marks(tmp_path):

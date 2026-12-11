@@ -24,7 +24,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from ..models import Codebase
-from ._ast_helpers import is_docstring, iter_functions
+from ._ast_helpers import is_string_statement, iter_functions
 
 _UNCOUNTED = (ast.operator, ast.unaryop, ast.boolop, ast.cmpop, ast.expr_context)
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -80,7 +80,7 @@ def _shape(node: ast.AST, parts: list[str], callee: bool = False) -> int:
         children = value if isinstance(value, list) else [value]
         for child in children:
             if isinstance(child, ast.AST):
-                if isinstance(child, ast.stmt) and is_docstring(child):
+                if isinstance(child, ast.stmt) and is_string_statement(child):
                     continue
                 is_callee = field == "func" and isinstance(node, ast.Call)
                 weight = _shape(child, parts, callee=is_callee)
@@ -108,7 +108,7 @@ def _statement_lists(function: ast.AST) -> list[list[ast.stmt]]:
             is_elif = field == "orelse" and len(block) == 1 and isinstance(block[0], ast.If)
             if block and isinstance(block[0], ast.stmt) and not is_elif:
                 # (an elif is part of the if above it, not a block of its own)
-                lists.append([s for s in block if not is_docstring(s)])
+                lists.append([s for s in block if not is_string_statement(s)])
             pending.extend(child for child in block if not isinstance(child, _DEFS))
     return lists
 

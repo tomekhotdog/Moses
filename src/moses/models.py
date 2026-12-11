@@ -84,6 +84,11 @@ class SourceFile:
             if token.type == tokenize.COMMENT
         )
 
+    @cached_property
+    def comment_lines(self) -> tuple[int, ...]:
+        """The lines that hold a comment and nothing else, in order."""
+        return tuple(comment.line for comment in self.comments if comment.own_line)
+
 
 @dataclass
 class Codebase:

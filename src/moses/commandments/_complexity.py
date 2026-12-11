@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Iterator
 
 from ..models import Codebase, FunctionMass
-from ._ast_helpers import FunctionNode, is_docstring, parse_file
+from ._ast_helpers import FunctionNode, is_string_statement, parse_file
 
 _DECISIONS = (
     ast.If,
@@ -92,16 +92,10 @@ def statements(function: FunctionNode) -> int:
     """The size of a function in statements: its ``def`` and every statement
     under it, closures included, docstrings aside. Unlike a count of lines it
     does not move when the code is re-wrapped or its comments change."""
-    docstrings = {
-        id(node.body[0])
-        for node in ast.walk(function)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-        and is_docstring(node.body[0])
-    }
     return sum(
         1
         for node in ast.walk(function)
-        if isinstance(node, ast.stmt) and id(node) not in docstrings
+        if isinstance(node, ast.stmt) and not is_string_statement(node)
     )
 
 

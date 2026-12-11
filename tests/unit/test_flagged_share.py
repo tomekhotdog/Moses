@@ -112,10 +112,68 @@ def test_a_flagged_comment_weighs_what_a_statement_does(make_codebase):
     assert statement_share([_v(1, 3)], files) == 0.5
 
 
-def test_a_file_without_statements_is_not_measured(make_codebase):
+def test_nothing_to_count_is_not_measured(make_codebase):
     files = make_codebase({"a.py": "# only a comment\n", "b.py": "def broken(:\n"}).files
     assert statement_share([_v(1, 1)], []) is None
     assert statement_share([], files) is None
+    # A flagged comment is something to count, even in a file with no statement.
+    assert statement_share([_v(1, 1)], files) == 1.0
+
+
+def test_a_comment_inside_flagged_code_is_charged_once_not_twice(make_codebase):
+    files = make_codebase({
+        "a.py": """
+            def f():
+                x = 1
+                # y = 2
+                return x
+
+            z = 3
+        """,
+    }).files
+    function = [_v(1, 4)]
+    assert statement_share(function, files) == pytest.approx(3 / 4)
+    # The union of two Spans cannot weigh more than the larger one.
+    assert statement_share(function + [_v(3, 3, commandment=17)], files) == pytest.approx(3 / 4)
+    assert statement_share([_v(3, 3, commandment=17)], files) == pytest.approx(1 / 5)
+
+
+def test_lines_that_belong_to_no_statement_flag_nothing(make_codebase):
+    # except:, else: and decorator lines are not statements. Every detector
+    # spans the handler, the function or the def line; one that flagged such
+    # a line alone would weigh nothing.
+    files = make_codebase({
+        "a.py": """
+            @decorated
+            def f():
+                try:
+                    a = 1
+                except E:
+                    b = 2
+                else:
+                    c = 3
+        """,
+    }).files
+    for line in (1, 5, 7):
+        assert statement_share([_v(line, line)], files) == 0.0
+    assert statement_share([_v(5, 6)], files) == pytest.approx(1 / 5)
+
+
+def test_statements_sharing_a_line_are_each_counted(make_codebase):
+    files = make_codebase({"a.py": "a = 1; b = 2\nif a: c = 3\nd = 4\n"}).files
+    assert statement_share([_v(1, 1)], files) == pytest.approx(2 / 5)
+    assert statement_share([_v(2, 2)], files) == pytest.approx(2 / 5)
+
+
+def test_many_comment_spans_are_counted_in_linear_time(make_codebase):
+    import time
+
+    count = 20_000
+    files = make_codebase({"a.py": "".join(f"# c{i}\n" for i in range(count)) + "x = 1\n"}).files
+    spans = [_v(line, line, commandment=34) for line in range(1, count + 1)]
+    start = time.perf_counter()
+    assert statement_share(spans, files) == pytest.approx(count / (count + 1))
+    assert time.perf_counter() - start < 3.0
 
 
 def test_empty_population_is_not_measured():

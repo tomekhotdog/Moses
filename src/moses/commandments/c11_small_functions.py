@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from ..models import CommandmentResult, Violation
 from ._ast_helpers import clamp, iter_functions, percentile
+from ._complexity import statements
 from .base import Commandment
 
 NUMBER = 11
@@ -21,6 +22,10 @@ class RuleConfig:
     loc_budget: int = 50
     slope: float = 2.0
     violation_threshold: int = 50
+    # Score v3: statements above which a function is flagged. Lines move with
+    # layout (fastapi has 77 functions over 50 lines that are under 15
+    # statements); 25 flags about as many functions as 50 lines did.
+    statement_budget: int = 25
 
 
 class SmallFunctions(Commandment):
@@ -74,8 +79,8 @@ class SmallFunctions(Commandment):
                 line=f.lineno,
                 end_line=f.node.end_lineno or f.lineno,
                 symbol=f.qualname or f.name,
-                detail={"loc": f.non_blank_loc},
+                detail={"statements": size},
             )
             for f in funcs
-            if f.non_blank_loc > config.violation_threshold
+            if (size := statements(f.node)) > config.statement_budget
         ]

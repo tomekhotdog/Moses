@@ -142,7 +142,20 @@ def test_comments_and_layout_carry_no_weight(tmp_path):
     # Function mass counts statements, so twenty comment lines weigh nothing.
     result = reformat_invariance(_corpus(tmp_path, [(COMMENTED, COMMENTED)]))
     assert result.passed is True, result.summary
-    assert [row[0] for row in result.rows] == ["comments removed", "re-printed from the AST"]
+    assert [row[0] for row in result.rows] == [
+        "comments removed",
+        "re-printed from the AST",
+        "a blank line before every statement",
+        "a comment before every statement",
+    ]
+
+
+def test_the_layout_transforms_leave_the_program_alone():
+    source = "@decorated\ndef f(a):\n    if a: return 1\n    x = \"\"\"\n    text\n    \"\"\"; y = 2\n    return x\n"
+    for transform in checks.TRANSFORMS.values():
+        assert ast.dump(ast.parse(transform(source))) == ast.dump(ast.parse(source))
+    # def, if, x and the last return begin a line; `return 1` and `y` do not
+    assert checks.TRANSFORMS["a comment before every statement"](source).count("# ") == 4
 
 
 def test_reformat_invariance_fails_when_a_transform_moves_a_share(tmp_path, monkeypatch):
@@ -289,6 +302,8 @@ def test_injection_fails_when_a_smell_moves_another_tablet(tmp_path):
     result = injection(_injection_fixtures(tmp_path, clone=both))
     assert result.passed is False
     assert "failing: a clone" in result.summary
+    clone_row = result.rows[0]
+    assert clone_row[1].startswith("Duplication 100.0 to ") and "(ErrorHandling)" in clone_row[2]
 
 
 def test_injection_needs_a_clean_base(tmp_path):

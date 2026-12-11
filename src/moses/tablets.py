@@ -1,13 +1,13 @@
 """Tablets: groups of Commandments scored once, by FlaggedShare.
 
 A Tablet's metric is the share of its population covered by the union of its
-Commandments' unsuppressed Spans, so a line flagged by three Commandments is
-charged once.
+Commandments' unsuppressed Spans, so a statement flagged by three Commandments
+is charged once.
 """
 
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Sequence
@@ -52,17 +52,28 @@ def _spans_by_file(violations: Iterable[Violation]) -> dict[str, list[tuple[int,
     return spans
 
 
+def _comment_lines(source: SourceFile, spans: list[tuple[int, int]]) -> set[int]:
+    """The own-line comments of ``source`` that lie inside any of ``spans``."""
+    lines = source.comment_lines
+    return {
+        line
+        for start, end in spans
+        for line in lines[bisect_left(lines, start) : bisect_right(lines, end)]
+    }
+
+
 def statement_share(
     violations: Iterable[Violation], population: Sequence[SourceFile]
 ) -> float | None:
     """Flagged statements over all statements of ``population``; ``None`` when
-    it holds no statement.
+    there is nothing to count.
 
     A Span flags every statement it touches. A Span that touches none lies in
-    comments, and is charged one statement for each comment line it covers:
-    a comment that earns its place weighs nothing, one that is flagged weighs
-    what a statement does. Counting statements, not lines, is what keeps the
-    share still when code is re-wrapped, spaced out or commented.
+    comments, and is charged one statement for each comment line it covers
+    that no other Span has already paid for: a comment that earns its place
+    weighs nothing, one that is flagged weighs what a statement does. Counting
+    statements, not lines, is what keeps the share still when code is
+    re-wrapped, spaced out or commented.
     """
     spans = _spans_by_file(violations)
     total = flagged = 0
@@ -71,14 +82,15 @@ def statement_share(
         total += len(statements)
         lasts = [last for _first, last in statements]
         touched: set[int] = set()
-        comments: set[int] = set()
+        on_code: list[tuple[int, int]] = []
+        on_comments: list[tuple[int, int]] = []
         for start, end in spans.get(f.relpath, ()):
             index = at = bisect_left(lasts, start)
             while index < len(statements) and statements[index][0] <= end:
                 touched.add(index)
                 index += 1
-            if index == at:
-                comments.update(c.line for c in f.comments if c.own_line and start <= c.line <= end)
+            (on_code if index > at else on_comments).append((start, end))
+        comments = _comment_lines(f, on_comments) - _comment_lines(f, on_code)
         flagged += len(touched) + len(comments)
         total += len(comments)
     return flagged / total if total else None

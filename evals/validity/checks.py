@@ -20,6 +20,9 @@ HERE = Path(__file__).parent
 CORPUS = HERE.parent / "corpus"
 BENCHMARK_METRICS = HERE.parent / "benchmark" / "metrics.json"
 HELPER_SPLIT = HERE / "fixtures" / "helper_split"
+# Moses' own source: real modules, with functions large enough to sit near a
+# Budget, which the short corpus solutions never are.
+SOURCES = HERE.parent.parent / "src" / "moses"
 INJECTION = HERE / "fixtures" / "injection"
 # What is added to a module that has no Violation, and the Tablet that must see it.
 INJECTIONS = {
@@ -165,11 +168,41 @@ def without_comments(source: str) -> str:
     return tokenize.untokenize(token for token in tokens if token.type != tokenize.COMMENT)
 
 
-TRANSFORMS = {"comments removed": without_comments, "re-printed from the AST": reformatted}
+def _with_a_line_before_every_statement(source: str, text: str) -> str:
+    """``text`` on a line of its own above each line that begins a statement,
+    indented like it. A statement begins a logical line, so the line above is
+    never inside a string or a bracket."""
+    indents: dict[int, int] = {}
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.stmt):
+            indents[node.lineno] = min(node.col_offset, indents.get(node.lineno, node.col_offset))
+    out = []
+    for number, line in enumerate(source.split("\n"), start=1):
+        indent = indents.get(number)
+        if indent is not None and not line[:indent].strip():
+            out.append((" " * indent + text).rstrip())
+        out.append(line)
+    return "\n".join(out)
 
 
-# Both transforms delete comments, so the Commandments that judge comments
-# would report a real change, not a change of layout.
+def spaced_out(source: str) -> str:
+    return _with_a_line_before_every_statement(source, "")
+
+
+def commented(source: str) -> str:
+    return _with_a_line_before_every_statement(source, "# why the next line is here")
+
+
+TRANSFORMS = {
+    "comments removed": without_comments,
+    "re-printed from the AST": reformatted,
+    "a blank line before every statement": spaced_out,
+    "a comment before every statement": commented,
+}
+
+
+# The transforms delete or add comments, so the Commandments that judge
+# comments would report a real change, not a change of layout.
 JUDGES_COMMENTS = [17, 34]
 
 
@@ -200,6 +233,8 @@ def reformat_invariance(corpus: Path = CORPUS) -> CheckResult:
     """A change of layout that leaves the program alone must leave every
     FlaggedShare within the tolerance."""
     files = [path for pair in tier_pairs(corpus) for path in pair]
+    if corpus == CORPUS:
+        files += sorted(SOURCES.rglob("*.py"))
     rows, worst, measured = [], (0.0, "", ""), 0
     for name, transform in TRANSFORMS.items():
         changes = _largest_changes(files, transform)

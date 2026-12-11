@@ -56,7 +56,9 @@ class FunctionInfo:
         return "." in self.qualname
 
 
-def is_docstring(statement: ast.stmt) -> bool:
+def is_string_statement(statement: ast.stmt) -> bool:
+    """A string standing alone as a statement: a docstring, or a note left in
+    a body. It does nothing, so it is not counted as a statement anywhere."""
     return (
         isinstance(statement, ast.Expr)
         and isinstance(statement.value, ast.Constant)
@@ -75,15 +77,18 @@ def _own_lines(statement: ast.stmt) -> tuple[int, int]:
 
 def statement_lines(source: SourceFile) -> list[tuple[int, int]]:
     """(first line, last line) of every statement of ``source``, docstrings
-    aside, in source order. A compound statement counts by its header; the
-    statements in its body are counted themselves. Empty when the file does
-    not parse. Memoised on the SourceFile, as ``parse_file`` is."""
+    aside, in source order. A compound statement counts by its header, which
+    runs up to its first inner statement (comments in between included); the
+    statements in its body are counted themselves. Decorator lines and the
+    ``except``, ``else``, ``finally`` and later ``case`` lines belong to no
+    statement. Empty when the file does not parse. Memoised on the SourceFile,
+    as ``parse_file`` is."""
     cached = getattr(source, "_moses_statement_lines", None)
     if cached is None:
         tree = parse_file(source)
         nodes = ast.walk(tree) if tree is not None else ()
         cached = sorted(
-            _own_lines(node) for node in nodes if isinstance(node, ast.stmt) and not is_docstring(node)
+            _own_lines(node) for node in nodes if isinstance(node, ast.stmt) and not is_string_statement(node)
         )
         source._moses_statement_lines = cached  # type: ignore[attr-defined]
     return cached

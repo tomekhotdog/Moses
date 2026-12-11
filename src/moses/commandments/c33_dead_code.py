@@ -31,7 +31,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import is_docstring, is_dunder, is_private, parse_file, walk_with_symbol
+from ._ast_helpers import is_string_statement, is_dunder, is_private, parse_file, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 33
@@ -116,7 +116,7 @@ def _is_stub(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     """A body that does no work: ``pass``, ``...``, a docstring, a ``raise``,
     or the return of a constant (the null twin of a real implementation). Its
     signature is the one its counterparts have."""
-    body = [s for s in function.body if not is_docstring(s)]
+    body = [s for s in function.body if not is_string_statement(s)]
     return all(
         isinstance(s, (ast.Pass, ast.Raise))
         or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))

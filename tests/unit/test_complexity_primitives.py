@@ -174,3 +174,20 @@ def test_statements_are_the_def_and_everything_under_it_but_docstrings():
 def test_mass_does_not_depend_on_layout_or_comments(make_codebase, restyled):
     (mass,) = function_masses(make_codebase({"a.py": restyled}))
     assert mass.mass == pytest.approx(3 * math.sqrt(4))
+
+
+def test_a_string_left_alone_in_a_body_is_not_a_statement():
+    # It does nothing wherever it stands; shares leave it out, so mass must too.
+    function = ast.parse(textwrap.dedent(
+        '''
+        async def f(x):
+            total = 0
+            """A note in the middle."""
+            class Inner:
+                """Doc."""
+                y = 1
+            return total
+        '''
+    )).body[0]
+    # def, total, class, y, return
+    assert statements(function) == 5
