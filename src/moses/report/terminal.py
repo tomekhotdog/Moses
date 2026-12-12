@@ -8,7 +8,7 @@ from rich.table import Table
 from rich.text import Text
 
 from ..models import Verdict
-from . import worst_commandments, worst_violations
+from . import tablet_note, worst_commandments, worst_violations
 
 _GRADE_COLOR = {
     "A": "bold green",
@@ -61,8 +61,10 @@ def render_terminal(verdict: Verdict, console: Console | None = None) -> None:
     tablets.add_column("Flagged", justify="right", width=8)
     tablets.add_column("Worst Commandments (score)")
     for t in verdict.tablets:
+        name = t.name if t.status != "error" else f"{t.name} (error)"
+        note = tablet_note(verdict, t)
         tablets.add_row(
-            t.name if t.status != "error" else f"{t.name} (error)",
+            f"{name} ({note})" if note else name,
             _score_text(t.score),
             _percent(t.flagged_share),
             _commandments_cell(t),

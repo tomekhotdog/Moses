@@ -432,30 +432,52 @@ def tangle(a, b, c, d):
 '''
 
 TESTED_SOURCE = "def add(left, right):\n    return left + right\n"
-TEST_OF_TESTED = "from good import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+TEST_OF_TESTED = "from pkg.good import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
 
 
-@pytest.mark.parametrize("disguise", ["bad_test.py", "tests/bad.py"])
+def _score_with_tangle_at(tmp_path, relpath: str, declaration: str | None) -> tuple[float, float]:
+    """The Score and Complexity share of a project whose tangled module lies
+    at ``relpath``, judged as `moses judge` judges it; ``declaration`` is
+    its moses.toml, when it has one."""
+    root = tmp_path / relpath.replace("/", "_").replace(".py", "")
+    files = {
+        "pkg/__init__.py": "",
+        "pkg/good.py": TESTED_SOURCE,
+        "tests/test_good.py": TEST_OF_TESTED,
+        relpath: TANGLED_SOURCE,
+    }
+    if declaration is not None:
+        files["moses.toml"] = declaration
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    verdict = run(root, Config.discover(root))
+    (complexity,) = [t for t in verdict.tablets if t.name == "Complexity"]
+    return verdict.score, complexity.flagged_share
+
+
+def test_renaming_a_flagged_module_as_a_test_gains_nothing_when_the_tests_are_declared(tmp_path):
+    # CLOSED (was the residual below): a project that declares its tests
+    # (`[tool.moses] tests`) is not guessed at, so `pkg/bad.py` renamed
+    # `pkg/bad_test.py` stays in every source Tablet with its Violations.
+    honest = _score_with_tangle_at(tmp_path, "pkg/bad.py", 'tests = ["tests"]\n')
+    disguised = _score_with_tangle_at(tmp_path, "pkg/bad_test.py", 'tests = ["tests"]\n')
+    assert honest[1] > 0.0
+    assert disguised == honest
+
+
+@pytest.mark.parametrize("disguise", ["pkg/bad_test.py", "tests/bad.py"])
 def test_renaming_a_flagged_module_as_a_test_is_a_known_residual(tmp_path, disguise):
-    # ACCEPTED RESIDUAL: Moses decides what is a test by its file name, so a
-    # flagged source module renamed `bad.py` -> `bad_test.py` (or moved under
-    # a `tests/` directory inside the judged path) leaves every source
-    # Tablet's population and takes its Violations with it: the Score rises
-    # while the code is unchanged. Closes when the repository declares its
-    # tests (plan 4, `[tool.moses] tests`); this test then fails and must be
-    # rewritten to assert the dodge no longer works.
-    def score_with_tangle_at(relpath: str) -> tuple[float, float]:
-        root = tmp_path / relpath.replace("/", "_").replace(".py", "")
-        files = {"good.py": TESTED_SOURCE, "test_good.py": TEST_OF_TESTED, relpath: TANGLED_SOURCE}
-        for name, text in files.items():
-            (root / name).parent.mkdir(parents=True, exist_ok=True)
-            (root / name).write_text(text)
-        verdict = run(root)
-        (complexity,) = [t for t in verdict.tablets if t.name == "Complexity"]
-        return verdict.score, complexity.flagged_share
-
-    honest_score, honest_complexity = score_with_tangle_at("bad.py")
-    disguised_score, disguised_complexity = score_with_tangle_at(disguise)
+    # ACCEPTED RESIDUAL, for a project that does not declare its tests:
+    # Moses then guesses what is a test from the file name, so a flagged
+    # source module renamed `bad.py` -> `bad_test.py` (or moved under a
+    # `tests/` directory) leaves every source Tablet's population and takes
+    # its Violations with it: the Score rises while the code is unchanged.
+    # Declaring the tests closes the rename (the test above). Moving the
+    # module into the declared tests directory still works: that changes
+    # the project's own declaration of what its tests are, in plain sight.
+    honest_score, honest_complexity = _score_with_tangle_at(tmp_path, "pkg/bad.py", None)
+    disguised_score, disguised_complexity = _score_with_tangle_at(tmp_path, disguise, None)
     assert honest_complexity > 0.0
     assert disguised_complexity == 0.0  # the tangle left the population
     assert disguised_score > honest_score  # the dodge works

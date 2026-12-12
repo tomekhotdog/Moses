@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
 
-from .config import Config
+from .config import Config, ConfigError
 from .engine import run as engine_run
 
 TEMPLATE_PACKAGE = "moses.loop_template"
@@ -114,7 +114,11 @@ def _score_of(target: Path, target_path: str, deep: bool = False) -> dict:
     judged = target / target_path if target_path else target
     if not judged.exists():
         judged = target
-    verdict = engine_run(judged, Config(deep=deep))
+    try:
+        config = Config.discover(judged)
+    except ConfigError as error:
+        raise LoopError(str(error)) from error
+    verdict = engine_run(judged, config.with_overrides(deep=deep))
     measured = [c for c in verdict.commandments if c["status"] == "measured"]
     return {
         "score": None if verdict.score is None else round(verdict.score, 2),

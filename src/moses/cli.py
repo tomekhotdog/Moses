@@ -18,7 +18,7 @@ from pathlib import Path
 import click
 
 from . import __version__
-from .config import Config
+from .config import Config, ConfigError
 from .engine import run as engine_run
 
 # Exit codes by Grade: 0 for A/B/C, 1 for D/E, 2 for F and for nothing measured.
@@ -33,7 +33,12 @@ def main() -> None:
 
 @main.command()
 @click.argument("path", type=click.Path(exists=True))
-@click.option("--config", "config_file", type=click.Path(exists=True), help="YAML config file.")
+@click.option(
+    "--config",
+    "config_file",
+    type=click.Path(exists=True, dir_okay=False),
+    help="A pyproject.toml with [tool.moses], or a moses.toml; found upward from PATH when not given.",
+)
 @click.option("--enable", "enable", multiple=True, type=int, help="Re-enable Commandment N, disabled in the config file.")
 @click.option("--disable", "disable", multiple=True, type=int, help="Disable Commandment N.")
 @click.option("--exclude", "exclude", multiple=True, help="Glob to exclude from the scan.")
@@ -53,11 +58,7 @@ def judge(
     quiet: bool,
 ) -> None:
     """Judge the source tree at PATH and report a Score and Grade."""
-    if config_file:
-        config = Config.from_file(config_file)
-    else:
-        config = Config()
-    config = config.with_overrides(
+    config = _discovered(path, config_file).with_overrides(
         enable=list(enable),
         disable=list(disable),
         exclude=list(exclude),
@@ -92,7 +93,17 @@ def prompt(number: int, path: str | None) -> None:
     also its score and Violations in the tree at PATH."""
     from .prompts import prompt_for
 
-    click.echo(prompt_for(number, engine_run(path, Config()) if path else None))
+    click.echo(prompt_for(number, engine_run(path, _discovered(path)) if path else None))
+
+
+def _discovered(path: str, config_file: str | None = None) -> Config:
+    """The configuration for PATH; a mistake in it ends the command with its
+    message and exit code 2, as a usage error does."""
+    try:
+        return Config.discover(path, config_file)
+    except ConfigError as error:
+        click.echo(f"moses: {error}", err=True)
+        sys.exit(2)
 
 
 class _LoopGroup(click.Group):

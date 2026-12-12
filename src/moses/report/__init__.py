@@ -6,6 +6,18 @@ from __future__ import annotations
 from ..models import TabletResult, Verdict, Violation
 
 
+NO_TEST_FILE = "no test file found"
+
+
+def tablet_note(verdict: Verdict, tablet: TabletResult) -> str:
+    """What a reader must know next to a Tablet's score: a Tests Tablet
+    judged without a single test file most likely means the tests lie
+    outside the judged path, undeclared (``[tool.moses] tests``)."""
+    if tablet.name == "Tests" and verdict.overview.get("test_file_count") == 0:
+        return NO_TEST_FILE
+    return ""
+
+
 def worst_commandments(tablet: TabletResult, limit: int = 3) -> list[dict]:
     """The Tablet's measured Commandments that flag something, lowest score first."""
     flagged = [

@@ -61,7 +61,7 @@ class Repo:
     sha: str
     kind: str  # one of KINDS: the Benchmark's strata
     path: str
-    tests: tuple[str, ...] = ()  # judged with ``path``, by the Tests Tablet alone
+    tests: tuple[str, ...] = ()  # test directories, declared as tests (``declared``)
     stars: str = ""  # one of STAR_TIERS, on the day the commit was pinned
 
 
@@ -153,10 +153,28 @@ def fetch(repo: Repo, cache: Path = CACHE_DIR) -> Path:
     return checkout
 
 
+# Test files by name, inside the judged package: colocated tests
+# (``turbinia/*_test.py``) and test-named files in directories the entry does
+# not list. A directory merely named ``test`` is not enough (``django/test``
+# is library code).
+NAMED_TESTS = ("test_*.py", "*_test.py", "conftest.py")
+
+
+def declared(repo: Repo, checkout: Path) -> Config:
+    """The configuration a repository is judged under, as a user would
+    declare it in ``[tool.moses]``: the checkout is the project root, and
+    its tests are the listed directories and the test-named files of the
+    package."""
+    tests = [f"{directory}/**" for directory in repo.tests]
+    tests += [f"{repo.path}/**/{name}" for name in NAMED_TESTS]
+    return Config(root=checkout, tests=tests)
+
+
 def measure(repo: Repo, checkout: Path) -> dict:
-    """Judge the package together with its tests, from the repository root,
-    so that a test's ``import package`` reaches the package."""
-    verdict = run(checkout, Config(), include=[repo.path, *repo.tests])
+    """Judge the package as a user's ``moses judge <path>`` would: its tests
+    join it, and paths are relative to the repository root, so that a
+    test's ``import package`` reaches the package."""
+    verdict = run(checkout / repo.path, declared(repo, checkout))
     return {
         "name": repo.name,
         "sha": repo.sha,
@@ -314,7 +332,7 @@ def judge(repo: Repo, cache: Path = CACHE_DIR) -> dict:
     fetched = perf_counter()
     entry = measure(repo, checkout)
     judged = perf_counter()
-    units = units_module.measure_units(load_codebase(checkout, include=[repo.path, *repo.tests]))
+    units = units_module.measure_units(load_codebase(checkout / repo.path, declared(repo, checkout)))
     done = perf_counter()
     scale = 1 if sys.platform == "darwin" else 1024  # ru_maxrss: bytes on macOS, KiB elsewhere
     record = {

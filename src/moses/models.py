@@ -30,13 +30,29 @@ class Comment:
     own_line: bool  # nothing else is on its line
 
 
+def guessed_test(relpath: str) -> bool:
+    """Whether a file is a test, guessed from its path: ``test_*.py``,
+    ``*_test.py``, ``conftest.py``, or anything under a ``tests`` or ``test``
+    directory. It misclassifies library code such as ``django/test``; a
+    repository that declares its tests (``[tool.moses] tests``) is not
+    guessed at."""
+    parts = Path(relpath).parts
+    name = parts[-1] if parts else ""
+    if name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py":
+        return True
+    return "tests" in parts or "test" in parts
+
+
 @dataclass
 class SourceFile:
-    """A single Python source file loaded into the Codebase."""
+    """A single Python source file loaded into the Codebase. ``test`` says
+    whether it is a test, as the loader decided; ``None`` leaves it to the
+    guess from its path."""
 
     path: Path
     relpath: str
     text: str
+    test: bool | None = None
 
     @property
     def loc(self) -> int:
@@ -49,11 +65,7 @@ class SourceFile:
 
     @property
     def is_test(self) -> bool:
-        name = self.path.name
-        if name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py":
-            return True
-        parts = Path(self.relpath).parts
-        return "tests" in parts or "test" in parts
+        return guessed_test(self.relpath) if self.test is None else self.test
 
     @cached_property
     def non_blank_lines(self) -> frozenset[int]:

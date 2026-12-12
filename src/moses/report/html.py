@@ -6,7 +6,7 @@ import html as _html
 
 from ..models import Verdict
 from ..prompts import hint_for
-from . import worst_violations
+from . import tablet_note, worst_violations
 
 VIOLATION_ROWS = 50
 
@@ -61,7 +61,7 @@ def _percent(share: float | None) -> str:
     return "—" if share is None else f"{100 * share:.1f}%"
 
 
-def _tablet_section(tablet) -> str:
+def _tablet_section(tablet, note: str = "") -> str:
     rows = "".join(
         f"<tr><td class='num'>{row['number']}</td>"
         f"<td>{_esc(row['name'])}<div class='viol'>{_esc(row.get('error') or hint_for(row['number']))}</div></td>"
@@ -75,7 +75,8 @@ def _tablet_section(tablet) -> str:
     return (
         f"<div class='sec'><h2>{_esc(tablet.name.upper())} · {_score(tablet.score)}</h2>"
         f"{_bar(tablet.score or 0.0)}"
-        f"<div class='meta'>{_percent(tablet.flagged_share)} flagged · {_esc(tablet.status)}</div>"
+        f"<div class='meta'>{_percent(tablet.flagged_share)} flagged · {_esc(tablet.status)}"
+        f"{' · ' + _esc(note) if note else ''}</div>"
         "<table><tr><th>#</th><th>Commandment</th><th>Violations</th><th>Flagged</th>"
         f"<th>Score</th><th></th><th>Status</th></tr>{rows}</table></div>"
     )
@@ -148,7 +149,7 @@ def render_html(verdict: Verdict) -> str:
     {ov.get('file_count', 0)} files · {ov.get('loc', 0)} LOC ·
     v{_esc(meta.get('tool_version',''))} · {_esc(meta.get('timestamp',''))}</div>
 </div>
-{''.join(_tablet_section(t) for t in verdict.tablets)}
+{''.join(_tablet_section(t, tablet_note(verdict, t)) for t in verdict.tablets)}
 {_hotspot_section(verdict)}
 {_violation_section(verdict)}
 {_skipped_section(verdict)}

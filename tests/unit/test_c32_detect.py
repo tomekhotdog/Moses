@@ -146,14 +146,3 @@ def test_a_commandment_minted_for_v3_can_be_disabled(tmp_path):
     (tmp_path / "a.py").write_text(TRY_HEAVY, encoding="utf-8")
     verdict = run(tmp_path, Config().with_overrides(disable=[32]))
     assert 32 not in _tablet_rows(verdict, "ErrorHandling")
-
-
-def test_an_explicit_enabled_list_in_a_config_file_is_the_whole_list(tmp_path):
-    config_file = tmp_path / "moses.yaml"
-    config_file.write_text("enabled: [18]\n", encoding="utf-8")
-    assert Config.from_file(config_file).is_enabled(32) is False
-    config_file.write_text("enabled: [18, 32]\n", encoding="utf-8")
-    assert Config.from_file(config_file).is_enabled(32) is True
-    config_file.write_text("disabled: [32]\n", encoding="utf-8")
-    config = Config.from_file(config_file)
-    assert (config.is_enabled(32), config.is_enabled(18)) == (False, True)

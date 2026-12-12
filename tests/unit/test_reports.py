@@ -72,3 +72,19 @@ def test_worst_violations_come_from_the_worst_commandments_widest_first():
 def test_a_suppressed_violation_is_not_among_the_worst():
     verdict = Verdict(score=50.0, grade="C", violations=[Violation(25, "r", "a.py", 1, 1, suppressed=True)])
     assert worst_violations(verdict, limit=5) == []
+
+
+def test_a_tests_tablet_with_no_test_file_found_says_so(tmp_path):
+    # A Tests score of 0 reads as "untested"; when Moses found no test file
+    # at all, the likelier story is that the tests live outside the judged
+    # path and the project has not declared them.
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "a.py").write_text("def f(x):\n    return x\n", encoding="utf-8")
+    untested = run(tmp_path / "pkg")
+    assert "no test file found" in _terminal(untested)
+    assert "no test file found" in render_html(untested)
+
+    (tmp_path / "pkg" / "test_a.py").write_text("from a import f\n\n\ndef test_f():\n    assert f(1)\n")
+    tested = run(tmp_path / "pkg")
+    assert "no test file found" not in _terminal(tested)
+    assert "no test file found" not in render_html(tested)

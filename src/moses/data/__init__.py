@@ -1,1 +1,1 @@
-"""Packaged data assets (commandment_prompts.yaml)."""
+"""Packaged data assets (commandment_prompts.toml)."""

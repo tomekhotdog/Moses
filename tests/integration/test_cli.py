@@ -11,6 +11,18 @@ from moses import engine
 from moses.cli import main
 
 
+@pytest.fixture
+def fixtures_dir(fixtures_dir, tmp_path_factory):
+    """The fixtures copied outside this repository: the command line reads
+    the configuration of the project it judges, and this repository's
+    declares everything under `tests/` a test."""
+    import shutil
+
+    copy = tmp_path_factory.mktemp("fixtures") / "fixtures"
+    shutil.copytree(fixtures_dir, copy)
+    return copy
+
+
 def test_version():
     result = CliRunner().invoke(main, ["--version"])
     assert result.exit_code == 0

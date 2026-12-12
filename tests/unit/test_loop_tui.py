@@ -125,7 +125,7 @@ def test_diff_markup_colours_and_escapes():
 
 
 def test_commandment_detail_includes_score_heuristic_and_theory():
-    # C12 has a curated YAML brief and a book/source attribution — the card must
+    # C12 has a curated brief and a book/source attribution — the card must
     # surface the live score+Δ, the heuristic, the description, both shapes,
     # anti-patterns, and interactions, all from existing content.
     out = commandment_detail(12, "Low cognitive complexity", 70.0, 62.0)
@@ -135,7 +135,7 @@ def test_commandment_detail_includes_score_heuristic_and_theory():
     assert "SonarSource" in out                       # theory / source attribution
     assert "Tablet Complexity" in out                 # its Tablet
     assert "Rule of thumb" in out                     # the terse heuristic
-    assert "cognitive complexity" in out.lower()      # description (YAML summary)
+    assert "cognitive complexity" in out.lower()      # description (brief summary)
     assert "Ideal shape" in out and "Smell" in out    # target/violation shapes
     assert "Anti-patterns" in out
     assert "Interactions" in out
@@ -150,7 +150,7 @@ def test_commandment_detail_without_baseline_omits_delta():
 
 
 def test_commandment_detail_falls_back_without_curated_brief():
-    # C4 has no YAML brief and no terse hint — the card must still render its
+    # C4 has no curated brief and no terse hint — the card must still render its
     # name, live score, and source without inventing sections or raising.
     out = commandment_detail(4, "Layers add abstraction", 50.0, None)
     assert "C4" in out and "Layers add abstraction" in out

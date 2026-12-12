@@ -91,14 +91,16 @@ def _overview(codebase: Codebase) -> dict:
         "loc": codebase.total_loc,
         "non_blank_loc": codebase.non_blank_loc,
         "language_mix": {"python": len(codebase.files)},
+        "test_file_count": sum(1 for f in codebase.files if f.is_test),
     }
 
 
-def run(root, config: Config | None = None, include: list[str] | None = None) -> Verdict:
-    """Judge the tree at ``root`` and return its Verdict. ``include`` limits
-    the tree to those directories (``load_codebase``)."""
+def run(path, config: Config | None = None) -> Verdict:
+    """Judge the tree at ``path`` under ``config`` and return its Verdict.
+    The configuration is taken as given: ``Config.discover(path)`` finds the
+    one a project declares."""
     config = config or Config()
-    codebase = load_codebase(root, excludes=config.excludes, include=include)
+    codebase = load_codebase(path, config)
     tablets, violations = judge_tablets(codebase, config)
     score = tablet_mean(tablets)
     return Verdict(
@@ -115,6 +117,7 @@ def run(root, config: Config | None = None, include: list[str] | None = None) ->
             "commit": _git_commit(codebase.root),
             "platform": platform.platform(),
             "deep": config.deep,
+            "config": config.describe(),
             "benchmark": load_benchmark().describe(),
         },
     )

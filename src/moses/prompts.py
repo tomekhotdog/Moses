@@ -1,6 +1,6 @@
 """Per-Commandment hint strings shown in reports and served by ``moses prompt N``.
 
-The richer refactoring briefs live in ``data/commandment_prompts.yaml``; this
+The richer refactoring briefs live in ``data/commandment_prompts.toml``; this
 module loads them and falls back to a one-line hint built from descriptions.
 Given a Verdict, a brief also targets the Commandment's Violations in it.
 """
@@ -8,9 +8,8 @@ Given a Verdict, a brief also targets the Commandment's Violations in it.
 from __future__ import annotations
 
 import functools
+import tomllib
 from importlib import resources
-
-import yaml
 
 from .commandments.descriptions import DESCRIPTIONS
 from .models import Verdict
@@ -53,14 +52,14 @@ HINTS: dict[int, str] = {
 
 
 @functools.lru_cache(maxsize=1)
-def _load_yaml() -> dict:
+def _load_briefs() -> dict:
     try:
-        text = resources.files("moses.data").joinpath("commandment_prompts.yaml").read_text(
+        text = resources.files("moses.data").joinpath("commandment_prompts.toml").read_text(
             encoding="utf-8"
         )
     except (FileNotFoundError, ModuleNotFoundError, OSError):
         return {}
-    return yaml.safe_load(text) or {}
+    return tomllib.loads(text)
 
 
 def hint_for(number: int) -> str:
@@ -70,9 +69,9 @@ def hint_for(number: int) -> str:
 def brief_for(number: int) -> dict:
     """The structured curated brief for a Commandment (``summary``,
     ``target_shape``, ``violation_shape``, ``anti_patterns``, ``interactions``),
-    or ``{}`` when none is curated. Deep accessor over the packaged YAML so
+    or ``{}`` when none is curated. Deep accessor over the packaged TOML so
     callers never touch the file or its key encoding."""
-    data = _load_yaml()
+    data = _load_briefs()
     entry = data.get(str(number)) or data.get(number)
     return entry if isinstance(entry, dict) else {}
 
@@ -80,7 +79,7 @@ def brief_for(number: int) -> dict:
 def prompt_for(number: int, verdict: Verdict | None = None) -> str:
     """Return the full curated refactoring brief for a Commandment; with a
     Verdict, followed by the Commandment's standing in it and its Violations."""
-    data = _load_yaml()
+    data = _load_briefs()
     key = str(number)
     entry = data.get(key) or data.get(number)
     name = DESCRIPTIONS.get(number, ("Unknown", ""))[0]

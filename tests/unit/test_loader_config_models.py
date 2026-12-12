@@ -8,7 +8,7 @@ import pytest
 
 from moses.commandments import ALL_COMMANDMENTS
 from moses.config import Config
-from moses.loader import load_codebase
+from moses.loader import load_codebase, matches
 from moses.models import SourceFile
 
 
@@ -29,7 +29,7 @@ def test_loader_ignores_venv_and_git(tmp_path: Path):
 def test_loader_excludes_glob(tmp_path: Path):
     (tmp_path / "a.py").write_text("a = 1\n")
     (tmp_path / "b_generated.py").write_text("b = 2\n")
-    cb = load_codebase(tmp_path, excludes=["*_generated.py"])
+    cb = load_codebase(tmp_path, Config(excludes=["*_generated.py"]))
     rels = {f.relpath for f in cb.files}
     assert "a.py" in rels
     assert "b_generated.py" not in rels
@@ -37,45 +37,78 @@ def test_loader_excludes_glob(tmp_path: Path):
 
 def _repository(tmp_path: Path) -> Path:
     for relpath in ("src/pkg/__init__.py", "src/pkg/core.py", "tests/test_core.py",
-                    "docs/conf.py", "setup.py", "src/pkg/.venv/junk.py"):
+                    "tests/helpers.py", "docs/conf.py", "setup.py", "src/pkg/.venv/junk.py"):
         (tmp_path / relpath).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / relpath).write_text("x = 1\n")
     return tmp_path
 
 
-def test_include_loads_the_source_and_its_tests_and_nothing_beside_them(tmp_path: Path):
-    # The Benchmark judges a repository's package together with its tests,
-    # from the repository root, so that a test's `import pkg` reaches the
-    # package: docs, build scripts and ignored directories stay out.
-    cb = load_codebase(_repository(tmp_path), include=["src/pkg", "tests"])
-    assert [f.relpath for f in cb.files] == ["src/pkg/__init__.py", "src/pkg/core.py", "tests/test_core.py"]
+def test_a_sub_path_is_judged_with_the_declared_tests_and_nothing_beside_them(tmp_path: Path):
+    # `moses judge src/pkg` in a project that declares its tests: the tests
+    # under `tests/` join the package, paths stay relative to the project
+    # root so that a test's `import pkg` reaches the package; docs, build
+    # scripts and ignored directories stay out.
+    root = _repository(tmp_path)
+    cb = load_codebase(root / "src" / "pkg", Config(root=root, tests=["tests"]))
+    assert [(f.relpath, f.is_test) for f in cb.files] == [
+        ("src/pkg/__init__.py", False), ("src/pkg/core.py", False),
+        ("tests/helpers.py", True), ("tests/test_core.py", True),
+    ]
     assert cb.root == tmp_path.resolve()
 
 
-def test_without_include_the_whole_tree_is_loaded(tmp_path: Path):
-    cb = load_codebase(_repository(tmp_path))
-    assert {f.relpath for f in cb.files} == {
-        "src/pkg/__init__.py", "src/pkg/core.py", "tests/test_core.py", "docs/conf.py", "setup.py"
+def test_without_declared_tests_only_the_judged_path_is_loaded(tmp_path: Path):
+    root = _repository(tmp_path)
+    cb = load_codebase(root / "src" / "pkg", Config(root=root))
+    assert [f.relpath for f in cb.files] == ["src/pkg/__init__.py", "src/pkg/core.py"]
+    assert {f.relpath for f in load_codebase(root).files} == {
+        "src/pkg/__init__.py", "src/pkg/core.py", "tests/test_core.py", "tests/helpers.py",
+        "docs/conf.py", "setup.py",
     }
-    assert [f.relpath for f in load_codebase(tmp_path, include=["."]).files] == [
-        f.relpath for f in cb.files
+
+
+def test_declared_source_leaves_out_what_it_does_not_name_but_not_the_tests(tmp_path: Path):
+    root = _repository(tmp_path)
+    cb = load_codebase(root, Config(root=root, source=["src"], tests=["tests"]))
+    assert [f.relpath for f in cb.files] == [
+        "src/pkg/__init__.py", "src/pkg/core.py", "tests/helpers.py", "tests/test_core.py"
     ]
 
 
-def test_include_and_excludes_combine(tmp_path: Path):
-    cb = load_codebase(_repository(tmp_path), excludes=["core.py"], include=["src/pkg", "tests"])
+def test_declared_tests_and_excludes_combine(tmp_path: Path):
+    root = _repository(tmp_path)
+    cb = load_codebase(root / "src", Config(root=root, tests=["tests"], excludes=["core.py", "helpers.py"]))
     assert [f.relpath for f in cb.files] == ["src/pkg/__init__.py", "tests/test_core.py"]
 
 
-def test_a_directory_named_twice_is_loaded_once(tmp_path: Path):
-    cb = load_codebase(_repository(tmp_path), include=["src", "src/pkg"])
-    assert [f.relpath for f in cb.files] == ["src/pkg/__init__.py", "src/pkg/core.py"]
+def test_a_judged_path_outside_the_project_root_is_refused(tmp_path: Path):
+    root = _repository(tmp_path / "project")
+    (tmp_path / "elsewhere").mkdir()
+    with pytest.raises(ValueError, match="outside the project root"):
+        load_codebase(tmp_path / "elsewhere", Config(root=root))
 
 
-@pytest.mark.parametrize("entry", ["/etc", "../outside", "src/../../outside", ""])
-def test_an_include_outside_the_root_is_refused(tmp_path: Path, entry: str):
-    with pytest.raises(ValueError):
-        load_codebase(_repository(tmp_path), include=[entry])
+@pytest.mark.parametrize(
+    ("glob", "relpath", "matched"),
+    [
+        ("tests", "tests/unit/test_a.py", True),  # a directory matches what is below it
+        ("tests", "src/pkg/tests/test_a.py", True),  # no slash: a name at any depth
+        ("tests", "src/pkg/contests.py", False),
+        ("tests/*.py", "tests/unit/test_a.py", False),  # `*` stays in its segment
+        ("tests/**/*.py", "tests/test_a.py", True),  # `**` spans none or more
+        ("tests/**/*.py", "tests/unit/deep/test_a.py", True),
+        ("tests/**/*.py", "src/tests/test_a.py", False),  # with a slash: from the root
+        ("**/migrations/*.py", "app/migrations/0001_initial.py", True),
+        ("**/migrations/*.py", "migrations/0001_initial.py", True),
+        ("*_pb2.py", "api/v1/service_pb2.py", True),
+        ("scripts/legacy/*", "scripts/legacy/old/run.py", True),
+        ("test_?.py", "test_a.py", True),
+        ("[!x]*.py", "x.py", False),
+        ("./src", "src/a.py", True),
+    ],
+)
+def test_globs_match_as_in_gitignore(glob, relpath, matched):
+    assert matches(relpath, [glob]) is matched
 
 
 def test_source_file_is_test_detection(tmp_path: Path):
@@ -97,16 +130,6 @@ def test_a_conftest_is_a_test_file_wherever_it_lives(tmp_path: Path):
     assert not config.is_test
 
 
-def test_config_from_file(tmp_path: Path):
-    cfg_file = tmp_path / "moses.yaml"
-    cfg_file.write_text("disabled: [11, 13]\nexcludes: ['*.gen.py']\ndeep: true\n")
-    cfg = Config.from_file(cfg_file)
-    assert not cfg.is_enabled(11)
-    assert "*.gen.py" in cfg.excludes
-    assert cfg.deep
-    assert len(cfg.commandments.configs) == len(ALL_COMMANDMENTS)
-
-
 def test_rule_tables_are_consistent():
     # Every Commandment is described, belongs to one Tablet and is listed once.
     from moses.commandments.descriptions import DESCRIPTIONS
@@ -118,28 +141,3 @@ def test_rule_tables_are_consistent():
     assert set(numbers) == set(DESCRIPTIONS) - {19}  # #19 (test isolation) is planned
     assert sorted(n for t in TABLETS for n in t.commandments) == sorted(DESCRIPTIONS)
     assert all(tablet_of(n) for n in numbers)
-
-
-def test_config_from_file_enabled_list_is_the_whole_list(tmp_path: Path):
-    cfg_file = tmp_path / "moses.yaml"
-    cfg_file.write_text("enabled: [11, 13]\n")
-    cfg = Config.from_file(cfg_file)
-    assert [c.number for c in ALL_COMMANDMENTS if cfg.is_enabled(c.number)] == [11, 13]
-
-
-def test_enable_re_enables_a_rule_the_config_file_disabled(tmp_path: Path):
-    cfg_file = tmp_path / "moses.yaml"
-    cfg_file.write_text("disabled: [11, 13]\n")
-    cfg = Config.from_file(cfg_file).with_overrides(enable=[13], disable=[25])
-    assert (cfg.is_enabled(11), cfg.is_enabled(13), cfg.is_enabled(25)) == (False, True, False)
-
-
-def test_a_tool_path_in_the_config_file_is_ignored_like_any_unknown_key(tmp_path: Path):
-    # `jscpd_path` and `mutmut_path` were accepted and read by nothing: a
-    # setting that changes nothing must not look like one. Like any key Moses
-    # does not know, they are ignored, and Config does not carry them.
-    cfg_file = tmp_path / "moses.yaml"
-    cfg_file.write_text("disabled: [11]\njscpd_path: /opt/jscpd\nmutmut_path: /opt/mutmut\n")
-    cfg = Config.from_file(cfg_file)
-    assert not cfg.is_enabled(11)
-    assert not hasattr(cfg, "jscpd_path") and not hasattr(cfg, "mutmut_path")

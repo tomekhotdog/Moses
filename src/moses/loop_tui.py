@@ -119,7 +119,7 @@ def commandment_detail(number: int | None, name: str, score: float,
     """A full reference card for one Commandment: its live score and Δ-vs-baseline
     over the curated brief — heuristic, description, ideal/smell shapes,
     anti-patterns, and interactions. Every word is drawn from the packaged
-    content (``descriptions`` + ``commandment_prompts.yaml`` + the Tablets); none
+    content (``descriptions`` + ``commandment_prompts.toml`` + the Tablets); none
     is authored here. Pure markup string, testable without an event loop."""
     brief = prompts.brief_for(number) if number is not None else {}
     source = DESCRIPTIONS.get(number, ("", ""))[1] if number is not None else ""
