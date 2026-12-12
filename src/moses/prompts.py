@@ -33,7 +33,7 @@ HINTS: dict[int, str] = {
     13: "Fewer parameters; bundle related ones into a value object.",
     14: "Flatten nesting via early returns and guard clauses.",
     15: "Separate commands (mutate) from queries (return).",
-    16: "Eliminate duplicated token blocks (DRY).",
+    16: "Extract Clones: runs of statements repeated with only names and literals changed.",
     17: "Delete commented-out code; rely on version control.",
     18: "Never swallow exceptions with an empty catch.",
     20: "Kill surviving mutants with assertions that check what the code computes.",

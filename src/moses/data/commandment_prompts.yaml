@@ -244,8 +244,8 @@
 "16":
   name: DRY
   summary: >
-    Duplicated logic is a maintenance hazard. Detect repeated token blocks and
-    extract them.
+    Duplicated logic is a maintenance hazard. Clones (runs of statements that
+    repeat with only names and literals changed) are flagged; extract them.
   target_shape: >
     Each non-trivial piece of logic exists in exactly one place.
   violation_shape: >
