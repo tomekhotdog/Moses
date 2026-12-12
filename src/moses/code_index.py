@@ -8,7 +8,7 @@ that every later walk is a walk over lists. ``walk`` and ``children`` give
 exactly the nodes, in exactly the order, of ``ast.walk`` and
 ``ast.iter_child_nodes``: a detector moved onto them cannot change what it
 finds. Trees are never changed after parsing; a node's children are read
-once and trusted after.
+once, when its file is indexed, and trusted after.
 """
 
 from __future__ import annotations
@@ -25,14 +25,37 @@ FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
+def _listed(node: ast.AST) -> tuple[ast.AST, ...]:
+    """The direct children of ``node``, kept on it: ``ast.iter_child_nodes``
+    without its two generators per node."""
+    found: list[ast.AST] = []
+    for name in node._fields:
+        value = getattr(node, name, None)
+        if isinstance(value, ast.AST):
+            found.append(value)
+        elif isinstance(value, list):
+            found.extend([item for item in value if isinstance(item, ast.AST)])
+    listed = node._moses_children = tuple(found)  # type: ignore[attr-defined]
+    return listed
+
+
+def _index(tree: ast.AST) -> list[ast.AST]:
+    """List the children of every node of ``tree``; return its nodes in the
+    order of ``ast.walk``."""
+    found = [tree]
+    for node in found:  # the list grows as it is read
+        found.extend(_listed(node))
+    return found
+
+
 def children(node: ast.AST) -> tuple[ast.AST, ...]:
-    """The direct children of ``node``, as ``ast.iter_child_nodes`` lists them;
-    listed once and kept on the node."""
+    """The direct children of ``node``, as ``ast.iter_child_nodes`` lists them.
+    Read from the index of its file; listed on the spot, and kept, for a node
+    no file holds (an annotation parsed from a string)."""
     try:
         return node._moses_children  # type: ignore[attr-defined]
     except AttributeError:
-        found = node._moses_children = tuple(ast.iter_child_nodes(node))  # type: ignore[attr-defined]
-        return found
+        return _listed(node)
 
 
 def walk(node: ast.AST) -> Iterator[ast.AST]:
@@ -44,7 +67,7 @@ def walk(node: ast.AST) -> Iterator[ast.AST]:
         try:
             found.extend(current._moses_children)  # type: ignore[attr-defined]
         except AttributeError:
-            found.extend(children(current))
+            found.extend(_listed(current))
         yield current
 
 
@@ -91,9 +114,10 @@ class FunctionInfo:
 class CodeIndex:
     """The syntax tree of one SourceFile and what the Commandments ask of it:
     its nodes (by type), its functions and classes with their qualified
-    names, and every node with the function or class around it. Each answer
-    is computed on first use and kept; all are empty when the file does not
-    parse."""
+    names, and every node with the function or class around it. The tree
+    is parsed and its nodes listed when the index is built; every other
+    answer is computed on first use and kept. All are empty when the file
+    does not parse."""
 
     def __init__(self, source: SourceFile) -> None:
         self.source = source
@@ -101,12 +125,9 @@ class CodeIndex:
             self.tree: ast.Module | None = ast.parse(source.text, filename=str(source.path))
         except (SyntaxError, ValueError, RecursionError):
             self.tree = None  # RecursionError: nested too deeply for the parser
+        # Every node of the tree, in the order of ``ast.walk``.
+        self.nodes: tuple[ast.AST, ...] = tuple(_index(self.tree)) if self.tree is not None else ()
         self._by_type: dict[tuple[type, ...], tuple[ast.AST, ...]] = {}
-
-    @cached_property
-    def nodes(self) -> tuple[ast.AST, ...]:
-        """Every node of the tree, in the order of ``ast.walk``."""
-        return tuple(walk(self.tree)) if self.tree is not None else ()
 
     def of_type(self, *types: type) -> tuple[ast.AST, ...]:
         """The nodes that are instances of any of ``types``, in the order of
