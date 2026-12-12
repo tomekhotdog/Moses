@@ -9,7 +9,15 @@ Score in [0, 100], a Grade A–F, a score per Tablet, ranked Hotspots,
 machine-readable JSON, and an HTML report.
 
 The scorer is **pure Python (the standard library's `ast`)** — no LLM, no network, fully
-deterministic. An LLM appears only in the optional autonomous **Loop**, where
+deterministic.
+
+**Build status (2026-12-12).** Plans 1–3 are shipped: the seven Tablets, the
+80-repository Benchmark, Benchmark-derived Budgets, the Score as the mean of
+the Tablets, Verdict schema 2 and the gated ValiditySuite. Plan 4 builds the
+primitive this spec describes and does not exist yet: `moses.judge` /
+`moses.compare` and Delta, `[tool.moses]` configuration (YAML today),
+git-aware discovery, suppressions and `strict_score`, `--fail-under`, and the
+`compare` command. An LLM appears only in the optional autonomous **Loop**, where
 it plays the developer; Moses remains the judge.
 
 ## The primitive
@@ -179,35 +187,51 @@ from the pooled Benchmark distribution and then fixed as defaults.
 
 ## The Verdict shape
 
+Fields marked *plan 4* are designed but not yet emitted.
+
 ```jsonc
 {
   "schema_version": 2,
   "score": 58.4,
-  "strict_score": 57.9,
+  "strict_score": 57.9,                        // plan 4 (suppressions)
   "grade": "C",
   "tablets": [
     { "name": "Complexity", "status": "measured", "flagged_share": 0.31,
-      "score": 54.0, "commandments": [11, 12, 13, 14, 31] }
+      "score": 54.0,
+      "commandments": [
+        { "number": 12, "name": "Low cognitive complexity",
+          "status": "measured", "flagged_share": 0.27, "score": 49.0,
+          "violation_count": 14 } ] }      // "error": "…" only when it raised
   ],
-  "commandments": [
-    { "number": 12, "name": "Low cognitive complexity", "tablet": "Complexity",
+  "commandments": [                            // flat copy of the Tablet rows
+    { "tablet": "Complexity", "number": 12, "name": "Low cognitive complexity",
       "status": "measured", "flagged_share": 0.27, "score": 49.0,
-      "violation_count": 14, "suppressed_count": 1, "detail": {} }
+      "violation_count": 14 }
   ],
-  "violations": [
+  "violations": [                              // all of them, never truncated
     { "commandment": 12, "reason": "over_budget", "file": "app/views.py",
       "line": 88, "end_line": 161, "symbol": "OrderView.post",
-      "fingerprint": "9f2c…", "suppressed": false }
+      "detail": { "cognitive": 41, "cyclomatic": 18, "folded_helpers": 2 },
+      "fingerprint": "9f2c…",
+      "suppressed": false }
   ],
-  "hotspots": [ { "file": "app/views.py", "severity": 12.4,
-                  "tablet_hits": { "Complexity": 3, "ErrorHandling": 2 } } ],
-  "overview": { "file_count": 212, "non_blank_loc": 31840,
-                "test_file_count": 96, "excluded_file_count": 41 },
-  "skipped_files": [ { "file": "legacy/py2.py", "reason": "syntax_error" } ],
-  "meta": { "tool_version": "0.2.0", "benchmark": "2026-12", "commit": "…",
-            "timestamp": "…", "deep": false, "disabled": [] }
+  "hotspots": [                                // ranked by contribution
+    { "file": "app/views.py", "contribution": 0.012,
+      "tablets": { "Complexity": 0.031, "ErrorHandling": 0.004 },
+      "commandment_hits": { "12": 3, "18": 2 } }
+  ],
+  "skipped_files": [ { "file": "legacy/latin1.py", "reason": "not UTF-8" } ],
+  "overview": { "file_count": 212, "loc": 38210, "non_blank_loc": 31840,
+                "language_mix": { "python": 212 } },
+  "meta": { "tool_version": "0.1.0", "timestamp": "…", "commit": "…",
+            "platform": "…", "deep": false,
+            "benchmark": { "repositories": 80, "signature": "c895…" } }
 }
 ```
+
+A Hotspot's `contribution` is the mean over measured Tablets of the share of
+each Tablet's population that the file's flagged Spans cover; its parts sum to
+the Tablet shares.
 
 ## Configuration
 
