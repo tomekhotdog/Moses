@@ -111,11 +111,13 @@ def _target(number: int, verdict: Verdict) -> str:
         return "\n".join(lines) + "\n"
     share = "—" if row["flagged_share"] is None else f"{100 * row['flagged_share']:.1f}%"
     score = "—" if row["score"] is None else f"{row['score']:.1f}"
+    own = [v for v in verdict.violations if v.commandment == number]
+    found = [v for v in own if not v.suppressed]
+    suppressed = f" ({len(own) - len(found)} suppressed)" if len(own) > len(found) else ""
     lines.append(
         f"{row['status']} · Tablet {row['tablet']} · score {score} · {share} flagged · "
-        f"{row['violation_count']} Violations"
+        f"{len(found)} Violations{suppressed}"
     )
-    found = [v for v in verdict.violations if v.commandment == number and not v.suppressed]
     found.sort(key=lambda v: (v.line - v.end_line, v.file, v.line))
     for v in found[:TARGET_ROWS]:
         span = f"{v.line}" if v.line == v.end_line else f"{v.line}-{v.end_line}"
