@@ -6,7 +6,7 @@ import html as _html
 
 from ..models import Verdict
 from ..prompts import hint_for
-from . import tablet_note, worst_violations
+from . import strict_note, suppression_lines, tablet_note, worst_violations
 
 VIOLATION_ROWS = 50
 
@@ -122,6 +122,14 @@ def _violation_section(verdict: Verdict) -> str:
     )
 
 
+def _suppression_section(verdict: Verdict) -> str:
+    lines = suppression_lines(verdict)
+    if not lines:
+        return ""
+    items = "".join(f"<li>{_esc(line)}</li>" for line in lines)
+    return f"<div class='sec'><h2>SUPPRESSIONS</h2><ul>{items}</ul></div>"
+
+
 def _skipped_section(verdict: Verdict) -> str:
     if not verdict.skipped_files:
         return ""
@@ -145,11 +153,13 @@ def render_html(verdict: Verdict) -> str:
   <h1>M O S E S</h1>
   <span class="score">{_score(verdict.score)}</span>
   <span class="grade">{_esc(grade)}</span>
+  {f'<div class="meta">{_esc(strict_note(verdict))}: suppressed Violations counted</div>' if strict_note(verdict) else ''}
   <div class="meta">Score: the mean of the Tablets ·
     {ov.get('file_count', 0)} files · {ov.get('loc', 0)} LOC ·
     v{_esc(meta.get('tool_version',''))} · {_esc(meta.get('timestamp',''))}</div>
 </div>
 {''.join(_tablet_section(t, tablet_note(verdict, t)) for t in verdict.tablets)}
+{_suppression_section(verdict)}
 {_hotspot_section(verdict)}
 {_violation_section(verdict)}
 {_skipped_section(verdict)}

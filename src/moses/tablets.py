@@ -2,14 +2,15 @@
 
 A Tablet's metric is the share of its population covered by the union of its
 Commandments' unsuppressed Spans, so a statement flagged by three Commandments
-is charged once.
+is charged once. The strict score of a Tablet is the same measure with its
+suppressed Spans counted.
 """
 
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Iterable, Iterator, Sequence
 
 from .commandments import ALL_COMMANDMENTS
@@ -17,6 +18,7 @@ from .commandments._ast_helpers import statement_columns, statement_lines
 from .commandments._complexity import function_masses
 from .models import Codebase, FunctionMass, SourceFile, TabletResult, Violation, fingerprinted
 from .normalisation import load_benchmark, score_from_share
+from .suppressions import Suppressions
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ TABLETS: tuple[Tablet, ...] = (
 )
 
 _TABLET_BY_COMMANDMENT = {n: tablet for tablet in TABLETS for n in tablet.commandments}
+COMMANDMENT_NUMBERS = frozenset(_TABLET_BY_COMMANDMENT)
 
 
 def tablet_of(number: int) -> Tablet:
@@ -143,26 +146,31 @@ def _flagged_masses(violations: Iterable[Violation], masses: Sequence[FunctionMa
 
 def _measure_tablet(
     tablet: Tablet, violations: list[Violation], population: Codebase, masses
-) -> tuple[float | None, dict[str, float]]:
-    """The Tablet's FlaggedShare, as ``_share`` computes it, and each file's
-    part of it (the parts sum to the share): what that file's flagged
-    statements, or flagged mass, weigh in the whole."""
+) -> tuple[float | None, dict[str, float], dict | None]:
+    """The Tablet's FlaggedShare, as ``_share`` computes it; each file's part
+    of it (the parts sum to the share): what that file's flagged statements,
+    or flagged mass, weigh in the whole; and the population the share
+    divides (unit, size, flagged)."""
     parts: dict[str, float] = defaultdict(float)
     if tablet.by_mass:
-        share = mass_share(violations, masses)
-        if share is not None:
-            total = sum(m.mass for m in masses)
-            for m in _flagged_masses(violations, masses):
-                parts[m.file] += m.mass / total
-        return share, dict(parts)
+        total = sum(m.mass for m in masses)
+        if total == 0:
+            return None, {}, None
+        flagged_masses = _flagged_masses(violations, masses)
+        for m in flagged_masses:
+            parts[m.file] += m.mass / total
+        flagged = sum(m.mass for m in flagged_masses)
+        counted = {"unit": "mass", "size": round(total, 2), "flagged": round(flagged, 2)}
+        return flagged / total, dict(parts), counted
     counts = list(_flagged_statements(violations, population.files))
     total = sum(count for _file, _hit, count in counts)
     if not total:
-        return None, {}
+        return None, {}, None
     for file, hit, _count in counts:
         if hit:
             parts[file] += hit / total
-    return sum(hit for _file, hit, _count in counts) / total, dict(parts)
+    flagged = sum(hit for _file, hit, _count in counts)
+    return flagged / total, dict(parts), {"unit": "statements", "size": total, "flagged": flagged}
 
 
 def _run_detector(commandment, view: Codebase, config) -> tuple[str, list[Violation], str]:
@@ -190,7 +198,9 @@ def _share(tablet: Tablet, violations: list[Violation], population: Codebase, ma
     return statement_share(violations, population.files)
 
 
-def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[Violation]]:
+def judge_tablets(
+    codebase: Codebase, config, suppressions: Suppressions | None = None
+) -> tuple[list[TabletResult], list[Violation]]:
     """Run every enabled Commandment and score its Tablet.
 
     Source Tablets see the Codebase without its test files; the Tests Tablet
@@ -198,7 +208,13 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
     with no enabled Commandment is omitted. A Commandment that raises is
     reported on its row and left out of the share; a Tablet none of whose
     Commandments could run is itself an ``error``.
+
+    Violations that ``suppressions`` (by default, the Codebase's own) cover
+    are marked suppressed: they stay in the Verdict and in each Tablet's
+    ``strict_score``, and leave every share and score.
     """
+    if suppressions is None:
+        suppressions = Suppressions.read(codebase.files, COMMANDMENT_NUMBERS)
     benchmark = load_benchmark()
     source = codebase.without_tests()
     by_number = {c.number: c for c in ALL_COMMANDMENTS}
@@ -214,6 +230,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
             if commandment is None or not config.is_enabled(number):
                 continue
             status, found, error = _run_detector(commandment, view, config)
+            found = suppressions.applied(found)
             share = _share(tablet, found, source, masses) if status == "measured" else None
             row = {
                 "number": number,
@@ -224,6 +241,7 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
                 if share is None
                 else round(score_from_share(share, benchmark.commandment(number)), 2),
                 "violation_count": len(found),
+                "suppressed_count": sum(1 for v in found if v.suppressed),
             }
             if error:
                 row["error"] = error
@@ -236,12 +254,18 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
         if "measured" not in statuses and "error" in statuses:
             result.status = "error"
         if "measured" in statuses:
-            share, parts = _measure_tablet(tablet, found_here, source, masses)
+            share, parts, counted = _measure_tablet(tablet, found_here, source, masses)
             if share is not None:
                 result.status = "measured"
                 result.flagged_share = share
                 result.score = score_from_share(share, benchmark.tablet(tablet.name))
                 result.file_shares = parts
+                result.population = counted
+                result.strict_score = result.score
+                if any(v.suppressed for v in found_here):
+                    counted_all = [replace(v, suppressed=False) for v in found_here]
+                    strict, _parts, _counted = _measure_tablet(tablet, counted_all, source, masses)
+                    result.strict_score = score_from_share(strict, benchmark.tablet(tablet.name))
         results.append(result)
         violations.extend(found_here)
     return results, fingerprinted(violations)

@@ -81,15 +81,20 @@ def test_every_commandment_weighs_through_its_tablet_only(tmp_path):
 def test_the_verdict_is_schema_2(fixtures_dir):
     payload = json.loads(json.dumps(run(fixtures_dir / "bad_example").to_dict()))
     assert list(payload) == [
-        "schema_version", "score", "grade", "tablets", "commandments", "violations",
-        "hotspots", "skipped_files", "overview", "meta",
+        "schema_version", "score", "strict_score", "grade", "tablets", "commandments", "violations",
+        "suppressions", "hotspots", "skipped_files", "overview", "meta",
     ]
     assert payload["schema_version"] == 2
     assert "v3" not in payload
     assert "weight" not in json.dumps(payload)
     assert [t["name"] for t in payload["tablets"]] == [t.name for t in TABLETS]
     row = payload["tablets"][0]["commandments"][0]
-    assert set(row) == {"number", "name", "status", "flagged_share", "score", "violation_count"}
+    assert set(row) == {
+        "number", "name", "status", "flagged_share", "score", "violation_count", "suppressed_count"
+    }
+    assert set(payload["tablets"][0]) == {
+        "name", "status", "flagged_share", "score", "strict_score", "population", "commandments"
+    }
     assert all(v["fingerprint"] for v in payload["violations"])
     assert payload["meta"]["benchmark"]["repositories"] > 0
     assert payload["meta"]["benchmark"]["signature"]

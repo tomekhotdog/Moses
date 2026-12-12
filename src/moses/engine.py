@@ -19,7 +19,8 @@ from .config import Config
 from .loader import load_codebase
 from .models import Codebase, TabletResult, Verdict, Violation, grade_for
 from .normalisation import load_benchmark
-from .tablets import judge_tablets
+from .suppressions import Suppressions
+from .tablets import COMMANDMENT_NUMBERS, judge_tablets
 
 HOTSPOT_LIMIT = 15
 
@@ -43,8 +44,18 @@ def _git_commit(root) -> str | None:
 def tablet_mean(tablets: list[TabletResult]) -> float | None:
     """The Score: the unweighted mean of the measured Tablets' scores; ``None``
     when no Tablet is measured."""
-    scores = [t.score for t in tablets if t.status == "measured" and t.score is not None]
-    return sum(scores) / len(scores) if scores else None
+    return _mean([t.score for t in tablets if t.status == "measured"])
+
+
+def strict_tablet_mean(tablets: list[TabletResult]) -> float | None:
+    """The strict Score: the mean of the same Tablets' strict scores, which
+    count suppressed Violations."""
+    return _mean([t.strict_score for t in tablets if t.status == "measured"])
+
+
+def _mean(scores: list[float | None]) -> float | None:
+    present = [score for score in scores if score is not None]
+    return sum(present) / len(present) if present else None
 
 
 def hotspots(tablets: list[TabletResult], violations: list[Violation]) -> list[dict]:
@@ -102,10 +113,14 @@ def run(path, config: Config | None = None) -> Verdict:
     one a project declares."""
     config = config or Config()
     codebase = load_codebase(path, config)
-    tablets, violations = judge_tablets(codebase, config)
+    suppressions = Suppressions.read(codebase.files, COMMANDMENT_NUMBERS)
+    tablets, violations = judge_tablets(codebase, config, suppressions)
+    ran = {row["number"] for t in tablets for row in t.commandments if row["status"] == "measured"}
     score = tablet_mean(tablets)
     return Verdict(
         score=score,
+        strict_score=strict_tablet_mean(tablets),
+        suppressions=suppressions.report(violations, ran),
         grade=None if score is None else grade_for(score),
         tablets=tablets,
         violations=violations,

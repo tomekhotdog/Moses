@@ -9,7 +9,7 @@ from rich.console import Console
 
 from moses.engine import run
 from moses.models import TabletResult, Verdict, Violation
-from moses.report import worst_violations
+from moses.report import worst_commandments, worst_violations
 from moses.report.html import render_html
 from moses.report.terminal import render_terminal
 from moses.tablets import TABLETS
@@ -88,3 +88,9 @@ def test_a_tests_tablet_with_no_test_file_found_says_so(tmp_path):
     tested = run(tmp_path / "pkg")
     assert "no test file found" not in _terminal(tested)
     assert "no test file found" not in render_html(tested)
+
+
+def test_a_commandment_whose_violations_are_all_suppressed_is_not_among_the_worst():
+    # Listing it would point the reader at a rule the Score no longer charges.
+    rows = [_row(18, 100.0) | {"suppressed_count": 1}, _row(6, 40.0) | {"suppressed_count": 0}]
+    assert [row["number"] for row in worst_commandments(TabletResult("ErrorHandling", commandments=rows))] == [6]

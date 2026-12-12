@@ -233,10 +233,18 @@ def quantiles(values: list[float], count: int = QUANTILE_COUNT) -> list[float]:
 
 
 MOSES_SOURCE = Path(moses.__file__).parent
-# What decides a share: the detectors and the Tablets, and what decides which
-# files are judged and which of them are tests (discovery, the declared
-# configuration, the guess).
-SIGNED_SOURCES = ("commandments/*.py", "code_index.py", "tablets.py", "loader.py", "models.py", "config.py")
+# What decides a share: the detectors and the Tablets, which Spans count
+# (suppressions), and what decides which files are judged and which of them
+# are tests (discovery, the declared configuration, the guess).
+SIGNED_SOURCES = (
+    "commandments/*.py",
+    "code_index.py",
+    "tablets.py",
+    "suppressions.py",
+    "loader.py",
+    "models.py",
+    "config.py",
+)
 
 
 def code_digest(text: str) -> str:

@@ -481,3 +481,47 @@ def test_renaming_a_flagged_module_as_a_test_is_a_known_residual(tmp_path, disgu
     assert honest_complexity > 0.0
     assert disguised_complexity == 0.0  # the tangle left the population
     assert disguised_score > honest_score  # the dodge works
+
+
+SUPPRESSIBLE = """\
+import json
+
+
+def load(path):
+    try:
+        return json.loads(open(path).read())
+    except Exception:
+        pass
+
+
+def price(amount):
+    return amount * 1.17 + 42
+"""
+
+
+def _suppressing_everything(source: str, violations) -> str:
+    """``source`` with a ``# moses: ignore[...]`` on the first line of every
+    Violation's Span, naming its Commandment."""
+    named: dict[int, set[int]] = {}
+    for v in violations:
+        named.setdefault(v.line, set()).add(v.commandment)
+    lines = source.splitlines()
+    for line, numbers in named.items():
+        lines[line - 1] += "  # moses: ignore[" + ", ".join(f"C{n}" for n in sorted(numbers)) + "]"
+    return "\n".join(lines) + "\n"
+
+
+def test_suppressing_everything_raises_the_score_but_not_the_strict_score(tmp_path):
+    # PINNED: a Suppression is the cheapest way to raise `score`, and an agent
+    # told to raise it will find it. It is honoured, so `score` rises; it is
+    # counted, so `strict_score` does not move and the Verdict says how many
+    # Violations were excused. Gates that must not be talked round read
+    # `strict_score`.
+    (tmp_path / "mod.py").write_text(SUPPRESSIBLE)
+    honest = run(tmp_path)
+    (tmp_path / "mod.py").write_text(_suppressing_everything(SUPPRESSIBLE, honest.violations))
+    excused = run(tmp_path)
+    assert excused.score > honest.score
+    assert excused.strict_score == honest.strict_score == honest.score
+    assert excused.suppressions["count"] == len(honest.violations) == len(excused.violations)
+    assert all(v.suppressed for v in excused.violations)

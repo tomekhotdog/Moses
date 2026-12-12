@@ -8,7 +8,7 @@ from rich.table import Table
 from rich.text import Text
 
 from ..models import Verdict
-from . import tablet_note, worst_commandments, worst_violations
+from . import strict_note, suppression_lines, tablet_note, worst_commandments, worst_violations
 
 _GRADE_COLOR = {
     "A": "bold green",
@@ -49,6 +49,8 @@ def render_terminal(verdict: Verdict, console: Console | None = None) -> None:
         header.append("Score —   nothing measured", style="bold")
     else:
         header.append(f"Score {verdict.score:.1f}/100", style="bold")
+        if strict_note(verdict):
+            header.append(f" ({strict_note(verdict)})", style="dim")
         header.append("   ")
         header.append(f"Grade {verdict.grade}", style=color)
     ov = verdict.overview
@@ -70,6 +72,9 @@ def render_terminal(verdict: Verdict, console: Console | None = None) -> None:
             _commandments_cell(t),
         )
     console.print(tablets)
+
+    for line in suppression_lines(verdict):
+        console.print(Text(line, style="yellow"))
 
     if verdict.hotspots:
         hs = Table(title="Hotspots", show_header=True, header_style="bold red", expand=True)

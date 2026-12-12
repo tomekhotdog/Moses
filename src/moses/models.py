@@ -215,8 +215,14 @@ class FunctionMass:
 class TabletResult:
     """One Tablet's outcome: its FlaggedShare, its score, and a row per
     Commandment that ran (number, name, status, flagged_share, score,
-    violation_count, and error when it raised). ``file_shares`` holds each
-    file's part of the FlaggedShare: what the Hotspots rank."""
+    violation_count, suppressed_count, and error when it raised).
+
+    ``strict_score`` is the score with suppressed Violations counted.
+    ``population`` is what the FlaggedShare divides: ``unit`` (statements,
+    or FunctionMass for Complexity), ``size`` and ``flagged``, so that a
+    share that fell because code was added can be told from one that fell
+    because code was fixed. ``file_shares`` holds each file's part of the
+    FlaggedShare: what the Hotspots rank; it is not saved."""
 
     name: str
     status: str = "not_measured"
@@ -224,6 +230,8 @@ class TabletResult:
     score: float | None = None
     commandments: list[dict] = field(default_factory=list)
     file_shares: dict[str, float] = field(default_factory=dict, repr=False)
+    strict_score: float | None = None
+    population: dict | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -231,15 +239,30 @@ class TabletResult:
             "status": self.status,
             "flagged_share": None if self.flagged_share is None else round(self.flagged_share, 4),
             "score": None if self.score is None else round(self.score, 2),
+            "strict_score": None if self.strict_score is None else round(self.strict_score, 2),
+            "population": self.population,
             "commandments": self.commandments,
         }
+
+
+SCHEMA_VERSION = 2
+
+
+def _no_suppressions() -> dict:
+    return {"errors": [], "stale": [], "count": 0}
 
 
 @dataclass
 class Verdict:
     """The full result of judging a Codebase. ``score`` and ``grade`` are
     ``None`` when no Tablet could be measured: no score is better than a
-    perfect one computed from nothing."""
+    perfect one computed from nothing.
+
+    ``score`` leaves suppressed Violations out; ``strict_score`` is the same
+    computation with them counted, so it is never above ``score``.
+    ``suppressions`` reports the ``# moses: ignore`` comments: ``errors``
+    (file, line, text, reason), ``stale`` (file, line, commandments) and
+    ``count``, the Violations suppressed."""
 
     score: float | None
     grade: str | None
@@ -249,7 +272,9 @@ class Verdict:
     skipped_files: list[dict] = field(default_factory=list)
     overview: dict = field(default_factory=dict)
     meta: dict = field(default_factory=dict)
-    schema_version: int = 2
+    schema_version: int = SCHEMA_VERSION
+    strict_score: float | None = None
+    suppressions: dict = field(default_factory=_no_suppressions)
 
     @property
     def commandments(self) -> list[dict]:
@@ -262,10 +287,12 @@ class Verdict:
         return {
             "schema_version": self.schema_version,
             "score": None if self.score is None else round(self.score, 2),
+            "strict_score": None if self.strict_score is None else round(self.strict_score, 2),
             "grade": self.grade,
             "tablets": [t.to_dict() for t in self.tablets],
             "commandments": self.commandments,
             "violations": [v.to_dict() for v in self.violations],
+            "suppressions": self.suppressions,
             "hotspots": self.hotspots,
             "skipped_files": self.skipped_files,
             "overview": self.overview,
