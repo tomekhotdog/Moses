@@ -351,7 +351,7 @@ def test_a_judged_repository_records_its_units_and_is_not_judged_again(tmp_path,
     cache = tmp_path / "cache"
     (first,), _ = build([repo], cache)
     stored = json.loads((cache / "units" / "demo.json").read_text(encoding="utf-8"))
-    assert stored["metrics"] == first["metrics"]
+    assert first["metrics"] == stored["metrics"] | {"statements": 2}
     assert stored["units"]["budgets"]["11.statement_budget"] == [[0, 1, 2, 2, [0]]]
     assert set(stored["seconds"]) == {"fetch", "judge", "units"}
 
@@ -391,3 +391,13 @@ def test_a_table_is_built_only_from_metrics_judged_by_its_detectors():
         build_table(metrics, signature)
     table = build_table(metrics[:1], signature)
     assert table["signature"] == signature
+
+
+def test_metrics_carry_the_source_statements_every_share_divides(tmp_path):
+    # Spread asks how many statements a gap between two shares stands for,
+    # which a share alone cannot say. Read from the unit file, so a resumed
+    # build reports it too without judging again; the tests are not counted.
+    repo = _origin(tmp_path, "demo", PACKAGE)
+    (first,), _ = build([repo], tmp_path / "cache")
+    (again,), _ = build([repo], tmp_path / "cache")
+    assert first["metrics"]["statements"] == again["metrics"]["statements"] == 2

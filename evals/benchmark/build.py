@@ -278,8 +278,12 @@ def _unit_file(repo: Repo, cache: Path) -> Path:
 
 
 def _summary(record: dict) -> dict:
-    """A unit file without its units: what the build reports and tables."""
-    return {key: value for key, value in record.items() if key != "units"}
+    """A unit file without its units: what the build reports and tables. Its
+    metrics carry from the units the source statements that every statement
+    share divides, so that a gap between shares can be told in statements."""
+    summary = {key: value for key, value in record.items() if key != "units"}
+    summary["metrics"] = record["metrics"] | {"statements": record["units"]["statements"]}
+    return summary
 
 
 def _stored(repo: Repo, cache: Path) -> dict | None:
