@@ -159,7 +159,7 @@ indicative only).
   fails; Beats size, Spread and Convergent become gated once they pass on
   the full Benchmark.
 
-### Task 9: Verify and report
+### Task 9: Verify and report ✅
 **Depends on:** all
 
 - Full suite, ValiditySuite gated run, Benchmark rebuilt and signature fresh.
@@ -167,9 +167,16 @@ indicative only).
   Hotspots, written into the plan's verification section.
 
 ## Review
-- [ ] Code review requested
-- [ ] All feedback addressed
-- [ ] Final verification passed
+- [x] Code review requested (Tasks 6–8, d833816..5e824f3)
+- [x] All feedback addressed: a test-file-rename residual pinned (closed by
+  plan 4's declared tests); dead `jscpd_path`/`mutmut_path` removed; #20 runs
+  mutmut on a temporary copy; CLI exit codes pinned; Loop init refuses a
+  baseline with nothing measured; Convergent decides on its smallest gated
+  comparison; the prompt brief counts what it lists; the demo diff speaks v3;
+  the spec's Verdict example matches schema 2. Open: pinning `mutmut<3`
+  needs a networked re-lock; #20 has not run against a real mutmut.
+- [x] Final verification passed: 975 passed; `evals.validity --gate` exit 0;
+  `uv lock --check` passes (277b348).
 
 ## Verification (2026-12-12)
 
