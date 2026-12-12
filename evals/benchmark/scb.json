@@ -1,0 +1,667 @@
+{
+  "tool": "scb-check==0.2.0",
+  "exclude": [
+    "**/*.c++",
+    "**/*.cc",
+    "**/*.cpp",
+    "**/*.cxx",
+    "**/*.hh",
+    "**/*.hpp",
+    "**/*.hxx",
+    "**/*.hs",
+    "**/*.js",
+    "**/*.mjs",
+    "**/*.cjs",
+    "**/*.rs",
+    "**/*.ts",
+    "**/*.zig",
+    "**/tests/**",
+    "**/test/**",
+    "**/test_*.py",
+    "**/*_test.py",
+    "**/conftest.py"
+  ],
+  "repositories": {
+    "requests": {
+      "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "path": "src/requests",
+      "erosion": 0.434932,
+      "cog_erosion": 0.72301,
+      "clone_loc": 136,
+      "total_loc": 3588
+    },
+    "httpx": {
+      "sha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "path": "httpx",
+      "erosion": 0.236204,
+      "cog_erosion": 0.597048,
+      "clone_loc": 928,
+      "total_loc": 5773
+    },
+    "flask": {
+      "sha": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask",
+      "erosion": 0.288152,
+      "cog_erosion": 0.633542,
+      "clone_loc": 263,
+      "total_loc": 4199
+    },
+    "fastapi": {
+      "sha": "db70c3c1a3369c2a0ae26ceb92239abaf305e17b",
+      "path": "fastapi",
+      "erosion": 0.632358,
+      "cog_erosion": 0.86012,
+      "clone_loc": 4724,
+      "total_loc": 15267
+    },
+    "django": {
+      "sha": "6fa1a5a554c0d6e0c643604d2125376d181eea7c",
+      "path": "django",
+      "erosion": 0.476084,
+      "cog_erosion": 0.780195,
+      "clone_loc": 8803,
+      "total_loc": 111010
+    },
+    "saleor": {
+      "sha": "7131a970fdf1170822d2a31ff88b7366e0ac6266",
+      "path": "saleor",
+      "erosion": 0.2508,
+      "cog_erosion": 0.485118,
+      "clone_loc": 20075,
+      "total_loc": 217737
+    },
+    "keystone": {
+      "sha": "f6ee80e153b7309b04bca598846431fe9c4a7249",
+      "path": "keystone",
+      "erosion": 0.275932,
+      "cog_erosion": 0.611034,
+      "clone_loc": 4323,
+      "total_loc": 43470
+    },
+    "octavia": {
+      "sha": "35f61a7c1eac2610f4cd50fdf6e3e87dbd9bb85a",
+      "path": "octavia",
+      "erosion": 0.41895,
+      "cog_erosion": 0.733796,
+      "clone_loc": 4955,
+      "total_loc": 35466
+    },
+    "swift": {
+      "sha": "8f86452ed3b4eb127b9a585bc4af7c58658adfbc",
+      "path": "swift",
+      "erosion": 0.563812,
+      "cog_erosion": 0.820522,
+      "clone_loc": 3631,
+      "total_loc": 57024
+    },
+    "synapse": {
+      "sha": "4d589545f7c2128c8f62b3dab1080f00e8d2f8b6",
+      "path": "synapse",
+      "erosion": 0.518712,
+      "cog_erosion": 0.783133,
+      "clone_loc": 10452,
+      "total_loc": 145332
+    },
+    "patroni": {
+      "sha": "6df8aa840a216f3e9f8ba0554d895402b28634b8",
+      "path": "patroni",
+      "erosion": 0.590878,
+      "cog_erosion": 0.816564,
+      "clone_loc": 421,
+      "total_loc": 18909
+    },
+    "karapace": {
+      "sha": "fad4daec24f7650bf1b71f9ecc3ef100a5a0c8e8",
+      "path": "src/karapace",
+      "erosion": 0.419106,
+      "cog_erosion": 0.736941,
+      "clone_loc": 938,
+      "total_loc": 17115
+    },
+    "freqtrade": {
+      "sha": "d4da5d012d9b8110438ea995671c877f1c848b6e",
+      "path": "freqtrade",
+      "erosion": 0.414665,
+      "cog_erosion": 0.696096,
+      "clone_loc": 2061,
+      "total_loc": 45464
+    },
+    "zou": {
+      "sha": "60426497cb739d93b5a9420dc0e700bcadc8f123",
+      "path": "zou",
+      "erosion": 0.308937,
+      "cog_erosion": 0.609823,
+      "clone_loc": 7447,
+      "total_loc": 76575
+    },
+    "socorro": {
+      "sha": "224e632d3db9d445f1af027e295894b75486dba2",
+      "path": "socorro",
+      "erosion": 0.464143,
+      "cog_erosion": 0.835351,
+      "clone_loc": 692,
+      "total_loc": 9803
+    },
+    "addons-server": {
+      "sha": "e4d4b3c8864a3a976ad3d829a3e03826ba6e2f3c",
+      "path": "src/olympia",
+      "erosion": 0.392822,
+      "cog_erosion": 0.651604,
+      "clone_loc": 2492,
+      "total_loc": 79763
+    },
+    "readthedocs": {
+      "sha": "ea5705ca4415134d16393a8e5f576937cddd2832",
+      "path": "readthedocs",
+      "erosion": 0.218444,
+      "cog_erosion": 0.513618,
+      "clone_loc": 2146,
+      "total_loc": 55266
+    },
+    "nautobot": {
+      "sha": "d0fc22fc9fce37212e3429ac720790552f3c1063",
+      "path": "nautobot",
+      "erosion": 0.47476,
+      "cog_erosion": 0.779245,
+      "clone_loc": 6978,
+      "total_loc": 146859
+    },
+    "jupyterhub": {
+      "sha": "5dac529d0c5e547284cb896a0065fe7f41567adc",
+      "path": "jupyterhub",
+      "erosion": 0.482479,
+      "cog_erosion": 0.767428,
+      "clone_loc": 996,
+      "total_loc": 18184
+    },
+    "buildbot": {
+      "sha": "b354c4e44b12be4bbec3e54853dc82ed80e4845f",
+      "path": "master/buildbot",
+      "erosion": 0.336812,
+      "cog_erosion": 0.645714,
+      "clone_loc": 3871,
+      "total_loc": 58045
+    },
+    "pulpcore": {
+      "sha": "772b93906c25e727b15a9e2a1d40bd68576d8b42",
+      "path": "pulpcore",
+      "erosion": 0.366244,
+      "cog_erosion": 0.718431,
+      "clone_loc": 1975,
+      "total_loc": 35024
+    },
+    "galaxy-ng": {
+      "sha": "9fadad99a5c85ac9d2553e9617721d2c111a6b43",
+      "path": "galaxy_ng",
+      "erosion": 0.33824,
+      "cog_erosion": 0.702532,
+      "clone_loc": 1098,
+      "total_loc": 19417
+    },
+    "course-discovery": {
+      "sha": "e0eadcd2c2411832c7e51085c901f4e9e8e293d0",
+      "path": "course_discovery",
+      "erosion": 0.270492,
+      "cog_erosion": 0.560712,
+      "clone_loc": 2411,
+      "total_loc": 43558
+    },
+    "hypothesis-h": {
+      "sha": "30ef997a35b1570748e4b015cecba707727a1f15",
+      "path": "h",
+      "erosion": 0.083741,
+      "cog_erosion": 0.376153,
+      "clone_loc": 1272,
+      "total_loc": 37660
+    },
+    "ralph": {
+      "sha": "1552ca5cf831d31d84698461cfe9bff91716ab6d",
+      "path": "src/ralph",
+      "erosion": 0.148941,
+      "cog_erosion": 0.479428,
+      "clone_loc": 1551,
+      "total_loc": 53812
+    },
+    "radicale": {
+      "sha": "0b56864659260b0af3f453ca8fac61b75f615620",
+      "path": "radicale",
+      "erosion": 0.881205,
+      "cog_erosion": 0.976551,
+      "clone_loc": 1418,
+      "total_loc": 15696
+    },
+    "mopidy": {
+      "sha": "c97fbad27026155d066e17cc8f76b64aaa74c100",
+      "path": "src/mopidy",
+      "erosion": 0.134673,
+      "cog_erosion": 0.342915,
+      "clone_loc": 423,
+      "total_loc": 8394
+    },
+    "errbot": {
+      "sha": "fe1a7d4e778f86ac73f77faf7ab3898605a028c2",
+      "path": "errbot",
+      "erosion": 0.43704,
+      "cog_erosion": 0.767295,
+      "clone_loc": 514,
+      "total_loc": 8441
+    },
+    "red-discordbot": {
+      "sha": "c7af1e524d15f0c0a65c2ab5dbbc65ceed3464d1",
+      "path": "redbot",
+      "erosion": 0.614695,
+      "cog_erosion": 0.843563,
+      "clone_loc": 7135,
+      "total_loc": 54646
+    },
+    "hummingbot": {
+      "sha": "3351adad0a09f6a57a202219d3e52fe794672421",
+      "path": "hummingbot",
+      "erosion": 0.285771,
+      "cog_erosion": 0.671661,
+      "clone_loc": 20633,
+      "total_loc": 125854
+    },
+    "taiga-back": {
+      "sha": "ac6755fa83cbeab3e713d4bccaa2530d3fe7e4f3",
+      "path": "taiga",
+      "erosion": 0.388667,
+      "cog_erosion": 0.709318,
+      "clone_loc": 5959,
+      "total_loc": 42306
+    },
+    "elastalert2": {
+      "sha": "ec76ffff2bd67d434e5ad4d83119e43b141b15aa",
+      "path": "elastalert",
+      "erosion": 0.548193,
+      "cog_erosion": 0.839967,
+      "clone_loc": 794,
+      "total_loc": 8205
+    },
+    "rucio": {
+      "sha": "bbff0794fc9992a77e214e86416fabf50e3ceeaf",
+      "path": "lib/rucio",
+      "erosion": 0.633329,
+      "cog_erosion": 0.882939,
+      "clone_loc": 8326,
+      "total_loc": 73321
+    },
+    "dirac": {
+      "sha": "05d821486998a7aa5936556632c03df1004909c0",
+      "path": "src/DIRAC",
+      "erosion": 0.543696,
+      "cog_erosion": 0.839892,
+      "clone_loc": 20197,
+      "total_loc": 127763
+    },
+    "gramps-web-api": {
+      "sha": "7af6fc6b66bc32010bd1011d2f335bee4331fddd",
+      "path": "gramps_webapi",
+      "erosion": 0.484985,
+      "cog_erosion": 0.732838,
+      "clone_loc": 1848,
+      "total_loc": 35293
+    },
+    "opsdroid": {
+      "sha": "4f1ef7c45a2ed26a95fb88b8fdb7e4deb33bde4a",
+      "path": "opsdroid",
+      "erosion": 0.273237,
+      "cog_erosion": 0.694089,
+      "clone_loc": 955,
+      "total_loc": 8890
+    },
+    "robotoff": {
+      "sha": "a679624e979d204fe62bacee815b61ac6c27af54",
+      "path": "robotoff",
+      "erosion": 0.367093,
+      "cog_erosion": 0.685984,
+      "clone_loc": 1080,
+      "total_loc": 19851
+    },
+    "faraday": {
+      "sha": "3bea415d91ba2ec2b31ef7feab8dcafb471dc592",
+      "path": "faraday",
+      "erosion": 0.488608,
+      "cog_erosion": 0.794496,
+      "clone_loc": 1712,
+      "total_loc": 26823
+    },
+    "patchwork": {
+      "sha": "b816048bc4c258c8514f42a401de5b8ba4c944fc",
+      "path": "patchwork",
+      "erosion": 0.429313,
+      "cog_erosion": 0.746615,
+      "clone_loc": 518,
+      "total_loc": 12066
+    },
+    "searxng": {
+      "sha": "810901eb5506e1f62c0c57bf44c846e9361a78d0",
+      "path": "searx",
+      "erosion": 0.310092,
+      "cog_erosion": 0.642944,
+      "clone_loc": 1366,
+      "total_loc": 31038
+    },
+    "changedetection": {
+      "sha": "5dbdf5a272c6d9401df1da4a53f127ebbd343fa1",
+      "path": "changedetectionio",
+      "erosion": 0.723885,
+      "cog_erosion": 0.879486,
+      "clone_loc": 2005,
+      "total_loc": 32832
+    },
+    "wger": {
+      "sha": "44761f131632771281559471d0d62094585e0e2f",
+      "path": "wger",
+      "erosion": 0.33771,
+      "cog_erosion": 0.646544,
+      "clone_loc": 1414,
+      "total_loc": 36190
+    },
+    "jumpserver": {
+      "sha": "58b81f9544b8308298f8296508bef55b21b7d6d3",
+      "path": "apps",
+      "erosion": 0.446977,
+      "cog_erosion": 0.643875,
+      "clone_loc": 5175,
+      "total_loc": 139402
+    },
+    "ha-supervisor": {
+      "sha": "fdf6e2b0cdc0dcf30803a728899495cff892306c",
+      "path": "supervisor",
+      "erosion": 0.392351,
+      "cog_erosion": 0.614396,
+      "clone_loc": 3063,
+      "total_loc": 42330
+    },
+    "openslides-backend": {
+      "sha": "038e8218bd802aac20e2f9a4f264000580d22405",
+      "path": "openslides_backend",
+      "erosion": 0.546749,
+      "cog_erosion": 0.825144,
+      "clone_loc": 1657,
+      "total_loc": 45227
+    },
+    "pygeoapi": {
+      "sha": "ec38f00d35d6221f56ae35085ebdde8847607a70",
+      "path": "pygeoapi",
+      "erosion": 0.585536,
+      "cog_erosion": 0.836591,
+      "clone_loc": 2219,
+      "total_loc": 19117
+    },
+    "udata": {
+      "sha": "d7463139dd906f25b6b1861691a78cecfbfe41e7",
+      "path": "udata",
+      "erosion": 0.465308,
+      "cog_erosion": 0.693102,
+      "clone_loc": 1970,
+      "total_loc": 37817
+    },
+    "anitya": {
+      "sha": "1d3598eb6c8276587e2722a768e8eba4ec84f3b5",
+      "path": "anitya",
+      "erosion": 0.437639,
+      "cog_erosion": 0.758054,
+      "clone_loc": 1447,
+      "total_loc": 9116
+    },
+    "packit-service": {
+      "sha": "fc7331288344255f39e55d3a97c3e05518d5a548",
+      "path": "packit_service",
+      "erosion": 0.2434,
+      "cog_erosion": 0.540876,
+      "clone_loc": 3101,
+      "total_loc": 26015
+    },
+    "cobbler": {
+      "sha": "adabc412a5097ec18ebdb82f2c998a1abf1c292a",
+      "path": "cobbler",
+      "erosion": 0.500162,
+      "cog_erosion": 0.811333,
+      "clone_loc": 4974,
+      "total_loc": 29905
+    },
+    "alerta": {
+      "sha": "4ac0106300cd428b26ad4b373cf4a78f55f6b542",
+      "path": "alerta",
+      "erosion": 0.481644,
+      "cog_erosion": 0.775243,
+      "clone_loc": 2183,
+      "total_loc": 12446
+    },
+    "turbinia": {
+      "sha": "66c20cd927349e310f25790574f452917f323451",
+      "path": "turbinia",
+      "erosion": 0.393212,
+      "cog_erosion": 0.757413,
+      "clone_loc": 2713,
+      "total_loc": 16411
+    },
+    "xandikos": {
+      "sha": "1790efc1205590da7e5607623036bb1bca5df8df",
+      "path": "xandikos",
+      "erosion": 0.501024,
+      "cog_erosion": 0.810818,
+      "clone_loc": 1661,
+      "total_loc": 14720
+    },
+    "linkding": {
+      "sha": "33a9c58f57225a81d820ebd47bae653264fcbc59",
+      "path": "bookmarks",
+      "erosion": 0.236451,
+      "cog_erosion": 0.580844,
+      "clone_loc": 904,
+      "total_loc": 9453
+    },
+    "pydantic": {
+      "sha": "0f47778f551dcd2a104ceecdf407a0f625b9eb8d",
+      "path": "pydantic",
+      "erosion": 0.553049,
+      "cog_erosion": 0.832196,
+      "clone_loc": 1113,
+      "total_loc": 15605
+    },
+    "sqlalchemy": {
+      "sha": "c3c8a1f40d787ae9e693de7130454f491589daf9",
+      "path": "lib/sqlalchemy",
+      "erosion": 0.503879,
+      "cog_erosion": 0.807334,
+      "clone_loc": 12845,
+      "total_loc": 130484
+    },
+    "alembic": {
+      "sha": "c18f7eb2bd34719f358cc9e1e243b28338a52adf",
+      "path": "alembic",
+      "erosion": 0.468031,
+      "cog_erosion": 0.743821,
+      "clone_loc": 1280,
+      "total_loc": 16971
+    },
+    "kombu": {
+      "sha": "4718dbbbc89fed3f6b43def03824f9ee57ed623a",
+      "path": "kombu",
+      "erosion": 0.187289,
+      "cog_erosion": 0.511405,
+      "clone_loc": 730,
+      "total_loc": 15438
+    },
+    "werkzeug": {
+      "sha": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+      "path": "src/werkzeug",
+      "erosion": 0.429673,
+      "cog_erosion": 0.764515,
+      "clone_loc": 1020,
+      "total_loc": 12786
+    },
+    "rich": {
+      "sha": "3a109ccdffe5b2d0e30684a304fbd388e99ce57b",
+      "path": "rich",
+      "erosion": 0.591961,
+      "cog_erosion": 0.887404,
+      "clone_loc": 472,
+      "total_loc": 31243
+    },
+    "authlib": {
+      "sha": "8c3143458ca38858ffea258ea1d5f22702f99da2",
+      "path": "authlib",
+      "erosion": 0.149783,
+      "cog_erosion": 0.386593,
+      "clone_loc": 1093,
+      "total_loc": 15151
+    },
+    "tortoise-orm": {
+      "sha": "245baf71ad5d7031abc1ecca90e7d52ac833de1e",
+      "path": "tortoise",
+      "erosion": 0.401845,
+      "cog_erosion": 0.727879,
+      "clone_loc": 2336,
+      "total_loc": 20667
+    },
+    "strawberry": {
+      "sha": "39807a20b01891689e9d63510f4354d5b2b12b9d",
+      "path": "strawberry",
+      "erosion": 0.422669,
+      "cog_erosion": 0.676305,
+      "clone_loc": 1431,
+      "total_loc": 26891
+    },
+    "litestar": {
+      "sha": "3b49f1e0b990fe95f9959047f8bf29cfeac58af4",
+      "path": "litestar",
+      "erosion": 0.323938,
+      "cog_erosion": 0.574481,
+      "clone_loc": 1541,
+      "total_loc": 27635
+    },
+    "django-allauth": {
+      "sha": "54d5188919e74b70ddff62433a6db384ee51d19a",
+      "path": "allauth",
+      "erosion": 0.12849,
+      "cog_erosion": 0.41656,
+      "clone_loc": 2125,
+      "total_loc": 32634
+    },
+    "redis-py": {
+      "sha": "6f5fd041a58faacd3156c79d802c277ef1252dd4",
+      "path": "redis",
+      "erosion": 0.461647,
+      "cog_erosion": 0.768106,
+      "clone_loc": 10434,
+      "total_loc": 52119
+    },
+    "sentry-python": {
+      "sha": "5f9ef552fbc3100875c4f247efd93d3d11a95269",
+      "path": "sentry_sdk",
+      "erosion": 0.568839,
+      "cog_erosion": 0.793833,
+      "clone_loc": 4079,
+      "total_loc": 35325
+    },
+    "astroid": {
+      "sha": "a0c90b4c3c643b3c7c45f5e4af075219c2a54915",
+      "path": "astroid",
+      "erosion": 0.499577,
+      "cog_erosion": 0.776736,
+      "clone_loc": 2226,
+      "total_loc": 19493
+    },
+    "aiohttp": {
+      "sha": "719cbefb370bcee89449d55680969edf23a10931",
+      "path": "aiohttp",
+      "erosion": 0.580328,
+      "cog_erosion": 0.857693,
+      "clone_loc": 1171,
+      "total_loc": 19163
+    },
+    "black": {
+      "sha": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
+      "path": "src/black",
+      "erosion": 0.777824,
+      "cog_erosion": 0.909808,
+      "clone_loc": 334,
+      "total_loc": 11398
+    },
+    "pylint": {
+      "sha": "fe17d260a5018470464a20faad309fc0f9f2665c",
+      "path": "pylint",
+      "erosion": 0.553623,
+      "cog_erosion": 0.799444,
+      "clone_loc": 1565,
+      "total_loc": 38397
+    },
+    "poetry": {
+      "sha": "3e3f1827b91d1c9b11be8fe6a8bcdb59732d2bfe",
+      "path": "src/poetry",
+      "erosion": 0.619119,
+      "cog_erosion": 0.860876,
+      "clone_loc": 483,
+      "total_loc": 17050
+    },
+    "tox": {
+      "sha": "6e7a28820e7da1387b16c16faf30a82e56e864ab",
+      "path": "src/tox",
+      "erosion": 0.273349,
+      "cog_erosion": 0.56641,
+      "clone_loc": 565,
+      "total_loc": 18852
+    },
+    "httpie": {
+      "sha": "5b604c37c6c67e18e7c3e9aee6c88a8c22b98345",
+      "path": "httpie",
+      "erosion": 0.312644,
+      "cog_erosion": 0.685741,
+      "clone_loc": 77,
+      "total_loc": 6788
+    },
+    "mitmproxy": {
+      "sha": "ea511942c7c154cc50ea567546bc503ecac8684c",
+      "path": "mitmproxy",
+      "erosion": 0.415274,
+      "cog_erosion": 0.766567,
+      "clone_loc": 2714,
+      "total_loc": 35015
+    },
+    "yt-dlp": {
+      "sha": "78bf75243d089eaa8b827de6f56e8f8816917c4d",
+      "path": "yt_dlp",
+      "erosion": 0.652763,
+      "cog_erosion": 0.866856,
+      "clone_loc": 2376,
+      "total_loc": 192453
+    },
+    "ansible-lint": {
+      "sha": "dc93e4556dbf0eb302af57d75d5e3cec48f2f556",
+      "path": "src/ansiblelint",
+      "erosion": 0.461483,
+      "cog_erosion": 0.778431,
+      "clone_loc": 794,
+      "total_loc": 14921
+    },
+    "cloud-custodian": {
+      "sha": "ffb0e830826b16970334ee6c5dfbf3391295e50f",
+      "path": "c7n",
+      "erosion": 0.264236,
+      "cog_erosion": 0.595852,
+      "clone_loc": 6120,
+      "total_loc": 55983
+    },
+    "luigi": {
+      "sha": "7d1619c406ef68f142b087e2ef70a2adf6c133c7",
+      "path": "luigi",
+      "erosion": 0.292069,
+      "cog_erosion": 0.584651,
+      "clone_loc": 734,
+      "total_loc": 15886
+    },
+    "flexget": {
+      "sha": "00f5dad619d2e5b306ef7894456af4c74c98ce79",
+      "path": "flexget",
+      "erosion": 0.557611,
+      "cog_erosion": 0.85939,
+      "clone_loc": 5396,
+      "total_loc": 61003
+    }
+  },
+  "failures": {}
+}
