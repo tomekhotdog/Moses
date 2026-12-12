@@ -203,6 +203,17 @@ non-obvious things worth remembering.
   surface (2026-12-11).** `@router.get`, `@cli.command()` and `@bp.route`
   functions are reached through the framework, not called; counting them made
   #1 flag the FastAPI and click idiom fixtures as shallow modules.
+- **[decision] The Benchmark signature leaves out `--deep` detectors (2026-12-12).**
+  The Benchmark is judged without `--deep`, so #20 never measures any of its
+  shares; signing `c20_mutation.py` made every change to it demand an
+  hour-long rebuild that could not change a number. `detector_signature`
+  signs only detectors that run by default.
+- **[decision] #20 runs mutmut on a temporary copy (2026-12-12).** mutmut 2
+  mutates files in place and restores them afterwards; a timeout kill would
+  leave the user's tree mutated. The parser expects mutmut 2's `junitxml`;
+  with mutmut 3 the row is an `error`, never a wrong number. Pinning
+  `mutmut<3` in the `mutation` extra waits for a networked re-lock, so that
+  `uv.lock` never disagrees with `pyproject.toml`.
 - **[decision] Spread is resolution, not score range (2026-12-12).** A
   Tablet's score is its rank among the Benchmark's shares, so across the
   Benchmark its score range is fixed by construction; gating it would test

@@ -15,7 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dup = ["pygount"]
-mutation = ["mutmut>=2.4,<3"]
+mutation = ["mutmut"]
 tui = ["textual>=8.0"]
 dev = ["pytest", "pytest-cov", "pytest-asyncio"]
 
