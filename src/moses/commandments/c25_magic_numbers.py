@@ -1,13 +1,10 @@
 """Commandment 25 — No magic numbers.
 
-Metric: numeric literals per 1000 LOC, excluding {0, 1, -1}, excluding test files.
-Curve:  100 − 2·M.
-
-Score v3 (``detect``) flags the statement instead of counting literals:
-``magic_number``, one Violation per statement holding one or more numeric
-literals outside ``allowed``; the Span is the statement's own lines (the
-header of a compound statement), the symbol the function or class around
-it, the detail ``values`` in source order. ``-3`` is the number -3, so
+Flags the statement, reason ``magic_number``: one Violation per statement
+of a non-test file holding one or more numeric literals outside ``allowed``
+(a bool is not a number); the Span is the statement's own lines (the header
+of a compound statement) and its column, the symbol the function or class
+around it, the detail ``values`` in source order. ``-3`` is the number -3, so
 ``allowed`` can hold -1. Not magic, because the number is being named or
 counted:
 
@@ -18,7 +15,7 @@ counted:
   (``name = models.CharField(max_length=100)``);
 - the arguments of ``range`` and the bounds of a slice.
 
-``None`` when the Codebase has no statement.
+``None`` when no non-test file has a statement.
 """
 
 from __future__ import annotations
@@ -26,8 +23,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, own_lines, parse_file, statement_lines
+from ..models import Violation
+from ._ast_helpers import own_lines, parse_file, statement_lines
 from .base import Commandment
 
 NUMBER = 25
@@ -37,60 +34,12 @@ NAME = "No magic numbers"
 @dataclass(frozen=True)
 class RuleConfig:
     allowed: frozenset[int] = frozenset({0, 1, -1})
-    slope: float = 2.0
-
-
-def _is_magic(node: ast.AST, allowed: frozenset[int]) -> bool:
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(
-        node.value, bool
-    ):
-        return node.value not in allowed
-    return False
 
 
 class NoMagicNumbers(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        total_loc = 0
-        violations = []
-        for source in codebase.files:
-            if source.is_test:
-                continue
-            tree = parse_file(source)
-            if tree is None:
-                continue
-            total_loc += source.non_blank_loc
-            for node in ast.walk(tree):
-                # Skip negative-literal UnaryOp wrappers: handled via the inner Constant.
-                if _is_magic(node, config.allowed):
-                    # Skip -1 expressed as UnaryOp(USub, Constant(1)).
-                    violations.append(
-                        {
-                            "file": source.relpath,
-                            "line": getattr(node, "lineno", 0),
-                            "function": "<literal>",
-                            "value": node.value,
-                        }
-                    )
-
-        if total_loc == 0:
-            return self.not_measured()
-
-        per_kloc = len(violations) / (total_loc / 1000.0)
-        score = clamp(100 - config.slope * per_kloc)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(per_kloc, 2),
-            score_contribution=score,
-            status="measured",
-            detail={"magic_literals": len(violations), "loc": total_loc},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found = []

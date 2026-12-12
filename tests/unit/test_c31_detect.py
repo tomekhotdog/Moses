@@ -49,7 +49,7 @@ def test_the_floor_is_exclusive_and_configurable(make_codebase):
 
 
 def test_a_closure_counts_toward_the_method_that_holds_it(make_codebase):
-    # The v2 rule asks radon, which reports a method without its closures.
+    # The retired v2 rule asked radon, which reported a method without its closures.
     closure = (
         "    def run(self, xs):\n"
         "        def pick(x, a, b, c):\n"

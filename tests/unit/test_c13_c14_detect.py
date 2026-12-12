@@ -107,7 +107,7 @@ def test_a_wide_closure_is_flagged_on_its_own_span(make_codebase):
 
 
 def test_an_elif_chain_is_not_nesting(make_codebase):
-    # The v2 rule charges each `elif` a level; four arms read as flat code.
+    # The retired v2 rule charged each `elif` a level; four arms read as flat code.
     codebase = make_codebase({
         "a.py": """
             def dispatch(x):

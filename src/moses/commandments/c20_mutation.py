@@ -1,23 +1,25 @@
 """Commandment 20 — Mutation kill rate.
 
-Runs only under --deep (the engine skips it otherwise). Shells out to mutmut
-in the Codebase's root: ``mutmut run``, then ``mutmut junitxml``, whose report
-holds a testcase per mutant with its file and line, and a ``failure`` when the
-mutant survived. Each surviving mutant is a Violation (``surviving_mutant``)
-whose Span is the statement on the mutated line: code the tests run but do
-not check.
+Runs only under ``--deep`` (the engine skips it otherwise). Shells out to
+mutmut in the Codebase's root: ``mutmut run``, then ``mutmut junitxml``,
+whose report holds a testcase per mutant with its file and line, and a
+``failure`` when the mutant survived. Each surviving mutant is a Violation,
+reason ``surviving_mutant``, whose Span is the statement on the mutated line
+(the line alone when no statement owns it, as for a decorator or an
+``else:``): code the tests run but do not check. The symbol is the
+innermost function around it, the detail ``mutated_line``. ``None`` when
+mutmut is not installed or made no mutant.
 """
 
 from __future__ import annotations
 
-import json
 import shutil
 import subprocess
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from ..models import CommandmentResult, SourceFile, Violation
+from ..models import SourceFile, Violation
 from ._ast_helpers import iter_functions, statement_lines
 from .base import Commandment
 
@@ -112,68 +114,3 @@ class MutationKillRate(Commandment):
             )
         return found
 
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        binary = shutil.which("mutmut")
-        if binary is None:
-            return CommandmentResult(
-                NUMBER,
-                NAME,
-                status="not_measured",
-                detail={"reason": "mutmut not installed"},
-            )
-
-        try:
-            subprocess.run(
-                [binary, "run"],
-                cwd=str(codebase.root),
-                capture_output=True,
-                text=True,
-                timeout=1800,
-            )
-            results = subprocess.run(
-                [binary, "results", "--json"],
-                cwd=str(codebase.root),
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-        except (OSError, subprocess.SubprocessError) as exc:
-            return CommandmentResult(
-                NUMBER,
-                NAME,
-                status="error",
-                detail={"error": str(exc)},
-            )
-
-        kill_rate = _parse_kill_rate(results.stdout)
-        if kill_rate is None:
-            return CommandmentResult(
-                NUMBER,
-                NAME,
-                status="not_measured",
-                detail={"reason": "could not parse mutmut output"},
-            )
-
-        score = max(0.0, min(100.0, 100.0 * kill_rate))
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(kill_rate, 3),
-            score_contribution=score,
-            status="measured",
-            detail={"kill_rate": round(kill_rate, 3)},
-            violations=[],
-        )
-
-
-def _parse_kill_rate(stdout: str) -> float | None:
-    try:
-        data = json.loads(stdout)
-    except (json.JSONDecodeError, ValueError):
-        return None
-    killed = data.get("killed", 0)
-    survived = data.get("survived", 0)
-    total = killed + survived
-    if total == 0:
-        return None
-    return killed / total

@@ -69,7 +69,7 @@ def test_fan_out_spans_every_import_of_another_module_of_the_codebase(make_codeb
 
 
 def test_a_cycle_through_absolute_imports_in_a_src_layout_is_seen(make_codebase):
-    # v2 names these modules src.pkg.a and src.pkg.b and resolves neither import.
+    # The modules are pkg.a and pkg.b, named from the import root, not src.pkg.a.
     files = {
         "src/pkg/__init__.py": "",
         "src/pkg/a.py": "from pkg.b import g\n\ndef f():\n    return g()\n",
@@ -77,8 +77,6 @@ def test_a_cycle_through_absolute_imports_in_a_src_layout_is_seen(make_codebase)
     }
     found = _detect(make_codebase, files)
     assert _implicated(found) == [("cycle", "src/pkg/a.py"), ("cycle", "src/pkg/b.py")]
-    v2 = DependencyArchitecture().evaluate(make_codebase(files), RuleConfig())
-    assert v2.violations == []
 
 
 def test_an_import_for_the_type_checker_does_not_close_a_cycle(make_codebase):

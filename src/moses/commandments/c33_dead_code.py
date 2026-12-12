@@ -7,10 +7,11 @@ and a maintainer still has to keep it compiling. Three patterns:
   ``break`` in the same block; the Span is those statements. A lone ``yield``,
   ``pass`` or ``...`` there is a placeholder, and is left alone.
 - ``unused_private``: a module-level function or class with a private name
-  that nothing in the Codebase refers to; the Span is the definition.
+  that nothing in the Codebase refers to; the Span is the whole definition.
 - ``unused_parameter``: a parameter that the body of a module-level function
   never reads, when the Codebase calls that function and never hands it on as
-  a value; the Span is the parameter.
+  a value; the Span is the parameter, the symbol the function, the detail
+  ``parameter``.
 
 What is left alone, because the signature is not the author's to choose:
 methods, nested and decorated functions, stubs, dunders, ``*args`` and
@@ -19,8 +20,9 @@ callbacks (handed on as a value, or reached as an attribute), and functions
 the Codebase itself never calls by name (their callers are elsewhere). A
 private name reached only through a computed ``getattr`` is reported as
 unused, and so is one that only tests use: the Tablet does not see tests.
-
-Minted for Score v3: it has Violations and no v2 score.
+A name written in a string of up to ``MAX_NAMING_STRING`` characters counts
+as a reference (``__all__``, ``getattr(module, "name")``, a quoted
+annotation). ``None`` when no file parses.
 """
 
 from __future__ import annotations

@@ -72,7 +72,7 @@ def test_optional_and_quoted_annotations_still_name_the_class(make_codebase):
 
 
 def test_a_class_of_the_same_name_from_elsewhere_is_not_ours(make_codebase):
-    # v2 matched the bare name: any `SqlStore` annotation was a violation.
+    # The retired v2 rule matched the bare name: any `SqlStore` annotation was a violation.
     files = {
         "a.py": STORES,
         "ours.py": "from a import SqlStore, Store\n\ndef f(store: SqlStore, other: Store): ...\n",
@@ -204,7 +204,7 @@ def test_classes_that_name_each_other_as_bases_do_not_loop(make_codebase):
 
 
 def test_depth_follows_the_class_that_is_meant_not_its_name(make_codebase):
-    # v2 keyed classes by bare name: the last `Base` defined won, whichever
+    # The retired v2 rule keyed classes by bare name: the last `Base` defined won, whichever
     # module it was in, and frameworks' classes counted when a name matched.
     files = {
         "deep.py": LAYERS,
@@ -497,7 +497,7 @@ def test_a_base_that_leaves_its_method_to_subclasses_is_an_abstraction(make_code
 
 
 def test_subclasses_are_counted_for_the_abstraction_that_is_meant(make_codebase):
-    # v2 counted every class with a base called `Base`, whichever `Base`.
+    # The retired v2 rule counted every class with a base called `Base`, whichever `Base`.
     files = {
         "one.py": """
             from abc import ABC, abstractmethod

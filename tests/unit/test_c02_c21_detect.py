@@ -155,7 +155,7 @@ def test_methods_tied_by_state_or_by_a_call_are_one_class(make_codebase):
 
 
 def test_reading_a_property_or_handing_a_method_on_ties_them(make_codebase):
-    # v2 only follows `self.m()`: a property read, or a bound method passed as
+    # The retired v2 rule only followed `self.m()`: a property read, or a bound method passed as
     # a callback, left the two methods in separate components.
     source = """
         class Job:

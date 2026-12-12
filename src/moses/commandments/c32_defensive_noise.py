@@ -3,14 +3,17 @@
 Code that guards against what it has no reason to expect. Three patterns:
 
 - ``try_heavy``: a function with ``try_budget`` or more ``try`` statements of
-  its own that catch something; the Span is the function.
-- ``chained_get``: ``d.get(k, {}).get(…)``, a lookup that cannot fail and
-  cannot say which key was missing; the Span is the chain.
+  its own that catch something (a ``try``/``finally`` cleans up and does not
+  count); the Span is the function, the detail ``tries``.
+- ``chained_get``: ``d.get(k, {}).get(…)`` (or ``dict()`` as the default), a
+  lookup that cannot fail and cannot say which key was missing; the Span is
+  the chain, one Violation for the outermost link.
 - ``isinstance_ladder``: an ``if``/``elif`` chain with ``ladder_budget`` or
-  more arms testing ``isinstance``; the Span is the whole chain, its other
-  arms included.
+  more arms testing ``isinstance`` (also under ``not``, ``and``, ``or``);
+  the Span is the whole chain, its other arms included, the detail ``arms``.
 
-Minted for Score v3: it has Violations and no v2 score.
+The symbol is the function or class around the finding. ``None`` when no
+file parses.
 """
 
 from __future__ import annotations

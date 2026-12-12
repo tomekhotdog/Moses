@@ -1,7 +1,13 @@
 """Commandment 17 — No commented-out code.
 
-Runs of ≥2 consecutive `#`-comment lines whose stripped content parses as
-Python via ast.parse. Metric: such runs per 1000 LOC. Curve: 100 − 20·M.
+Flags commented-out code, reason ``commented_out_code``: within each block of
+consecutive own-line ``#`` comments (read ``MAX_BLOCK`` lines at a time), the
+largest stretch of at least ``min_run`` lines that, uncommented and
+dedented, parses as Python, has code-ish punctuation, and holds a statement
+that does something (not a bare value or a bare annotation, which is how
+prose and examples parse). The Span is that stretch of comment lines, so the
+share charges one statement per comment line; the symbol is the function or
+class around it. ``None`` when no file parses.
 """
 
 from __future__ import annotations
@@ -11,8 +17,8 @@ import textwrap
 import warnings
 from dataclasses import dataclass
 
-from ..models import Comment, CommandmentResult, SourceFile, Violation
-from ._ast_helpers import clamp, parse_file, symbol_at
+from ..models import Comment, SourceFile, Violation
+from ._ast_helpers import parse_file, symbol_at
 from .base import Commandment
 
 NUMBER = 17
@@ -22,44 +28,10 @@ NAME = "No commented-out code"
 @dataclass(frozen=True)
 class RuleConfig:
     min_run: int = 2
-    slope: float = 20.0
 
 
-def _comment_runs(text: str, min_run: int) -> list[tuple[int, str]]:
-    """Yield (start_line, joined_code) for runs of ≥min_run comment lines that parse.
-
-    A run is a block of consecutive `#`-comment lines. Prose headers often
-    precede the dead code (and break a whole-block parse), so within each run we
-    look for the largest contiguous sub-block of ≥min_run lines that parses as
-    Python.
-    """
-    lines = text.splitlines()
-    runs = []
-    i = 0
-    n = len(lines)
-    while i < n:
-        if lines[i].lstrip().startswith("#"):
-            start = i
-            block_lines = []
-            while i < n and lines[i].lstrip().startswith("#"):
-                content = lines[i].lstrip()[1:]
-                if content.startswith(" "):
-                    content = content[1:]
-                block_lines.append(content)
-                i += 1
-            found = _largest_code_subrun(block_lines, min_run)
-            if found is not None:
-                offset, code = found
-                runs.append((start + offset + 1, code))
-        else:
-            i += 1
-    return runs
-
-
-def _largest_code_subrun(
-    block_lines: list[str], min_run: int, is_code=None
-) -> tuple[int, str] | None:
-    """Return (offset, code) of the largest contiguous parseable sub-block.
+def _largest_code_subrun(block_lines: list[str], min_run: int) -> tuple[int, str] | None:
+    """Return (offset, code) of the largest contiguous sub-block that reads as code.
 
     Tries the widest windows first so a leading prose header is skipped.
     """
@@ -68,26 +40,9 @@ def _largest_code_subrun(
         for offset in range(0, n - width + 1):
             window = block_lines[offset : offset + width]
             code = "\n".join(window)
-            if (is_code or _parses_as_code)(code):
+            if _reads_as_code(code):
                 return offset, code
     return None
-
-
-def _parses_as_code(code: str) -> bool:
-    stripped = code.strip()
-    if not stripped:
-        return False
-    # Reject prose: must contain code-ish punctuation.
-    if not any(ch in stripped for ch in "=()[].:"):
-        return False
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # prose with a backslash in it
-            tree = ast.parse(code)
-    except (SyntaxError, ValueError):
-        return False
-    # An empty module or pure expression of a bare name is likely prose.
-    return bool(tree.body)
 
 
 MAX_BLOCK = 30  # comment lines searched together for commented-out code
@@ -104,9 +59,9 @@ def _does_something(statement: ast.stmt) -> bool:
 
 
 def _reads_as_code(code: str) -> bool:
-    """Stricter than ``_parses_as_code``, which the v2 score keeps: the lines
-    may share an indent (code commented out inside a function), and some
-    statement has to do something."""
+    """The lines parse as Python once dedented (code commented out inside a
+    function shares an indent), contain code punctuation, and some statement
+    does something."""
     code = textwrap.dedent(code)
     if not any(ch in code for ch in "=()[].:"):
         return False
@@ -145,7 +100,7 @@ def _code_spans(source: SourceFile, min_run: int) -> list[tuple[int, int]]:
         # length; a long block is read a stretch at a time.
         for start in range(0, len(whole), MAX_BLOCK):
             block = whole[start : start + MAX_BLOCK]
-            found = _largest_code_subrun([_uncommented(c) for c in block], min_run, _reads_as_code)
+            found = _largest_code_subrun([_uncommented(c) for c in block], min_run)
             if found is not None:
                 offset, code = found
                 first = block[offset].line
@@ -157,37 +112,6 @@ class NoCommentedOutCode(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        total_loc = 0
-        violations = []
-        for source in codebase.files:
-            total_loc += source.non_blank_loc
-            for start, code in _comment_runs(source.text, config.min_run):
-                violations.append(
-                    {
-                        "file": source.relpath,
-                        "line": start,
-                        "function": "<comment>",
-                        "snippet": code.splitlines()[0][:60],
-                    }
-                )
-
-        if total_loc == 0:
-            return self.not_measured()
-
-        per_kloc = len(violations) / (total_loc / 1000.0)
-        score = clamp(100 - config.slope * per_kloc)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(per_kloc, 2),
-            score_contribution=score,
-            status="measured",
-            detail={"commented_runs": len(violations), "loc": total_loc},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found: list[Violation] = []

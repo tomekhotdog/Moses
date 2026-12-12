@@ -1,23 +1,32 @@
 """Commandment 7 — Code hygiene.
 
-Housekeeping violations per kLOC across non-test files only. Five detectors,
-each tagging its violations with a reason:
+Housekeeping, over non-test files only. Four detectors, each tagging its
+Violations with a reason; every Span is the one line the finding starts on,
+the detail ``what`` names what was found:
 
-- ``missing_docstring``: module-level public function/class without a docstring
-  (methods are out of scope). Two principled exemptions: private modules
-  (basename starting with "_") are not public API, and TinyType-family classes
-  (dataclass / Enum / NamedTuple / Protocol / Exception subclasses) are data,
-  not API surface demanding prose.
-- ``resource_unsafe``: ``open(...)`` call not used as a ``with`` context manager.
-- ``import_side_effect``: module-level statement that runs work at import time
-  (anything beyond imports, defs, assignments, asserts, docstrings, the
-  ``__name__``/``TYPE_CHECKING`` guards, and try-import blocks).
-- ``unused_import``: imported name never referenced (skipped for
-  ``__init__.py``, star-import files, and ``__future__`` compiler directives).
-- ``dangerous_construct``: ``eval``/``exec``, ``shell=True``, or a mutable
-  default argument.
+- ``resource_unsafe``: a builtin ``open(...)``, or any ``.acquire()`` call,
+  not used as the context manager of a ``with``. Method-form ``obj.open()``
+  is not the builtin and is not flagged.
+- ``import_side_effect``: a module-level statement that runs work at import
+  time: anything beyond imports, definitions, assignments, ``assert``,
+  ``pass``, constant expressions (docstrings), ``if`` blocks testing
+  ``__name__`` or ``TYPE_CHECKING``, and ``try`` blocks of imports alone (the
+  optional-dependency idiom). A call that wires up an object the module made
+  (``app.include_router(…)``, ``logger.setLevel(…)``), one that registers
+  with a registry (``register…``, ``connect…``) and one that extends
+  ``__all__`` are set-up, not work.
+- ``unused_import``: an imported name never referenced (words in string
+  annotations count as references). Skipped for ``__init__.py``, files with a
+  star import, and ``__future__`` imports; a name listed in ``__all__`` or
+  imported under its own name (``import x as x``) is being handed on. The
+  symbol is the imported name.
+- ``dangerous_construct``: ``eval``/``exec`` (also as ``builtins.eval``),
+  ``shell=True``, or a mutable default argument (a list, dict or set literal,
+  or ``list()``/``dict()``/``set()``), the last flagged at the ``def`` line.
 
-Curve: 100 - slope * violations_per_kloc.
+No ``missing_docstring``: on the Corpus it flagged the clean tier more than
+the primitive one, and it rewards docstrings that only repeat the name.
+``None`` when no non-test file parses.
 """
 
 from __future__ import annotations
@@ -26,8 +35,8 @@ import ast
 import re
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, is_data_type, is_dunder, is_private, parse_file, symbol_at
+from ..models import Violation
+from ._ast_helpers import parse_file, symbol_at
 from .base import Commandment
 
 NUMBER = 7
@@ -36,22 +45,7 @@ NAME = "Code hygiene"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    slope: float = 8.0
-
-
-def _missing_docstrings(tree: ast.Module, relpath: str) -> list[tuple[int, str]]:
-    if relpath.rsplit("/", 1)[-1].startswith("_"):
-        return []  # private modules are not public API
-    out = []
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            if is_private(node.name) or is_dunder(node.name):
-                continue
-            if isinstance(node, ast.ClassDef) and is_data_type(node):
-                continue
-            if ast.get_docstring(node) is None:
-                out.append((node.lineno, node.name))
-    return out
+    pass
 
 
 def _unsafe_opens(tree: ast.Module) -> list[tuple[int, str]]:
@@ -111,10 +105,6 @@ def _import_time_statements(tree: ast.Module) -> list[ast.stmt]:
             continue  # optional-dependency idiom
         out.append(stmt)
     return out
-
-
-def _import_side_effects(tree: ast.Module) -> list[tuple[int, str]]:
-    return [(stmt.lineno, type(stmt).__name__) for stmt in _import_time_statements(tree)]
 
 
 def _assigned_names(stmt: ast.stmt) -> list[str]:
@@ -287,51 +277,6 @@ class CodeHygiene(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        files = [f for f in codebase.files if not f.is_test]
-        if not files:
-            return self.not_measured()
-
-        violations = []
-        for source in files:
-            tree = parse_file(source)
-            if tree is None:
-                continue
-            findings = [
-                ("missing_docstring", _missing_docstrings(tree, source.relpath)),
-                ("resource_unsafe", _unsafe_opens(tree)),
-                ("import_side_effect", _import_side_effects(tree)),
-                ("unused_import", _unused_imports(tree, source.relpath)),
-                ("dangerous_construct", _dangerous(tree)),
-            ]
-            for reason, hits in findings:
-                for lineno, name in hits:
-                    violations.append(
-                        {
-                            "file": source.relpath,
-                            "line": lineno,
-                            "function": name,
-                            "reason": reason,
-                        }
-                    )
-
-        kloc = max(sum(f.non_blank_loc for f in files), 1) / 1000
-        per_kloc = len(violations) / kloc
-        score = clamp(100 - config.slope * per_kloc)
-        counts: dict[str, int] = {}
-        for v in violations:
-            counts[v["reason"]] = counts.get(v["reason"], 0) + 1
-        violations.sort(key=lambda v: v["line"])
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(per_kloc, 2),
-            score_contribution=score,
-            status="measured",
-            detail={**counts, "files": len(files)},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found: list[Violation] = []

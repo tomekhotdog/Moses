@@ -1,18 +1,16 @@
 """Commandment 2 — Loose coupling (CBO).
 
-Per class: count distinct *imported* names referenced inside the class body.
-Mean across classes. Curve: 100 at M ≤ 14, → 0 at M ≥ 20 (linear between).
-
-Score v3 (``detect``) flags a class that refers to more than ``floor``
-distinct imported names, ``high_coupling``, at its coupling sites: one
-Violation per statement of the class that uses a counted imported name
-itself, with that statement as its Span and detail ``cbo`` (the class's
-count) and ``names`` (the imported names the statement uses). A compound
-statement uses what its header holds: a ``def`` its decorators and
-signature, a ``class`` its bases, a ``try`` the types its handlers catch.
-The Span is the evidence, not the container: spanning the whole class made
-the share measure the size of a few large classes (in requests, 0.32 of all
-statements from five classes).
+Flags a class that refers to more than ``floor`` distinct imported names
+(its CBO), reason ``high_coupling``, at its coupling sites: one Violation per
+statement of the class that uses a counted imported name itself, with that
+statement's own lines as its Span (and its column), the symbol the class or
+method the statement is in, and detail ``cbo`` (the class's count) and
+``names`` (the imported names the statement uses). A compound statement uses
+what its header holds: a ``def`` its decorators and signature, a ``class``
+its bases, a ``try`` the types its handlers catch. The Span is the evidence,
+not the container: spanning the whole class made the share measure the size
+of a few large classes (in requests, 0.32 of all statements from five
+classes).
 
 Names imported from ``typing``, ``typing_extensions`` and
 ``collections.abc`` are not counted: they are the vocabulary of
@@ -27,8 +25,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, iter_classes, mean, own_lines, parse_file, walk_with_symbol
+from ..models import Violation
+from ._ast_helpers import own_lines, parse_file, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 2
@@ -40,19 +38,6 @@ class RuleConfig:
     # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
     # 80th percentile of the pooled units, 23 (p70 16, p90 34).
     floor: float = 23.0
-    ceil: float = 20.0
-
-
-def _imported_names(tree: ast.Module) -> set[str]:
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                names.add((alias.asname or alias.name).split(".")[0])
-        elif isinstance(node, ast.ImportFrom):
-            for alias in node.names:
-                names.add(alias.asname or alias.name)
-    return names
 
 
 def _referenced_imports(cls: ast.ClassDef, imports: set[str]) -> set[str]:
@@ -89,53 +74,6 @@ class LooseCoupling(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        cbos = []
-        violations = []
-        imports_by_file: dict[str, set[str]] = {}
-        for source in codebase.files:
-            tree = parse_file(source)
-            if tree is None:
-                continue
-            imports_by_file[source.relpath] = _imported_names(tree)
-
-        for source, cls in iter_classes(codebase):
-            imports = imports_by_file.get(source.relpath, set())
-            cbo = len(_referenced_imports(cls, imports))
-            cbos.append(cbo)
-            if cbo > config.floor:
-                violations.append(
-                    {
-                        "file": source.relpath,
-                        "line": cls.lineno,
-                        "function": cls.name,
-                        "cbo": cbo,
-                    }
-                )
-
-        if not cbos:
-            return self.not_measured()
-
-        m = mean(cbos)
-        if m <= config.floor:
-            score = 100.0
-        elif m >= config.ceil:
-            score = 0.0
-        else:
-            score = 100.0 * (config.ceil - m) / (config.ceil - config.floor)
-        score = clamp(score)
-        violations.sort(key=lambda v: v["cbo"], reverse=True)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 2),
-            score_contribution=score,
-            status="measured",
-            detail={"mean_cbo": round(m, 2), "class_count": len(cbos)},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found = []

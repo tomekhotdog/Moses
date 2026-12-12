@@ -1,23 +1,20 @@
 """Commandment 22 — Law of Demeter.
 
-Metric: mean intermediate-attribute depth at call sites rooted on a Name.
-Skip module imports, pathlib idioms, and fluent builders
-(with_/set_/add_/build/configure/copy/clone). Curve: 100 − 50·max(0, M − 1).
-
-Score v3 (``detect``) flags the call instead of averaging: ``deep_chain`` for
-a call with two or more attributes between its root and the method called
-(``order.customer.wallet.charge()``), which is what ``evaluate`` lists. The
-Span is the call's own lines, the symbol the function around it, the detail
-``depth`` and ``chain``. Left alone, as in ``evaluate``: chains rooted on an
-imported name, chains through a fluent name, and chains broken by a call
-(``a.b().c()``). Also left alone: a chain rooted on a class the file defines
+Flags a call, reason ``deep_chain``, with ``VIOLATION_DEPTH`` (two) or more
+attributes between its root name and the method called
+(``order.customer.wallet.charge()``). The Span is the call's own lines, the
+symbol the function or class around it, the detail ``depth`` and ``chain``.
+Left alone: chains rooted on an imported name, chains with a fluent name
+in them (``with_…``, ``set_…``, ``add_…``, ``build``, ``configure``,
+``copy``, ``clone``), and chains broken by a call (``a.b().c()``). Also left
+alone: a chain rooted on a class the file defines
 (``Colour.RED.value.upper()``), which names a thing and does not reach
 through one. Also left alone: a chain that ends in a method of a plain
 value, a ``dict``, ``str``, ``bytes`` or ``list`` (``get``, ``items``,
 ``append``, ``decode``, ``strip``…: ``self._r.headers.get("Host")``,
 ``request.url.query.decode("ascii")``). It reads a value two attributes
 away and asks the value for something; 18 of 35 sampled hits were such
-tails. ``None`` when the Codebase has no call.
+tails. ``None`` when no file has a call.
 
 The types are not known here: a class of the Codebase with a method named
 ``get`` or ``update`` is let off too.
@@ -28,8 +25,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, mean, parse_file, walk_with_symbol
+from ..models import Violation
+from ._ast_helpers import parse_file, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 22
@@ -38,8 +35,7 @@ NAME = "Law of Demeter"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    budget: float = 1.0
-    slope: float = 50.0
+    pass
 
 _FLUENT_PREFIXES = ("with_", "set_", "add_")
 _FLUENT_NAMES = {"build", "configure", "copy", "clone"}
@@ -93,7 +89,7 @@ def _collect_imports(tree: ast.Module) -> set[str]:
     return names
 
 
-VIOLATION_DEPTH = 2  # intermediate attributes at which ``evaluate`` lists a call
+VIOLATION_DEPTH = 2  # intermediate attributes at which a call is flagged
 
 # Methods of plain values (dict, str, bytes, list): a chain ending in one asks
 # a value for something, it does not reach into an object's behaviour.
@@ -120,47 +116,6 @@ class LawOfDemeter(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        depths = []
-        violations = []
-        for source in codebase.files:
-            tree = parse_file(source)
-            if tree is None:
-                continue
-            imports = _collect_imports(tree)
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Call):
-                    depth = _chain_depth(node, imports)
-                    if depth is None:
-                        continue
-                    depths.append(depth)
-                    if depth >= 2:
-                        violations.append(
-                            {
-                                "file": source.relpath,
-                                "line": getattr(node, "lineno", 0),
-                                "function": "<call>",
-                                "depth": depth,
-                            }
-                        )
-
-        if not depths:
-            return self.not_measured()
-
-        m = mean(depths)
-        score = clamp(100 - config.slope * max(0, m - config.budget))
-        violations.sort(key=lambda v: v["depth"], reverse=True)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 2),
-            score_contribution=score,
-            status="measured",
-            detail={"mean_chain_depth": round(m, 2), "call_sites": len(depths)},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found = []

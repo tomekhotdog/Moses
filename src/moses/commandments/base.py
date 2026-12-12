@@ -1,18 +1,14 @@
-"""Base class and helpers shared across Commandment implementations."""
+"""The base class every Commandment implements."""
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import ABC
 from typing import ClassVar
-
-from ..models import CommandmentResult
 
 
 class Commandment(ABC):
     """Every rule subclasses this. Set ``number``, ``name``, ``RuleConfig``;
-    implement ``evaluate``. The engine threads the rule's RuleConfig in and
-    stamps the authoritative Weight onto the result afterwards — rules never
-    know their own weight."""
+    implement ``detect``. The engine threads the rule's RuleConfig in."""
 
     number: ClassVar[int]
     name: ClassVar[str]
@@ -30,26 +26,12 @@ class Commandment(ABC):
         if cls.detect is Commandment.detect:
             raise TypeError(f"{cls.__name__} must implement detect")
 
-    def evaluate(self, codebase, config) -> CommandmentResult:
-        """The v2 result. A Commandment minted for Score v3 has none: it only
-        detects, and the v2 engine never runs it."""
-        return self.not_measured()
-
     def detect(self, codebase, config):
         """Every Violation in ``codebase``.
 
         A list, even an empty one, means the Commandment measured the code;
         ``None`` means there was nothing to look at. Each Violation names a file
-        of ``codebase`` and spans the whole unit judged — for a function, from
-        its ``def`` line to its last line.
+        of ``codebase`` and spans the evidence of the smell — for an
+        over-budget function, from its ``def`` line to its last line.
         """
         raise NotImplementedError
-
-    def not_measured(self) -> CommandmentResult:
-        """Early-exit result when the rule's population is empty."""
-        return CommandmentResult(number=self.number, name=self.name)
-
-
-def not_measured(number: int, name: str) -> CommandmentResult:
-    """Placeholder for an unimplemented or disabled Commandment."""
-    return CommandmentResult(number=number, name=name)

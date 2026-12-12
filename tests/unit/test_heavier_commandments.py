@@ -1,7 +1,7 @@
 """Coverage for the heavier (structural) commandments.
 
 Two kinds of assertions:
-- The bad fixture should score no better than the good fixture (monotonicity).
+- The bad fixture should have no smaller a share flagged than the good one.
 - Rules with an unambiguous violation in the fixture should actually fire.
 """
 
@@ -24,6 +24,7 @@ from moses.commandments.c23_narrow_scope import NarrowScope
 from moses.commandments.c24_immutability import Immutability
 from moses.commandments.c29_composition import Composition
 from moses.commandments.c31_class_complexity import ClassComplexity
+from moses.engine import run
 
 HEAVIER_RULES = [
     DeepModules,
@@ -44,63 +45,74 @@ HEAVIER_RULES = [
 ]
 
 
-# DeepModules measures impl_LOC / API_surface; on the very small good fixture
-# the ratio is legitimately low, so "bad worse than good" does not hold for it.
-# It is exercised by the status/fire tests instead.
-_MONOTONIC_RULES = [r for r in HEAVIER_RULES if r is not DeepModules]
+# DeepModules flags modules whose statements per unit of public surface are
+# few; the very small good fixture is legitimately shallow, so "bad flagged
+# more than good" does not hold for it. The other tests exercise it.
+# The good fixture gives these nothing to judge (detect returns None), so
+# they cannot be compared on it; test_unjudged_on_the_good_fixture pins that.
+_UNJUDGED_ON_GOOD = [CohesiveClasses, NarrowScope, Immutability]
+_MONOTONIC_RULES = [r for r in HEAVIER_RULES if r is not DeepModules and r not in _UNJUDGED_ON_GOOD]
+
+
+def _shares(verdict) -> dict[int, float]:
+    return {c["number"]: c["flagged_share"] for c in verdict.commandments if c["status"] == "measured"}
+
+
+@pytest.fixture(scope="module")
+def fixture_shares():
+    from pathlib import Path
+
+    fixtures = Path(__file__).parents[1] / "fixtures"
+    return _shares(run(fixtures / "bad_example")), _shares(run(fixtures / "good_example"))
 
 
 @pytest.mark.parametrize("rule_cls", _MONOTONIC_RULES)
-def test_bad_scores_no_better_than_good(rule_cls, bad_codebase, good_codebase):
-    bad = rule_cls().evaluate(bad_codebase, rule_cls.RuleConfig())
-    good = rule_cls().evaluate(good_codebase, rule_cls.RuleConfig())
-    # Skip rules that genuinely cannot measure one of the fixtures.
-    if bad.status != "measured" or good.status != "measured":
-        pytest.skip(f"{rule_cls.__name__} not measured on a fixture")
-    assert bad.score_contribution <= good.score_contribution
+def test_bad_is_flagged_no_less_than_good(rule_cls, fixture_shares):
+    bad, good = fixture_shares
+    assert bad[rule_cls.number] >= good[rule_cls.number]
+
+
+@pytest.mark.parametrize("rule_cls", _UNJUDGED_ON_GOOD)
+def test_unjudged_on_the_good_fixture(rule_cls, good_codebase, bad_codebase):
+    assert rule_cls().detect(good_codebase, rule_cls.RuleConfig()) is None
+    assert rule_cls().detect(bad_codebase, rule_cls.RuleConfig())
 
 
 @pytest.mark.parametrize("rule_cls", HEAVIER_RULES)
-def test_every_rule_sets_status(rule_cls, bad_codebase):
-    result = rule_cls().evaluate(bad_codebase, rule_cls.RuleConfig())
-    assert result.status in {"measured", "not_measured", "error", "skipped"}
-    assert result.number == rule_cls().number
+def test_every_violation_is_the_rules_and_lies_in_the_codebase(rule_cls, bad_codebase):
+    found = rule_cls().detect(bad_codebase, rule_cls.RuleConfig())
+    assert found is None or isinstance(found, list)
+    files = {f.relpath for f in bad_codebase.files}
+    for v in found or []:
+        assert v.commandment == rule_cls.number
+        assert v.file in files and v.reason
 
 
 def test_pass_through_fires(bad_codebase):
-    result = PassThrough().evaluate(bad_codebase, PassThrough.RuleConfig())
-    names = {v["function"] for v in result.violations}
+    found = PassThrough().detect(bad_codebase, PassThrough.RuleConfig())
+    names = {v.symbol for v in found}
     assert any("delegate" in n for n in names)
     assert any("forward" in n for n in names)
 
 
 def test_commented_out_code_fires(bad_codebase):
-    result = NoCommentedOutCode().evaluate(bad_codebase, NoCommentedOutCode.RuleConfig())
-    assert result.metric > 0
-    assert len(result.violations) >= 1
-    assert result.score_contribution < 100
+    found = NoCommentedOutCode().detect(bad_codebase, NoCommentedOutCode.RuleConfig())
+    assert len(found) >= 1
 
 
 def test_commented_out_code_clean_on_good(good_codebase):
-    result = NoCommentedOutCode().evaluate(good_codebase, NoCommentedOutCode.RuleConfig())
-    assert result.violations == []
-    assert result.score_contribution == 100.0
+    assert NoCommentedOutCode().detect(good_codebase, NoCommentedOutCode.RuleConfig()) == []
 
 
 def test_dry_fires(bad_codebase):
-    result = DRY().evaluate(bad_codebase, DRY.RuleConfig())
-    assert result.status == "measured"
-    assert result.score_contribution < 100
+    assert DRY().detect(bad_codebase, DRY.RuleConfig())
 
 
 def test_law_of_demeter_fires(bad_codebase):
-    result = LawOfDemeter().evaluate(bad_codebase, LawOfDemeter.RuleConfig())
-    assert result.status == "measured"
-    assert len(result.violations) >= 1
+    assert len(LawOfDemeter().detect(bad_codebase, LawOfDemeter.RuleConfig())) >= 1
 
 
 def test_composition_flags_deep_inheritance(bad_codebase):
     # The fixture's hierarchy is three deep: sized to a Budget of one layer.
-    result = Composition().evaluate(bad_codebase, Composition.RuleConfig(budget=1.0))
-    assert result.status == "measured"
-    assert result.score_contribution < 100
+    found = Composition().detect(bad_codebase, Composition.RuleConfig(budget=1.0))
+    assert found

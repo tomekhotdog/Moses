@@ -1,34 +1,28 @@
 """Commandment 30 — Pattern parsimony.
 
-Over-engineering detector: the fraction of (eligible) classes that are needless
-abstraction machinery — a *lone* abstraction (ABC / @abstractmethod with <=1
-in-codebase subclass) or a *tiny* class (<= tiny_method_max non-dunder methods).
-Data-ish types (dataclass / Enum / NamedTuple / Exception / Protocol) are excluded
-so this never fights C27 (which rewards small data types); implementers of an
-in-codebase ABC/Protocol are exempt from the tiny check (Strategy-shaped
-indirection is load-bearing), and abstractions themselves are judged by
-loneliness only. Curve: 100 - slope*ratio.
+Over-engineering: abstraction machinery a Codebase does not need. Flags the
+class, with the whole class as its Span and its qualified name as the
+symbol:
 
-Score v3 (``detect``) flags the class, with the class as its Span:
+- ``tiny_class`` (detail ``methods``): a TinyClass, a function in disguise,
+  the shape of "stop writing classes". The class has an ``__init__`` that
+  only stores arguments on ``self`` (each statement a plain ``self.x =
+  <expression of the parameters>``, no call), no other dunder, one named
+  method (up to ``tiny_method_max``) that assigns nothing on ``self``, so
+  nothing changes after construction: ``Greeter(name).greet(other)`` is
+  ``greet(name, other)``. It stands alone, nothing in the Codebase inherits
+  from it, and no parameter is annotated with it.
+- ``lone_abstraction`` (detail ``subclasses``): a LoneAbstraction, an
+  abstraction (ABC / ``@abstractmethod`` class) with at most one direct
+  subclass in the Codebase that no parameter asks for.
 
-- ``tiny_class`` (detail ``methods``): a function in disguise, the shape of
-  "stop writing classes". The class has an ``__init__`` that only stores
-  arguments on ``self`` (each statement a plain ``self.x = <expression of
-  the parameters>``, no call), no other dunder, one named method (up to
-  ``tiny_method_max``) that assigns nothing on ``self``, so nothing changes
-  after construction: ``Greeter(name).greet(other)`` is ``greet(name,
-  other)``. It stands alone, nothing in the Codebase inherits from it, and
-  no parameter is annotated with it.
-- ``lone_abstraction`` (detail ``subclasses``): an abstraction with at most
-  one direct subclass in the Codebase that no parameter asks for.
-
-``tiny_class`` is much narrower than in ``evaluate``, which flagged 890
-classes of django. What the samples showed, and what is therefore left alone:
+``tiny_class`` is narrow on purpose. Counting every class with one
+non-dunder method flagged 890 classes of django; what the samples showed,
+and what is therefore left alone:
 
 - a class with a base (780 of the 890). The method count of a subclass says
   nothing about its size: it is a framework hook, a Strategy, one variant
-  among many (``class TruncMonth(TruncBase): kind = "month"``). ``evaluate``
-  exempts only direct implementers of an ABC or Protocol;
+  among many (``class TruncMonth(TruncBase): kind = "month"``);
 - a class with no named method (60), or with a dunder besides ``__init__``:
   a value with ``__eq__``, a sentinel, a descriptor, a callable, an
   iterator, a proxy. Its dunders are what it is for;
@@ -40,26 +34,23 @@ classes of django. What the samples showed, and what is therefore left alone:
   keeps state (a counter, a cache); a class some signature asks for (a type
   in use). Before these, the samples held 2 or 3 functions in disguise of 8.
 
-A class is the one its module and name say it is (``ClassIndex``):
-``evaluate`` counts subclasses by bare name. Nested classes are not judged
-(``Meta``, ``Config``), nor are data types. ``None`` when no class is judged.
+A class is the one its module and name say it is (``ClassIndex``), and
+subclasses are counted by it. Nested classes are not judged (``Meta``,
+``Config``), nor are data types (TinyTypes, which #27 rewards). ``None`` when
+no class is judged.
 """
 
 from __future__ import annotations
 
 import ast
-from collections import Counter
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
+from ..models import Violation
 from ._ast_helpers import (
-    base_names,
-    clamp,
     is_abstraction,
     is_data_type,
     is_dunder,
     is_string_statement,
-    iter_classes,
     iter_functions,
     leaves_methods_to_subclasses,
     methods_of,
@@ -74,7 +65,6 @@ NAME = "Pattern parsimony"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    slope: float = 150.0
     tiny_method_max: int = 1
 
 
@@ -181,84 +171,6 @@ class PatternParsimony(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        classes = list(iter_classes(codebase))
-        names_present = {cls.name for _, cls in classes}
-        subclass_count: Counter = Counter()
-        for _, cls in classes:
-            for b in base_names(cls):
-                if b in names_present:
-                    subclass_count[b] += 1
-
-        # In-codebase contracts: nominal abstractions plus Protocol classes.
-        # Implementing one justifies a method-light class (the Strategy shape),
-        # so such implementers are exempt from the tiny check; the contract
-        # itself is judged by loneliness only (its job is to be method-light).
-        contract_names = {
-            cls.name
-            for _, cls in classes
-            if is_abstraction(cls) or "Protocol" in base_names(cls)
-        }
-
-        # An abstraction referenced as a parameter annotation is a load-bearing
-        # DIP contract in active use, not speculation — a lone-but-annotated ABC
-        # must not be charged, or fixing a C28 concrete_dependency by extracting
-        # an interface would mechanically trigger this rule (C28/C30 treaty).
-        annotated_names: set[str] = set()
-        for f in iter_functions(codebase):
-            args = f.node.args
-            for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
-                ann = arg.annotation
-                if isinstance(ann, ast.Name):
-                    annotated_names.add(ann.id)
-                elif isinstance(ann, ast.Attribute):
-                    annotated_names.add(ann.attr)
-
-        eligible = 0
-        violations = []
-        for source, cls in classes:
-            # Data-ish types (incl. Protocol — structural typing, not nominal
-            # over-abstraction) legitimately have few methods.
-            if is_data_type(cls):
-                continue
-            eligible += 1
-            abstract = is_abstraction(cls)
-            implements_contract = bool(set(base_names(cls)) & contract_names)
-            tiny = (
-                not abstract
-                and not implements_contract
-                and _non_dunder_method_count(cls) <= config.tiny_method_max
-            )
-            lone = (
-                abstract
-                and subclass_count[cls.name] <= 1
-                and cls.name not in annotated_names
-            )
-            if tiny or lone:
-                violations.append(
-                    {
-                        "file": source.relpath,
-                        "line": cls.lineno,
-                        "function": cls.name,
-                        "reason": "lone_abstraction" if lone else "tiny_class",
-                    }
-                )
-
-        if eligible == 0:
-            return self.not_measured()
-
-        m = len(violations) / eligible
-        score = clamp(100 - config.slope * m)
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 3),
-            score_contribution=score,
-            status="measured",
-            detail={"over_engineered": len(violations), "eligible_classes": eligible},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         index = ClassIndex.of(codebase)

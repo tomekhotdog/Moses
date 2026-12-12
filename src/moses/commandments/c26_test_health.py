@@ -1,23 +1,26 @@
 """Commandment 26 — Test health.
 
-A test-free codebase must never grade well: zero tests is MEASURED with score
-0, never not_measured (spec invariant 6). Score blends the test/source
-non-blank-LOC ratio (saturating at full_credit_ratio) with assertion density
-across test functions. Metric: the ratio.
+Flags what no test speaks for. The rule sees the whole Codebase, tests
+included; the Tests Tablet shares its Spans over the source statements, so
+a Violation in a test file is reported and weighs nothing. A test-free
+Codebase must never grade well: zero tests is measured, with every module
+flagged, never ``not_measured`` (spec invariant 6). ``None`` only for a
+Codebase with no file.
 
-Score v3 (``detect``) flags what no test speaks for, over every statement of
-the Codebase, tests included:
-
-- ``untested_module``: a source module that no test imports; the Span is the
-  module, since no test speaks for any statement of it. A test imports a
-  module when one of its imports reaches it (inside test functions and
-  fixtures too, and ``importlib.import_module("literal")``; not under ``if
-  TYPE_CHECKING:``), or when it takes from a package a name that the
-  package's ``__init__`` imports from that module, by name or by ``*``:
-  ``from requests import Session``, or ``requests.Session`` after ``import
-  requests``, tests ``requests.sessions``. One hop only: a name the
-  ``__init__`` has from a module that has it from a third is charged to the
-  second, and importing the top package tests nothing but it. A package ``__init__`` of imports and
+- ``untested_module``: a source module that no asserting test imports; the
+  Span is the module, from line 1 to the end of its last statement, since no
+  test speaks for any statement of it. A test imports a module when one of
+  its imports reaches it (inside test functions and fixtures too, and
+  ``importlib.import_module("literal")``; not under ``if TYPE_CHECKING:``),
+  or when it takes from a package a name that the package's ``__init__``
+  imports from that module, by name or by ``*``: ``from requests import
+  Session``, or ``requests.Session`` after ``import requests``, tests
+  ``requests.sessions``. One hop only: a name the ``__init__`` has from a
+  module that has it from a third is charged to the second, and importing
+  the top package tests nothing but it. A test file whose tests all lack
+  assertions runs what it imports but checks nothing, so its imports speak
+  for nothing; a test file without tests (``conftest.py``, helpers) serves
+  the tests that use it, and counts. A package ``__init__`` of imports and
   ``__all__`` alone, ``__main__.py`` and ``conftest.py`` have nothing to
   test, unless the Codebase has no test at all: then every module is
   flagged and the share is 1.0 (design invariant 6).
@@ -26,17 +29,17 @@ the Codebase, tests included:
   ``assert``, no call to an ``assert*`` function or method, to
   ``raises``/``warns`` or ``pytest.fail``/``self.fail``, and no call to a
   helper the test files define that is named ``check*`` or asserts (in its
-  body or through another such helper); the Span is the test. With
-  ``check*`` helpers alone, 8 of flask's 10 and 259 of django's 615
-  assertion-free tests asserted through ``common_test(app)`` and the like.
+  body or through another such helper); the Span is the whole test, the
+  symbol its qualified name. With ``check*`` helpers alone, 8 of flask's 10
+  and 259 of django's 615 assertion-free tests asserted through
+  ``common_test(app)`` and the like.
 
 What is flagged and may be argued with: a smoke test that asserts only that
 nothing raised, and a module tested only through a module that imports it.
 What is missed: helpers are matched by name, so a test calling a function
 that shares its name with an asserting helper elsewhere in the tests counts
-as asserting.
-A test of ``assert True`` that imports every module clears them all: the
-padding residual of ``evaluate``, pinned in ``test_adversarial_gaming.py``.
+as asserting. A test of ``assert True`` that imports every module clears
+them all: an accepted residual, pinned in ``test_adversarial_gaming.py``.
 """
 
 from __future__ import annotations
@@ -44,15 +47,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import (
-    clamp,
-    decorator_names,
-    is_string_statement,
-    iter_functions,
-    parse_file,
-    statement_lines,
-)
+from ..models import Violation
+from ._ast_helpers import decorator_names, is_string_statement, parse_file, statement_lines
 from ._import_graph import absolute_module, is_package_file, rooted_imports, rooted_modules
 from .base import Commandment
 
@@ -62,28 +58,8 @@ NAME = "Test health"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    full_credit_ratio: float = 0.5   # test LOC / source LOC at which the ratio signal saturates
-    ratio_weight: float = 0.7
-    assert_weight: float = 0.3
-    asserts_per_test_budget: float = 1.0
+    pass
 
-
-def _assert_count(node: ast.AST) -> int:
-    """assert statements, unittest-style self.assert*(...), and pytest.raises.
-
-    The ``.raises`` match is unqualified (any ``obj.raises(...)`` counts) —
-    resolving the call's origin isn't worth import tracking here."""
-    count = 0
-    for n in ast.walk(node):
-        if isinstance(n, ast.Assert):
-            count += 1
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
-            if n.func.attr.startswith("assert") or n.func.attr == "raises":
-                count += 1
-    return count
-
-
-# --- Score v3 -------------------------------------------------------------
 
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NOTHING_TO_TEST = frozenset({"__main__.py", "conftest.py"})
@@ -354,60 +330,6 @@ class TestHealth(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        sources = [f for f in codebase.files if not f.is_test]
-        tests = [f for f in codebase.files if f.is_test]
-        if not sources and not tests:
-            return self.not_measured()
-
-        src_loc = sum(f.non_blank_loc for f in sources)
-        test_loc = sum(f.non_blank_loc for f in tests)
-        # A tests-only tree (src_loc == 0) gets full ratio credit: there is no
-        # untested source to penalise, and unlike zero-tests this degeneracy
-        # cannot reward deleting code (the other rules still judge what's left).
-        ratio = test_loc / src_loc if src_loc else 1.0
-        s_ratio = clamp(100.0 * min(1.0, ratio / config.full_credit_ratio))
-
-        # Accepted residual: both signals can be padded (junk test LOC,
-        # tautological `assert True` loops). Deterministic AST analysis cannot
-        # judge assertion *meaning*; the LLM Judge in the calibration corpus is
-        # the backstop, as for C7's aliasing gap. Pinned in
-        # test_adversarial_gaming.py.
-        violations = []
-        assert_counts = []
-        for f in iter_functions(codebase):
-            # Test function = pytest's own discovery convention (name prefix in
-            # a test file). Known approximation: `testify_*` helpers and nested
-            # `test_*` defs are counted; fixtures are not excluded.
-            if not f.file.is_test or not f.name.startswith("test"):
-                continue
-            n = _assert_count(f.node)
-            assert_counts.append(n)
-            if n == 0:
-                violations.append(
-                    {"file": f.file.relpath, "line": f.lineno,
-                     "function": f.qualname or f.name, "reason": "no_assertions"}
-                )
-        if assert_counts:
-            density = sum(assert_counts) / len(assert_counts)
-            s_assert = clamp(100.0 * min(1.0, density / config.asserts_per_test_budget))
-        else:
-            s_assert = 0.0
-
-        score = clamp(config.ratio_weight * s_ratio + config.assert_weight * s_assert)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(ratio, 3),
-            score_contribution=score,
-            status="measured",
-            detail={"test_loc": test_loc, "source_loc": src_loc,
-                    "test_functions": len(assert_counts),
-                    "s_ratio": round(s_ratio, 2), "s_assert": round(s_assert, 2)},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         if not codebase.files:

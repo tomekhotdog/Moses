@@ -194,33 +194,6 @@ class FunctionMass:
 
 
 @dataclass
-class CommandmentResult:
-    """The outcome of evaluating one Commandment against a Codebase."""
-
-    number: int
-    name: str
-    # Display value; stamped by the engine from CommandmentsConfig.weight_for — rules never set it.
-    weight: int = 0
-    metric: float | None = None
-    score_contribution: float = 100.0
-    status: str = "not_measured"  # "measured" | "not_measured" | "error"
-    detail: dict = field(default_factory=dict)
-    violations: list[dict] = field(default_factory=list)
-
-    def to_dict(self) -> dict:
-        return {
-            "number": self.number,
-            "name": self.name,
-            "weight": self.weight,
-            "metric": self.metric,
-            "score_contribution": round(self.score_contribution, 2),
-            "status": self.status,
-            "detail": self.detail,
-            "violations": self.violations,
-        }
-
-
-@dataclass
 class TabletResult:
     """One Tablet's outcome: its FlaggedShare, its score, and a row per
     Commandment that ran (number, name, status, flagged_share, score,

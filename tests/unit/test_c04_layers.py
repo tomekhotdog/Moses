@@ -1,4 +1,4 @@
-"""C4 layers add abstraction: penalise delegation-wrapper classes."""
+"""C4 layers add abstraction: flag delegation-wrapper classes."""
 
 from __future__ import annotations
 
@@ -40,25 +40,21 @@ class Grid:
 '''
 
 
-def test_delegation_wrapper_scores_low():
-    r = Layers().evaluate(_cb(WRAPPER), RuleConfig())
-    assert r.status == "measured"
-    assert r.score_contribution < 30
-    assert any(v["function"] == "Store" for v in r.violations)
+def _found(text: str):
+    return Layers().detect(_cb(text), RuleConfig())
+
+
+def test_delegation_wrapper_flagged():
+    assert [(v.symbol, v.reason) for v in _found(WRAPPER)] == [("Store", "delegation_wrapper")]
 
 
 def test_adapter_that_transforms_not_flagged():
-    r = Layers().evaluate(_cb(ADAPTER), RuleConfig())
-    assert r.violations == []
-    assert r.score_contribution == 100.0
+    assert _found(ADAPTER) == []
 
 
 def test_real_class_not_flagged():
-    r = Layers().evaluate(_cb(REAL), RuleConfig())
-    assert r.violations == []
-    assert r.score_contribution == 100.0
+    assert _found(REAL) == []
 
 
 def test_no_classes_not_measured():
-    r = Layers().evaluate(_cb("def f(x):\n    return x\n"), RuleConfig())
-    assert r.status == "not_measured"
+    assert _found("def f(x):\n    return x\n") is None

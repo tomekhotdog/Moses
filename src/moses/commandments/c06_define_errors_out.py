@@ -1,8 +1,22 @@
 """Commandment 6 — Define errors out of existence.
 
-Per public function: distinct exception types raised + nullable return paths
-(`return None` branches when other branches return values). Mean.
-Curve: 100 − 50·M (0 at ≥ 2).
+Judges each function on its own statements (not those of a function nested
+in it), with two reasons:
+
+- ``mixed_none_return``: some ``return`` gives a value and another gives
+  ``None`` (a bare ``return`` included), so every caller must check. Left
+  alone: a generator, whose bare ``return`` only ends the stream; a function
+  whose return annotation admits ``None`` (``None``, ``X | None``,
+  ``Optional[X]``, ``Union[X, None]``, also as a string); and a ``return
+  None`` directly under ``if <parameter> is None:``, which hands a missing
+  argument back rather than failing.
+- ``wide_raise_surface``: the function raises ``raise_budget`` or more
+  distinct exception types itself (detail ``raises``). Re-raising a name the
+  function bound (``raise error`` from an ``except ... as error``) passes on a
+  failure that happened elsewhere and is not a new kind.
+
+The Span is the whole function, the symbol its qualified name. ``None`` when
+the Codebase has no function.
 """
 
 from __future__ import annotations
@@ -10,8 +24,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, is_private, iter_functions, mean, own_nodes
+from ..models import Violation
+from ._ast_helpers import iter_functions, own_nodes
 from .base import Commandment
 
 NUMBER = 6
@@ -20,39 +34,11 @@ NAME = "Define errors out of existence"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    slope: float = 50.0
     # Distinct exception types at which a function's callers have too much to handle.
     raise_budget: int = 3
 
 
-def _raised_types(node) -> set[str]:
-    types: set[str] = set()
-    for child in ast.walk(node):
-        if isinstance(child, ast.Raise) and child.exc is not None:
-            exc = child.exc
-            if isinstance(exc, ast.Call) and isinstance(exc.func, ast.Name):
-                types.add(exc.func.id)
-            elif isinstance(exc, ast.Name):
-                types.add(exc.id)
-    return types
-
-
-def _has_nullable_return_mix(node) -> bool:
-    returns_value = False
-    returns_none = False
-    for child in ast.walk(node):
-        if isinstance(child, ast.Return):
-            if child.value is None:
-                returns_none = True
-            elif isinstance(child.value, ast.Constant) and child.value.value is None:
-                returns_none = True
-            else:
-                returns_value = True
-    return returns_value and returns_none
-
-
-# The two helpers above serve the v2 score, which plan 3 retires; the ones
-# below serve ``detect``, which judges each function on its own statements.
+# The helpers below judge each function on its own statements.
 
 
 def _own_raised_types(nodes: list[ast.AST]) -> set[str]:
@@ -137,43 +123,6 @@ class DefineErrorsOut(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        scores = []
-        violations = []
-        for f in iter_functions(codebase):
-            if is_private(f.name):
-                continue
-            raised = len(_raised_types(f.node))
-            nullable = 1 if _has_nullable_return_mix(f.node) else 0
-            failure_modes = raised + nullable
-            scores.append(failure_modes)
-            if failure_modes >= 2:
-                violations.append(
-                    {
-                        "file": f.file.relpath,
-                        "line": f.lineno,
-                        "function": f.qualname or f.name,
-                        "failure_modes": failure_modes,
-                    }
-                )
-
-        if not scores:
-            return self.not_measured()
-
-        m = mean(scores)
-        score = clamp(100 - config.slope * m)
-        violations.sort(key=lambda v: v["failure_modes"], reverse=True)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 2),
-            score_contribution=score,
-            status="measured",
-            detail={"mean_failure_modes": round(m, 2), "function_count": len(scores)},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         functions = list(iter_functions(codebase))

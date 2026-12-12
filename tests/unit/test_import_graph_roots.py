@@ -1,7 +1,7 @@
 """Rooted module names: a module is named as Python would import it, so an
 absolute import inside a ``src/`` layout, or inside a package judged on its
-own, finds the module it means. The v2 graph names modules by their path from
-the Codebase root and misses both."""
+own, finds the module it means. The retired v2 graph named modules by their path from
+the Codebase root and missed both."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import ast
 
 from moses.commandments._import_graph import (
     absolute_module,
-    build_graph,
     build_rooted_graph,
     rooted_imports,
     rooted_module_name,
@@ -81,7 +80,6 @@ def test_an_absolute_import_in_a_src_layout_makes_an_edge():
         "src/pkg/b.py": "thing = 1\n",
     })
     assert build_rooted_graph(codebase)["pkg.a"] == {"pkg.b"}
-    assert build_graph(codebase)["src.pkg.a"] == set()  # what v2 sees: nothing
 
 
 def test_an_absolute_import_inside_a_package_judged_on_its_own_makes_an_edge():
@@ -125,7 +123,6 @@ def test_an_import_made_only_for_the_type_checker_makes_no_edge():
         "b.py": "", "c.py": "C = 1\n", "d.py": "", "e.py": "",
     })
     assert build_rooted_graph(codebase)["a"] == {"d", "e"}
-    assert build_graph(codebase)["a"] == {"b", "c", "d", "e"}  # v2 counts them all
 
 
 def test_an_import_inside_a_function_is_still_a_dependency():
@@ -174,7 +171,7 @@ def test_a_deeply_nested_module_does_not_take_the_graph_down():
 
 
 def test_importing_a_submodule_from_its_package_does_not_charge_the_package():
-    # v2 charges both, which closes a cycle between every package that gathers
+    # Charging both would close a cycle between every package that gathers
     # its modules and each module that imports a sibling through the package.
     files = {
         "pkg/__init__.py": "from . import a\n",
@@ -185,7 +182,6 @@ def test_importing_a_submodule_from_its_package_does_not_charge_the_package():
     graph = build_rooted_graph(_cb(files))
     assert graph["pkg.b"] == {"pkg.c"}
     assert graph["pkg.a"] == {"pkg.b", "pkg"}  # NAME lives in the package itself
-    assert build_graph(_cb(files))["pkg.b"] == {"pkg", "pkg.c"}
 
 
 def test_a_lone_init_file_judged_by_itself_is_named_after_its_directory():

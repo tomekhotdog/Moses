@@ -1,31 +1,31 @@
-"""Commandment 27 — Data over primitives (Domain Surface Ratio).
+"""Commandment 27 — Data over primitives.
 
-Score each public, annotated type slot (parameter, return, class attribute) on a
-domain-richness scale: a Concept (class/NewType/Enum/dataclass/value type) = 1.0,
-a weak type (Literal) = 0.5, a Primitive (str/int/.../Any/bare container) = 0.0.
+``classify_annotation`` places an annotation on a domain-richness scale: a
+Concept (class/NewType/Enum/dataclass/value type) = 1.0, a weak type
+(Literal) = 0.5, a Primitive (str/int/.../Any/bare container) = 0.0.
 Containers score by their type arguments: list[X] -> score(X); dict[K, V] ->
-min(score(K), score(V)); Optional[X] -> score(X). The Metric is the mean across
-qualifying slots — the Domain Surface Ratio. Curve: 100 * DSR / TARGET_RATIO.
+min(score(K), score(V)); Optional[X] -> score(X).
 
-Score v3 (``detect``) flags the signature instead of averaging, over the
-public functions ``evaluate`` scores (not private, not dunders, not property
-accessors), closures aside (only the function around one calls it):
+The rule flags the signature of each public function of a non-test file (not
+private, not a dunder, not a property getter, setter or deleter), closures
+aside (only the function around one calls it):
 
 - ``untyped_signature``: a parameter has no annotation (``self``/``cls``,
   ``*args`` and ``**kwargs`` aside), detail ``parameters``;
 - ``primitive_signature``: primitive obsession. Every parameter is annotated
-  and more than ``primitive_budget`` of them (so two or more, ``self``/``cls``,
-  ``*args`` and ``**kwargs`` aside) are annotated with Primitives, scored 0
-  on the scale above (``str``, ``list[int]``, ``Optional[float]``); detail
-  ``parameters``, the names of those. One Primitive is how most functions
-  take a name, a count or a flag, and the return is not counted: what a
-  function hands back is not what its caller has to build.
+  and more than ``primitive_budget`` of them (three or more at the default,
+  ``self``/``cls``, ``*args`` and ``**kwargs`` aside) are annotated with
+  Primitives, scored 0 on the scale above (``str``, ``list[int]``,
+  ``Optional[float]``); detail ``parameters``, the names of those. A
+  Primitive or two is how most functions take a name, a count or a flag, and
+  the return is not counted: what a function hands back is not what its
+  caller has to build.
 
-The Span is the ``def`` statement: the function is not long or tangled
-because of what its parameters are called. Unlike ``evaluate``, a Codebase
-with nothing annotated is judged, and its untyped signatures flagged:
-skipping it would reward deleting annotations. ``None`` only when the
-Codebase has no public function.
+The Span is the ``def`` statement (with its column): the function is not
+long or tangled because of what its parameters are called. The symbol is
+the function. A Codebase with nothing annotated is judged, and its untyped
+signatures flagged: skipping it would reward deleting annotations. ``None``
+only when the Codebase has no such public function.
 """
 
 from __future__ import annotations
@@ -33,19 +33,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import (
-    FunctionInfo,
-    clamp,
-    def_span,
-    is_closure,
-    is_dunder,
-    is_private,
-    iter_classes,
-    iter_functions,
-    mean,
-    parse_file,
-)
+from ..models import Violation
+from ._ast_helpers import FunctionInfo, def_span, is_closure, is_dunder, is_private, iter_functions
 from .base import Commandment
 
 NUMBER = 27
@@ -54,9 +43,7 @@ NAME = "Data over primitives"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    target_ratio: float = 0.6  # DSR earning full marks (opinionated, calibration-pending)
-    violation_threshold: float = 0.5  # functions whose mean slot score is below this are flagged
-    # Score v3: a signature is primitive when more than this many of its
+    # A signature is primitive when more than this many of its
     # parameters are annotated with Primitives.
     # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
     # 80th percentile of the pooled units, 2 (p70 1, p90 3).
@@ -167,10 +154,6 @@ def classify_annotation(node: ast.expr | None) -> float:
     return 1.0
 
 
-PREDICATE_PREFIXES = ("is_", "has_", "can_", "should_", "was_", "are_")
-COUNT_NAMES = frozenset({"count", "size", "length", "len", "index", "n", "num", "total"})
-
-
 def _is_property_or_setter(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     for dec in node.decorator_list:
         if isinstance(dec, ast.Name) and dec.id == "property":
@@ -180,152 +163,10 @@ def _is_property_or_setter(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool
     return False
 
 
-def _param_annotations(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.expr | None]:
-    args = node.args
-    all_args = list(args.posonlyargs) + list(args.args) + list(args.kwonlyargs)
-    if all_args and all_args[0].arg in ("self", "cls"):
-        all_args = all_args[1:]
-    if args.vararg:
-        all_args.append(args.vararg)
-    if args.kwarg:
-        all_args.append(args.kwarg)
-    return [a.annotation for a in all_args]
-
-
-def _exempt_return(name: str, ret: ast.expr | None) -> bool:
-    # An unannotated return still counts toward coverage surface (handled by caller),
-    # so it is NOT exempt here.
-    if ret is None:
-        return False
-    # `-> None` is the correct type for a command/procedure, not primitive obsession.
-    if isinstance(ret, ast.Constant) and ret.value is None:
-        return True
-    if isinstance(ret, ast.Constant) and ret.value == "None":
-        # A quoted forward ref `-> "None"` is still a None-returning procedure.
-        return True
-    if isinstance(ret, ast.Name) and ret.id == "None":
-        # Pre-3.8 NameConstant compatibility (dead on 3.8+ but kept defensively).
-        return True
-    if isinstance(ret, ast.Name):
-        # Predicate bools and count ints are legitimately primitive.
-        if ret.id == "bool" and name.startswith(PREDICATE_PREFIXES):
-            return True
-        if ret.id == "int" and (name in COUNT_NAMES or name.startswith(("count_", "num_"))):
-            return True
-    return False
-
-
-def _domain_vocab_density(codebase) -> float:
-    defs = 0
-    for source in codebase.files:
-        if source.is_test:
-            continue
-        tree = parse_file(source)
-        if tree is None:
-            continue
-        for n in ast.walk(tree):
-            if isinstance(n, ast.ClassDef):
-                defs += 1
-            elif isinstance(n, ast.Assign) and isinstance(n.value, ast.Call):
-                fn = n.value.func
-                fn_name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
-                if fn_name in ("NewType", "NamedTuple"):
-                    defs += 1
-    nbloc = sum(f.non_blank_loc for f in codebase.files if not f.is_test)
-    return round(defs / (nbloc / 1000.0), 2) if nbloc else 0.0
-
-
 class DataOverPrimitives(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        slot_scores: list[float] = []
-        annotated = 0
-        total_surface = 0
-        violations: list[dict] = []
-
-        for f in iter_functions(codebase):
-            if f.file.is_test or is_dunder(f.name) or is_private(f.name):
-                continue
-            if _is_property_or_setter(f.node):
-                continue
-            fn_scores: list[float] = []
-            worst_ann, worst_score = None, 2.0
-            for ann in _param_annotations(f.node):
-                total_surface += 1
-                if ann is None:
-                    continue
-                annotated += 1
-                s = classify_annotation(ann)
-                slot_scores.append(s)
-                fn_scores.append(s)
-                if s < worst_score:
-                    worst_score, worst_ann = s, ann
-            ret = f.node.returns
-            if not _exempt_return(f.name, ret):
-                total_surface += 1
-                if ret is not None:
-                    annotated += 1
-                    s = classify_annotation(ret)
-                    slot_scores.append(s)
-                    fn_scores.append(s)
-                    # `<=` (not `<` as in the param loop) is intentional: on a tie the
-                    # return type wins, since it is the more informative signal of a
-                    # primitive-leaking surface ("what does this hand back?").
-                    if s <= worst_score:
-                        worst_score, worst_ann = s, ret
-            if fn_scores:
-                fm = mean(fn_scores)
-                if fm < config.violation_threshold:
-                    violations.append(
-                        {
-                            "file": f.file.relpath,
-                            "line": f.lineno,
-                            "function": f.qualname or f.name,
-                            "domain_score": round(fm, 2),
-                            "worst_type": ast.unparse(worst_ann) if worst_ann is not None else None,
-                        }
-                    )
-
-        for source, cls in iter_classes(codebase):
-            if source.is_test or is_private(cls.name):
-                continue
-            for stmt in cls.body:
-                if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
-                    target = stmt.target.id
-                    if is_private(target) or is_dunder(target):
-                        continue
-                    annotated += 1
-                    total_surface += 1
-                    slot_scores.append(classify_annotation(stmt.annotation))
-
-        if not slot_scores:
-            return self.not_measured()
-
-        dsr = mean(slot_scores)
-        score = clamp(100.0 * dsr / config.target_ratio)
-        coverage = annotated / total_surface if total_surface else 0.0
-        violations.sort(key=lambda v: v["domain_score"])
-        # Second pass over the codebase: density is a separate corpus-level signal.
-        vocab_density = _domain_vocab_density(codebase)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(dsr, 3),
-            score_contribution=score,
-            status="measured",
-            detail={
-                "domain_surface_ratio": round(dsr, 3),
-                "slot_count": len(slot_scores),
-                "annotation_coverage": round(coverage, 3),
-                "domain_vocab_density": vocab_density,
-                "target_ratio": config.target_ratio,
-            },
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found = []

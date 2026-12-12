@@ -1,8 +1,8 @@
 # Moses Loop — Iteration Brief
 
 You are an autonomous coding agent improving a Python codebase so that it scores
-higher against **Moses**, a code-quality oracle that judges the tree against 31
-Commandments (Score 0–100, Grade A–F). Your only goal this iteration is to make
+higher against **Moses**, a code-quality oracle that judges the tree against 33
+Commandments grouped into seven Tablets (Score 0–100, Grade A–F). Your only goal this iteration is to make
 **one focused, safe improvement** that raises the Score without breaking
 behaviour.
 
@@ -14,13 +14,14 @@ behaviour.
    address. Do not scatter unrelated edits.
 3. **Never change what Moses measures.** You may refactor any source file —
    including the commandment modules themselves — but you must NOT alter the
-   *functional definition* of any Commandment: the metric it computes, its
-   normalisation curve, its `RuleConfig` thresholds/slopes, the `WEIGHTS`, the
-   `MVP_COMMANDMENTS` set, or `gamma`. The scores Moses produces must be
-   identical before and after your change (the full test suite and the corpus
-   scores are the proof). Likewise do not suppress/disable/skip rules, delete
-   public API, weaken or delete tests, or add files purely to dilute per-kLOC
-   ratios. Refactor for genuine quality only.
+   *functional definition* of any Commandment: what it flags, the Span of a
+   Violation, its `RuleConfig` Budgets, the Tablets it belongs to, or the
+   Benchmark (`benchmark.json`) the Tablet scores are normalised against. The
+   Violations Moses finds in unchanged code must be identical before and after
+   your change (the full test suite is the proof). Likewise do not
+   suppress/disable/skip rules, delete public API, weaken or delete tests, or
+   add files purely to dilute the flagged share. Refactor for genuine quality
+   only.
 4. **Commit exactly once** at the end, with a message of the form
    `moses: <commandment> — <what you did>`.
 5. **Leave the tree clean.** No stray debug prints, no commented-out code (that

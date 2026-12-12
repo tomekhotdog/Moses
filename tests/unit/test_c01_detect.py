@@ -71,7 +71,7 @@ def test_a_one_line_function_is_flagged_at_its_def_not_its_body(make_codebase):
 
 
 def test_depth_counts_statements_so_layout_cannot_buy_it(make_codebase):
-    # The v2 rule divides lines by surface: wrapping every call deepens it.
+    # The retired v2 rule divided lines by surface: wrapping every call deepened it.
     wrapped = SHALLOW.replace("user.name", "(\n            user\n            .name\n        )")
     padded = wrapped.replace("def get_email", "# a comment\n    # another\n\n\n    def get_email")
     assert {v.detail["depth"] for v in _detect(make_codebase, {"a.py": padded, "b.py": DEEP})} == {0.86}

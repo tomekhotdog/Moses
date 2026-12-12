@@ -18,9 +18,10 @@ and, narration and small words aside, every word it has left is one of the
 statement's own names. A comment that gives a reason brings a word the code
 does not have; a comment made only of nouns is a label for what follows.
 
-The Tablet hands this rule the Codebase without its tests.
-
-Minted for Score v3: it has Violations and no v2 score.
+``todo_debris`` and ``unexplained_suppression`` are found in any comment,
+trailing ones included; ``banner`` and ``restates_code`` only in a comment
+on a line of its own. The Tablet hands this rule the Codebase without its
+tests. ``None`` when no file parses.
 """
 
 from __future__ import annotations

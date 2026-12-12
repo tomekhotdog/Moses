@@ -1,5 +1,5 @@
 """#7 flags housekeeping slips, one statement each, and leaves alone the two
-idioms the v2 rule punished: wiring an object the module itself made, and
+idioms the retired v2 rule punished: wiring an object the module itself made, and
 imports that exist to be re-exported."""
 
 from __future__ import annotations

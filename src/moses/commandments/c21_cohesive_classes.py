@@ -1,14 +1,12 @@
 """Commandment 21 — Cohesive classes (LCOM4).
 
-Build an undirected graph over a class's methods: edge if two methods share an
-instance attribute or one calls the other. LCOM4 = number of connected
-components. Mean across classes. Curve: 100 − 50·max(0, M − 1).
-
-Score v3 (``detect``) flags the class instead of averaging: ``low_cohesion``
-when its methods fall into more than one component, with the class as its
-Span and the number as ``components``. LCOM4 read off the text is wrong more
-often than right (82 of django's 188 root classes had more than one
-component), so ``detect`` judges only what the text can show:
+Builds an undirected graph over a class's methods, an edge where two methods
+share an instance attribute or one names the other; LCOM4 is the number of
+connected components. Flags the class, reason ``low_cohesion``, when its
+methods fall into more than one component; the Span is the whole class, the
+symbol its name, the detail ``components``. Plain LCOM4 read off the text is
+wrong more often than right (82 of django's 188 root classes had more than
+one component), so the rule judges only what the text can show:
 
 - the graph is over instance methods, properties included. Dunders, static
   methods, class methods and stubs (a body of ``pass``, ``...``, a docstring
@@ -18,8 +16,7 @@ component), so ``detect`` judges only what the text can show:
   it stands for, not a method;
 - two methods are tied when they name the same attribute (``self.x``,
   ``getattr(self, "x")``), or when one names the other in any way: a call, a
-  property read, the bound method handed on as a callback (``evaluate``
-  follows calls only);
+  property read, the bound method handed on as a callback;
 - attributes that ``__init__`` derives from one argument, or from one
   another, are one piece of state: with ``self._rows = rows`` and
   ``self.height = len(rows)``, a method reading the rows and one reading the
@@ -53,18 +50,15 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
+from ..models import Violation
 from ._ast_helpers import (
     FunctionNode,
-    clamp,
     decorator_names,
     is_abstraction,
     is_data_type,
     is_dunder,
     is_string_statement,
-    iter_classes,
     leaves_methods_to_subclasses,
-    mean,
     methods_of,
     own_nodes,
     parse_file,
@@ -79,74 +73,7 @@ NAME = "Cohesive classes"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    budget: float = 1.0
-    slope: float = 50.0
-
-
-def _self_attrs(method) -> set[str]:
-    attrs: set[str] = set()
-    self_name = method.args.args[0].arg if method.args.args else None
-    if self_name is None:
-        return attrs
-    for node in ast.walk(method):
-        if (
-            isinstance(node, ast.Attribute)
-            and isinstance(node.value, ast.Name)
-            and node.value.id == self_name
-        ):
-            attrs.add(node.attr)
-    return attrs
-
-
-def _calls_to_self_methods(method) -> set[str]:
-    calls: set[str] = set()
-    self_name = method.args.args[0].arg if method.args.args else None
-    if self_name is None:
-        return calls
-    for node in ast.walk(method):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == self_name
-        ):
-            calls.add(node.func.attr)
-    return calls
-
-
-def lcom4(cls: ast.ClassDef) -> int:
-    methods = [m for m in methods_of(cls) if not is_dunder(m.name)]
-    names = [m.name for m in methods]
-    if len(methods) <= 1:
-        return 1 if methods else 0
-
-    attrs = {m.name: _self_attrs(m) for m in methods}
-    calls = {m.name: _calls_to_self_methods(m) for m in methods}
-    name_set = set(names)
-
-    parent = {n: n for n in names}
-
-    def find(x: str) -> str:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    def union(a: str, b: str) -> None:
-        parent[find(a)] = find(b)
-
-    for i, a in enumerate(names):
-        for b in names[i + 1 :]:
-            shares_attr = bool(attrs[a] & attrs[b])
-            calls_each = (b in calls[a]) or (a in calls[b])
-            if shares_attr or calls_each:
-                union(a, b)
-        # method that calls another self method links them.
-        for callee in calls[a] & name_set:
-            union(a, callee)
-
-    components = {find(n) for n in names}
-    return len(components)
+    pass
 
 
 def _is_stub(method: FunctionNode) -> bool:
@@ -354,41 +281,6 @@ class CohesiveClasses(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        values = []
-        violations = []
-        for source, cls in iter_classes(codebase):
-            score = lcom4(cls)
-            if score == 0:
-                continue
-            values.append(score)
-            if score > 1:
-                violations.append(
-                    {
-                        "file": source.relpath,
-                        "line": cls.lineno,
-                        "function": cls.name,
-                        "lcom4": score,
-                    }
-                )
-
-        if not values:
-            return self.not_measured()
-
-        m = mean(values)
-        score = clamp(100 - config.slope * max(0, m - config.budget))
-        violations.sort(key=lambda v: v["lcom4"], reverse=True)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 2),
-            score_contribution=score,
-            status="measured",
-            detail={"mean_lcom4": round(m, 2), "class_count": len(values)},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found = []

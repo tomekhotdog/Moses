@@ -6,8 +6,6 @@ and ``Model`` imported from a framework is not the ``Model`` defined three
 packages away. A class is keyed by ``(rooted module name, qualified name)``,
 and a name in a file is resolved the way Python would: to a class defined in
 that file, or through the file's imports to the module that defines it.
-
-Built for Score v3's ``detect``; ``evaluate`` keeps its bare names.
 """
 
 from __future__ import annotations

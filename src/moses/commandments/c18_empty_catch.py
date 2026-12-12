@@ -1,7 +1,24 @@
 """Commandment 18 — No empty catch blocks.
 
-Metric: `except: pass` or `except: ...` (Constant Ellipsis) per 1000 LOC.
-Curve:  100 − 100·M.
+Flags an ``except`` handler that makes the failure disappear. The reason
+says how, checked in this order:
+
+- ``empty_handler``: the body is only ``pass`` or ``...``;
+- ``only_logs``: every statement is a log call (``print(…)`` or a method
+  named ``debug``, ``info``, ``warning``, ``warn``, ``error``,
+  ``exception``, ``critical`` or ``log``);
+- ``returns_default``: apart from log calls, the body only returns a value a
+  caller cannot tell from a real result: a string, a number (``-1``
+  included) or an empty container. ``None`` and a bool are answers ("not
+  there", "no") and are not flagged;
+- ``broad_no_reraise``: a bare ``except:`` or one catching ``Exception`` or
+  ``BaseException`` that neither re-raises, ends the program (``sys.exit``,
+  ``os._exit``, ``exit``, ``quit``), nor hands the exception on to anything
+  other than a log call.
+
+The Span is the handler, from its ``except`` line to the end of its body;
+the symbol is the function or class around it. ``None`` when no file
+parses.
 """
 
 from __future__ import annotations
@@ -9,8 +26,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, own_nodes, parse_file, walk_with_symbol
+from ..models import Violation
+from ._ast_helpers import own_nodes, parse_file, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 18
@@ -19,7 +36,7 @@ NAME = "No empty catch blocks"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    slope: float = 100.0
+    pass
 
 
 def _is_empty_handler(handler: ast.ExceptHandler) -> bool:
@@ -116,40 +133,6 @@ class NoEmptyCatch(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        total_loc = 0
-        violations = []
-        for source in codebase.files:
-            tree = parse_file(source)
-            if tree is None:
-                continue
-            total_loc += source.non_blank_loc
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ExceptHandler) and _is_empty_handler(node):
-                    violations.append(
-                        {
-                            "file": source.relpath,
-                            "line": node.lineno,
-                            "function": "<except>",
-                        }
-                    )
-
-        if total_loc == 0:
-            return self.not_measured()
-
-        per_kloc = len(violations) / (total_loc / 1000.0)
-        score = clamp(100 - config.slope * per_kloc)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(per_kloc, 3),
-            score_contribution=score,
-            status="measured",
-            detail={"empty_handlers": len(violations), "loc": total_loc},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found: list[Violation] = []

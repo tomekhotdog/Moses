@@ -1,8 +1,19 @@
 """Commandment 3 — No pass-through methods.
 
-A pass-through: a function whose body is a single return/expression delegating
-to another callable with the same args (optionally via ``await``). Metric: pass_through / total.
-Curve: 100 − 1000·M (0 at ≥ 10%).
+Flags a pass-through, reason ``pass_through``: a function whose body
+(docstring aside) is a single ``return`` or expression calling a method on
+another object (``obj.method(...)``, ``self.other(...)``, optionally under
+``await``) with exactly its own parameters as plain positional names, the
+receiver aside, and no keywords. A call to a plain function or builtin is not
+delegation, and an argument that is computed (a literal, a comprehension, an
+expression) means the function does work of its own.
+
+Forwarding the author did not choose is left alone: a dunder, a function
+that calls ``super()``, and a decorated function (a property, a registered
+filter).
+
+The Span is the whole function, the symbol its qualified name. ``None`` when
+the Codebase has no function.
 """
 
 from __future__ import annotations
@@ -10,8 +21,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, is_dunder, iter_functions, param_names
+from ..models import Violation
+from ._ast_helpers import is_dunder, iter_functions, param_names
 from .base import Commandment
 
 NUMBER = 3
@@ -20,7 +31,7 @@ NAME = "No pass-through methods"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    slope: float = 1000.0
+    pass
 
 
 def _is_pass_through(node) -> bool:
@@ -72,7 +83,7 @@ def _is_pass_through(node) -> bool:
 def _is_asked_for(node) -> bool:
     """Forwarding the author did not choose: a dunder, a call up to
     ``super()``, or a function a decorator turns into something else (a
-    property, a registered filter). Only ``detect`` leaves these alone."""
+    property, a registered filter). Never flagged."""
     if node.decorator_list or is_dunder(node.name):
         return True
     return any(
@@ -85,36 +96,6 @@ class PassThrough(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        total = 0
-        violations = []
-        for f in iter_functions(codebase):
-            total += 1
-            if _is_pass_through(f.node):
-                violations.append(
-                    {
-                        "file": f.file.relpath,
-                        "line": f.lineno,
-                        "function": f.qualname or f.name,
-                    }
-                )
-
-        if total == 0:
-            return self.not_measured()
-
-        m = len(violations) / total
-        score = clamp(100 - config.slope * m)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 3),
-            score_contribution=score,
-            status="measured",
-            detail={"pass_through": len(violations), "total": total},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         functions = list(iter_functions(codebase))

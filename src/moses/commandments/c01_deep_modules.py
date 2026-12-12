@@ -1,26 +1,26 @@
 """Commandment 1 — Deep modules.
 
-Per file: impl_LOC / API_surface, where API_surface = Σ(1 + param_count) over
-public funcs/methods (skip self/cls, treat _-prefixed as private, dunders count).
-Average across files. Curve: 10·M, saturates at 10 (i.e. score 100 at M ≥ 10).
+Flags a shallow module, reason ``shallow_module``: one whose depth, its
+statements (docstrings aside) over its public surface, is below
+``depth_budget``. The public surface is Σ(1 + parameters) over the functions
+a caller of the module can reach, ``self`` and ``cls`` aside. Counting
+statements, not lines, means re-wrapping a module or commenting it does not
+deepen it.
 
-Score v3 (``detect``) flags the module instead of averaging, reason
-``shallow_module``: depth = statements of the module / public surface, below
-``depth_budget``. A shallow module is flagged at its evidence, the public
-signatures a caller must learn: one Violation per function on the surface,
-spanning its ``def`` statement. Spanning the module made the share follow the
-module's size (httpx's 2,000-line client, fastapi's 5,000-line
-``applications.py``) and judged a one-file Codebase all or nothing. Against
-``evaluate``:
+The Span is the evidence, the public signatures a caller must learn: one
+Violation per function on the surface, spanning its ``def`` statement (with
+its column), the symbol the function, the detail ``depth``, ``statements``
+and ``surface``. Spanning the module made the share follow the module's size
+(httpx's 2,000-line client, fastapi's 5,000-line ``applications.py``) and
+judged a one-file Codebase all or nothing.
 
-- size is counted in statements (docstrings aside), not lines, so re-wrapping
-  a module or commenting it does not deepen it;
-- the surface is what a caller can reach: public functions, and public
-  methods of public classes. Closures, private helpers and the members of a
-  private class are implementation (``evaluate`` counts every ``def``), and
-  ``@overload`` signatures, abstract methods and property setters and
-  deleters add nothing to it, and neither does a function registered on an
-  object of the module (``@router.get("/")``, ``@cli.command()``,
+What counts toward the surface:
+
+- what a caller can reach: public functions, and public methods of public
+  classes. Closures, private helpers and the members of a private class are
+  implementation; ``@overload`` signatures, abstract methods and property
+  setters and deleters add nothing, and neither does a function registered
+  on an object of the module (``@router.get("/")``, ``@cli.command()``,
   ``@bp.route``), which that object calls, not a caller of the module;
 - a method that implements or overrides a method of a class of the Codebase
   above its own adds nothing either: its signature is the contract's, counted
@@ -34,8 +34,8 @@ module's size (httpx's 2,000-line client, fastapi's 5,000-line
 
 What is flagged and may be argued with: a module that only declares a
 contract without ``abc`` (stubs raising ``NotImplementedError``, a null
-implementation) is shallow by this measure, and so is a facade of wide signatures that forward to one
-function (``requests.api``, ``httpx._api``).
+implementation) is shallow by this measure, and so is a facade of wide
+signatures that forward to one function (``requests.api``, ``httpx._api``).
 """
 
 from __future__ import annotations
@@ -43,15 +43,13 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
+from ..models import Violation
 from ._class_index import ClassIndex
 from ._ast_helpers import (
     base_names,
-    clamp,
     decorator_names,
     def_span,
     is_private,
-    mean,
     param_names,
     parse_file,
     statement_lines,
@@ -64,7 +62,6 @@ NAME = "Deep modules"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    multiplier: float = 10.0
     # Budget from the 80-repository Benchmark (2026-12-11): statement-weighted
     # 90th percentile of the pooled units, 2.82 (p70 4.22, p80 3.54): a module
     # is flagged when its statements per unit of public surface fall below it.
@@ -72,18 +69,6 @@ class RuleConfig:
     # failed on exception hierarchies and contract implementations, and a
     # shallow module is a module-level smell, judged at the outer decile.
     depth_budget: float = 2.8
-
-
-def _api_surface_and_impl(tree: ast.Module, source) -> tuple[float, int]:
-    surface = 0.0
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if is_private(node.name):
-                continue
-            params = param_names(node, skip_self=True)
-            surface += 1 + len(params)
-    impl = source.non_blank_loc
-    return surface, impl
 
 
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -188,45 +173,6 @@ class DeepModules(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        depths = []
-        violations = []
-        for source in codebase.files:
-            tree = parse_file(source)
-            if tree is None:
-                continue
-            surface, impl = _api_surface_and_impl(tree, source)
-            if surface <= 0:
-                continue
-            depth = impl / surface
-            depths.append(depth)
-            if depth < 3:
-                violations.append(
-                    {
-                        "file": source.relpath,
-                        "line": 1,
-                        "function": "<module>",
-                        "depth": round(depth, 2),
-                    }
-                )
-
-        if not depths:
-            return self.not_measured()
-
-        m = mean(depths)
-        score = clamp(config.multiplier * m)
-        violations.sort(key=lambda v: v["depth"])
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 2),
-            score_contribution=score,
-            status="measured",
-            detail={"mean_depth": round(m, 2), "file_count": len(depths)},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         index = ClassIndex.of(codebase)

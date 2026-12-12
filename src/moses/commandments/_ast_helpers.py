@@ -13,7 +13,7 @@ import re
 import tokenize
 from bisect import bisect_right
 from dataclasses import dataclass
-from typing import Callable, Iterable, Iterator
+from typing import Callable, Iterator
 
 from ..models import Codebase, SourceFile
 
@@ -257,31 +257,6 @@ def required_param_count(node: FunctionNode, *, skip_self: bool = True) -> int:
         required_positional = required_positional[1:]
     required_kwonly = sum(1 for d in args.kw_defaults if d is None)
     return len(required_positional) + required_kwonly
-
-
-def clamp(value: float, lo: float = 0.0, hi: float = 100.0) -> float:
-    return max(lo, min(hi, value))
-
-
-def mean(values: Iterable[float]) -> float:
-    values = list(values)
-    if not values:
-        return 0.0
-    return sum(values) / len(values)
-
-
-def percentile(values: list[float], q: float) -> float:
-    """Linear-interpolation percentile; ``q`` in [0, 100]."""
-    if not values:
-        return 0.0
-    ordered = sorted(values)
-    if len(ordered) == 1:
-        return float(ordered[0])
-    rank = (q / 100.0) * (len(ordered) - 1)
-    low = int(rank)
-    high = min(low + 1, len(ordered) - 1)
-    frac = rank - low
-    return ordered[low] * (1 - frac) + ordered[high] * frac
 
 
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)

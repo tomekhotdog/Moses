@@ -16,8 +16,7 @@ from moses.commandments.c08_dependency_architecture import (
 )
 from moses.commandments.c09_meaningful_names import MeaningfulNames, RuleConfig as C9Config
 from moses.commandments.c10_one_name_per_concept import OneNamePerConcept, RuleConfig as C10Config
-from moses.commandments.c12_cognitive_complexity import cognitive_complexity
-from moses.commandments.c14_shallow_nesting import _max_depth
+from moses.commandments._complexity import cognitive, nesting_depth
 from moses.commandments.c26_test_health import TestHealth, RuleConfig as C26Config
 from moses.commandments.c28_program_to_interfaces import (
     ProgramToInterfaces,
@@ -63,8 +62,8 @@ class Facade:
 
 def test_c03_counts_async_pass_through(codebase_from_snippet):
     cb = codebase_from_snippet(ASYNC_PASS_THROUGH)
-    result = PassThrough().evaluate(cb, C3Config())
-    assert result.detail["pass_through"] == 1
+    found = PassThrough().detect(cb, C3Config())
+    assert [v.symbol for v in found] == ["Facade.fetch"]
 
 
 ASYNC_WRAPPER = '''
@@ -85,8 +84,8 @@ class Wrapper:
 
 def test_c04_counts_async_delegation_wrapper(codebase_from_snippet):
     cb = codebase_from_snippet(ASYNC_WRAPPER)
-    result = Layers().evaluate(cb, C4Config())
-    assert result.detail["wrappers"] == 1
+    found = Layers().detect(cb, C4Config())
+    assert [(v.symbol, v.reason) for v in found] == [("Wrapper", "delegation_wrapper")]
 
 
 CLASSES_ONLY = '''
@@ -98,9 +97,8 @@ class Service:
 
 def test_c05_measures_methods_not_just_top_level_functions(codebase_from_snippet):
     cb = codebase_from_snippet(CLASSES_ONLY)
-    result = PullComplexityDown().evaluate(cb, C5Config())
-    assert result.status == "measured"          # was not_measured before the fix
-    assert result.detail["function_count"] == 1
+    found = PullComplexityDown().detect(cb, C5Config())
+    assert [v.symbol for v in found] == ["Service.handle"]  # was not judged before the fix
 
 
 MATCH_HEAVY = '''
@@ -117,12 +115,12 @@ def dispatch(cmd):
 
 def test_c12_match_adds_cognitive_complexity():
     fn = ast.parse(MATCH_HEAVY).body[0]
-    assert cognitive_complexity(fn) >= 1     # was 0 before the fix
+    assert cognitive(fn) >= 1     # was 0 before the fix
 
 
 def test_c14_match_adds_nesting_depth():
     fn = ast.parse(MATCH_HEAVY).body[0]
-    assert _max_depth(fn) >= 1               # was 0 before the fix
+    assert nesting_depth(fn) >= 1           # was 0 before the fix
 
 
 EXCEPT_STAR = '''
@@ -136,20 +134,20 @@ def risky():
 
 def test_c12_except_star_adds_complexity():
     fn = ast.parse(EXCEPT_STAR).body[0]
-    assert cognitive_complexity(fn) >= 1
+    assert cognitive(fn) >= 1
 
 
 def test_c14_except_star_adds_nesting_depth():
     fn = ast.parse(EXCEPT_STAR).body[0]
-    assert _max_depth(fn) >= 1
+    assert nesting_depth(fn) >= 1
 
 
 # --- Task 8 pins: CLOSED vectors and ACCEPTED RESIDUALS -----------------------
 #
 # CLOSED pins assert the referee catches the disguise. RESIDUAL pins assert the
-# dodge WORKS — each names its backstop (the LLM Judge on the calibration
-# corpus, or the Loop's measured-set invariant) so the gap stays a recorded
-# decision rather than an oversight.
+# dodge WORKS — each names its backstop (the Loop's measured-set invariant,
+# or a reader of the Violations) so the gap stays a recorded decision rather
+# than an oversight.
 
 
 UNTESTED_SOURCE = '''
@@ -160,12 +158,13 @@ def business_logic(order):
 
 def test_c26_cannot_be_dropped_from_denominator(codebase_from_snippet):
     # CLOSED: deleting your tests must never flip #26 to not_measured (which
-    # would drop it from the Score denominator). Zero tests over live source
-    # is MEASURED with score 0 — spec invariant 6.
+    # would drop the Tests Tablet from the Score). Zero tests over live source
+    # flags the whole source — spec invariant 6.
     cb = codebase_from_snippet(UNTESTED_SOURCE)
-    result = TestHealth().evaluate(cb, C26Config())
-    assert result.status == "measured"
-    assert result.score_contribution == 0.0
+    assert [(v.reason, v.file) for v in TestHealth().detect(cb, C26Config())] == [
+        ("untested_module", "mod.py")
+    ]
+    assert _tests_tablet(cb).score == 0.0
 
 
 PADDED_TEST_FILE = "\n".join(
@@ -173,20 +172,18 @@ PADDED_TEST_FILE = "\n".join(
 )
 
 
-def test_c26_padding_is_a_known_residual(codebase_from_files):
-    # ACCEPTED RESIDUAL: dozens of tautological `assert True` lines max out
-    # both the LOC-ratio and assertion-density signals. Deterministic AST
-    # analysis cannot judge assertion *meaning*; the LLM Judge on the
-    # calibration corpus is the backstop for test quality.
+def test_c26_padding_does_not_test_the_source(codebase_from_files):
+    # CLOSED (was the v2 score's accepted residual: tautological `assert True`
+    # lines maxed out its LOC-ratio and assertion-density signals). Under the
+    # Tests Tablet, test lines are not the population and a test that never
+    # imports the source speaks for none of it.
     cb = codebase_from_files(
         {"mod.py": UNTESTED_SOURCE, "test_mod.py": PADDED_TEST_FILE}
     )
-    result = TestHealth().evaluate(cb, C26Config())
-    assert result.status == "measured"
-    # >= 90 (not == 100) tolerates future curve tuning while still failing
-    # the moment the assert-density signal stops crediting tautologies.
-    assert result.score_contribution >= 90.0  # the padding dodge works
-
+    assert [(v.reason, v.file) for v in TestHealth().detect(cb, C26Config())] == [
+        ("untested_module", "mod.py")
+    ]
+    assert _tests_tablet(cb).flagged_share == 1.0
 
 def _tests_tablet(codebase):
     results, _violations = judge_tablets(codebase, Config())
@@ -198,9 +195,10 @@ IMPORT_EVERYTHING = "import mod\nimport other\n\n\ndef test_imports():\n    asse
 
 
 def test_c26_detect_importing_every_module_is_a_known_residual(codebase_from_files):
-    # ACCEPTED RESIDUAL (as for evaluate's padding): a test that imports every
-    # module and asserts `True` clears untested_module. Whether an assertion
-    # means anything is beyond AST analysis.
+    # ACCEPTED RESIDUAL: a test that imports every module and asserts `True`
+    # clears untested_module. Whether an assertion means anything is beyond
+    # AST analysis; #20 Mutation (with --deep) is the backstop: no mutant
+    # dies to `assert True`.
     cb = codebase_from_files({"mod.py": UNTESTED_SOURCE, "other.py": UNTESTED_SOURCE,
                               "test_mod.py": IMPORT_EVERYTHING})
     assert TestHealth().detect(cb, C26Config()) == []  # the dodge works
@@ -238,16 +236,14 @@ def test_c08_cycle_through_relative_imports(codebase_from_files):
             "p/b.py": "from .a import g\n\ndef f():\n    return g()\n",
         }
     )
-    result = DependencyArchitecture().evaluate(cb, C8Config())
-    cycle_violations = [v for v in result.violations if v["reason"] == "cycle"]
-    assert len(cycle_violations) == 1
-    assert cycle_violations[0]["members"] == ["p.a", "p.b"]
+    found = DependencyArchitecture().detect(cb, C8Config())
+    assert sorted((v.reason, v.file) for v in found) == [("cycle", "p/a.py"), ("cycle", "p/b.py")]
 
 
 # NOTE: the __init__-hub pin (an __init__.py importing across a sibling
 # package IS flagged fan_out; the packaging exemption covers own-subtree only)
-# already lives in tests/unit/test_c08_dependency_architecture.py as
-# test_init_hub_cannot_hide_cross_package_coupling.
+# lives in tests/unit/test_c08_detect.py as
+# test_a_package_gathering_its_own_modules_is_packaging_not_fan_out.
 
 
 ALIASED_EVAL_FROM_IMPORT = '''
@@ -276,19 +272,17 @@ def test_c07_aliased_dangerous_call_limits(codebase_from_snippet, tmp_path):
     # ACCEPTED RESIDUAL: alias/rename resolution is out of scope for the
     # deterministic detector — `from builtins import eval as e` and
     # `import builtins as b; b.eval(x)` slip through. Chasing aliases needs
-    # import tracking; the LLM Judge is the backstop. The no-import-needed
-    # disguise `builtins.eval(x)` IS caught (closed vector).
+    # import tracking; a reader of the code is the backstop. The
+    # no-import-needed disguise `builtins.eval(x)` IS caught (closed vector).
     for dodge in (ALIASED_EVAL_FROM_IMPORT, ALIASED_EVAL_MODULE_ALIAS):
         (tmp_path / "mod.py").write_text(dodge)
-        result = CodeHygiene().evaluate(load_codebase(tmp_path), C7Config())
-        assert not any(
-            v["reason"] == "dangerous_construct" for v in result.violations
-        )  # the alias dodge works
+        found = CodeHygiene().detect(load_codebase(tmp_path), C7Config())
+        assert not any(v.reason == "dangerous_construct" for v in found)  # the alias dodge works
 
     (tmp_path / "mod.py").write_text(DIRECT_BUILTINS_EVAL)
-    result = CodeHygiene().evaluate(load_codebase(tmp_path), C7Config())
-    dangerous = [v for v in result.violations if v["reason"] == "dangerous_construct"]
-    assert [v["function"] for v in dangerous] == ["builtins.eval"]
+    found = CodeHygiene().detect(load_codebase(tmp_path), C7Config())
+    dangerous = [v for v in found if v.reason == "dangerous_construct"]
+    assert [(v.symbol, v.line) for v in dangerous] == [("_run", 5)]
 
 
 C28_WITH_CONTRACT = '''
@@ -324,19 +318,18 @@ def run(engine: Engine):
 
 def test_c28_cannot_dodge_by_deleting_contracts(codebase_from_snippet, tmp_path):
     # ACCEPTED RESIDUAL: deleting the codebase's only ABC flips #28 from
-    # measured-with-violation to not_measured — the dodge works at rule level.
-    # Backstops: C30 charges the deletion itself (lone/tiny class economics),
-    # and the Loop's measured-set invariant (check_invariants.py accept)
-    # rejects any Iteration whose measured set shrinks, blocking the
-    # mid-campaign measured -> not_measured flip.
+    # measured-with-violation to not_measured — the dodge works at rule level,
+    # and its Violation leaves the ModuleDesign Tablet. Backstop: the Loop's
+    # measured-set invariant (check_invariants.py accept) rejects any
+    # Iteration whose measured set shrinks, blocking the mid-campaign
+    # measured -> not_measured flip.
     cb = codebase_from_snippet(C28_WITH_CONTRACT)
-    with_contract = ProgramToInterfaces().evaluate(cb, C28Config())
-    assert with_contract.status == "measured"
-    assert any(v["reason"] == "concrete_dependency" for v in with_contract.violations)
+    with_contract = ProgramToInterfaces().detect(cb, C28Config())
+    assert any(v.reason == "concrete_dependency" for v in with_contract)
 
     (tmp_path / "mod.py").write_text(C28_CONTRACT_DELETED)
-    deleted = ProgramToInterfaces().evaluate(load_codebase(tmp_path), C28Config())
-    assert deleted.status == "not_measured"  # the deletion dodge works
+    deleted = ProgramToInterfaces().detect(load_codebase(tmp_path), C28Config())
+    assert deleted is None  # the deletion dodge works
 
 
 WIDE_SCOPE_TEMPLATE = '''
@@ -359,17 +352,16 @@ def _work(items):
 def test_c09_rename_to_xx_is_a_known_residual(codebase_from_snippet, tmp_path):
     # ACCEPTED RESIDUAL: `x` threading through a wide scope is flagged, but
     # renaming it to the equally meaningless `xx` clears cryptic_name.
-    # Deterministic analysis cannot judge name *meaning*; the LLM Judge is the
-    # backstop for naming semantics.
+    # Deterministic analysis cannot judge name *meaning*; a reader of the
+    # code is the backstop for naming semantics.
     cb = codebase_from_snippet(WIDE_SCOPE_TEMPLATE.format(name="x"))
-    flagged = MeaningfulNames().evaluate(cb, C9Config())
-    assert flagged.status == "measured"
-    assert any(v["reason"] == "cryptic_name" for v in flagged.violations)
+    flagged = MeaningfulNames().detect(cb, C9Config())
+    assert any(v.reason == "cryptic_name" for v in flagged)
 
     (tmp_path / "mod.py").write_text(WIDE_SCOPE_TEMPLATE.format(name="xx"))
-    dodged = MeaningfulNames().evaluate(load_codebase(tmp_path), C9Config())
-    assert dodged.status == "measured"
-    assert not any(v["reason"] == "cryptic_name" for v in dodged.violations)
+    dodged = MeaningfulNames().detect(load_codebase(tmp_path), C9Config())
+    assert dodged is not None  # still measured
+    assert not any(v.reason == "cryptic_name" for v in dodged)
 
 
 MIXED_VERBS = '''
@@ -400,17 +392,15 @@ def _fetch_account(aid):
 def test_c10_off_cluster_rename_is_a_known_residual(codebase_from_snippet, tmp_path):
     # ACCEPTED RESIDUAL: the synonym clusters are a curated subset of an
     # open-ended space — renaming fetch_ to the off-cluster acquire_ clears
-    # mixed_synonyms while the rule stays measured. The LLM Judge is the
-    # backstop for name semantics.
+    # mixed_synonyms while the rule stays measured. A reader of the code is
+    # the backstop for name semantics.
     cb = codebase_from_snippet(MIXED_VERBS)
-    flagged = OneNamePerConcept().evaluate(cb, C10Config())
-    assert flagged.status == "measured"
-    assert any(v["reason"] == "mixed_synonyms" for v in flagged.violations)
+    flagged = OneNamePerConcept().detect(cb, C10Config())
+    assert any(v.reason == "mixed_synonyms" for v in flagged)
 
     (tmp_path / "mod.py").write_text(OFF_CLUSTER_VERBS)
-    dodged = OneNamePerConcept().evaluate(load_codebase(tmp_path), C10Config())
-    assert dodged.status == "measured"  # still in the denominator
-    assert dodged.violations == []
+    dodged = OneNamePerConcept().detect(load_codebase(tmp_path), C10Config())
+    assert dodged == []  # still measured, nothing flagged
 
 
 def test_c10_privatizing_drops_from_population(codebase_from_snippet):
@@ -419,5 +409,4 @@ def test_c10_privatizing_drops_from_population(codebase_from_snippet):
     # measured-set invariant is what blocks this mid-campaign: an Iteration
     # whose measured set shrinks is rejected by check_invariants.py accept.
     cb = codebase_from_snippet(PRIVATIZED_VERBS)
-    result = OneNamePerConcept().evaluate(cb, C10Config())
-    assert result.status == "not_measured"  # the privatizing dodge works
+    assert OneNamePerConcept().detect(cb, C10Config()) is None  # the privatizing dodge works

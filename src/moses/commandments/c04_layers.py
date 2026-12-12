@@ -1,11 +1,15 @@
 """Commandment 4 — Layers add abstraction.
 
-Detects delegation-wrapper classes: a class that stores an injected object and
-forwards >= min_forwarders public methods to it BY THE SAME NAME, directly or
-via ``await`` (>= forward_fraction
-of its public methods) — a layer that adds no abstraction over the wrapped object.
-Same-name requirement spares genuine Adapters/Facades that transform the interface.
-Metric: wrapper classes / total classes. Curve: 100 - slope*ratio.
+Flags a DelegationWrapper, reason ``delegation_wrapper``: a class that stores
+an injected object (``self.x = param`` in ``__init__``) and forwards public
+methods to it by the same name (a body of one ``self.x.<same name>(...)``,
+directly or under ``await``) — at least ``min_forwarders`` of them, and at
+least ``forward_fraction`` of its public methods. Such a layer adds no
+abstraction over the object it wraps. The same-name requirement spares
+genuine Adapters and Facades, which transform the interface.
+
+The Span is the whole class, the symbol its name. ``None`` when the Codebase
+has no class.
 """
 
 from __future__ import annotations
@@ -14,8 +18,8 @@ import ast
 from collections import Counter
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
-from ._ast_helpers import clamp, is_dunder, is_private, iter_classes, methods_of
+from ..models import Violation
+from ._ast_helpers import is_dunder, is_private, iter_classes, methods_of
 from .base import Commandment
 
 NUMBER = 4
@@ -24,7 +28,6 @@ NAME = "Layers add abstraction"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    slope: float = 200.0
     min_forwarders: int = 3
     forward_fraction: float = 0.6
 
@@ -101,31 +104,6 @@ class Layers(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        total = 0
-        violations = []
-        for source, cls in iter_classes(codebase):
-            total += 1
-            if _is_delegation_wrapper(cls, config):
-                violations.append(
-                    {"file": source.relpath, "line": cls.lineno, "function": cls.name}
-                )
-
-        if total == 0:
-            return self.not_measured()
-
-        m = len(violations) / total
-        score = clamp(100 - config.slope * m)
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 3),
-            score_contribution=score,
-            status="measured",
-            detail={"wrappers": len(violations), "class_count": total},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         classes = list(iter_classes(codebase))

@@ -1,16 +1,12 @@
 """Commandment 23 — Narrow variable scope.
 
-Per local var: (last_use_line − first_assign_line) / function_LOC. Mean.
-Curve: 100 − 200·max(0, M − 0.3).
-
-Score v3 (``detect``) flags the local instead of averaging:
-``long_lived_local`` for a variable bound in a function's body (not a
+Flags ``long_lived_local`` for a variable bound in a function's body (not a
 parameter, not declared ``global`` or ``nonlocal``) whose live range is over
 ``gap_budget`` statements: the statements that begin after its first
 binding, up to its last use. A use in a closure or a comprehension is a use
 (so is a closure's ``nonlocal`` write); a nested scope that binds the name
-has its own. The Span is the statement of the first binding (its line and
-column), the symbol the function, the detail ``name`` and ``live_range``.
+has its own. The Span is the statement of the first binding (its own lines
+and its column), the symbol the function, the detail ``name`` and ``live_range``.
 
 The plan also asked for the gap before the first read (``measure =
 "first_read"``, detail ``gap``), and for the definition that orders more
@@ -26,13 +22,11 @@ import ast
 from bisect import bisect_right
 from dataclasses import dataclass
 
-from ..models import CommandmentResult, Violation
+from ..models import Violation
 from ._ast_helpers import (
     FunctionInfo,
     binding_statements,
-    clamp,
     iter_functions,
-    mean,
     own_lines,
     own_nodes,
     scope_names,
@@ -46,80 +40,17 @@ NAME = "Narrow variable scope"
 
 @dataclass(frozen=True)
 class RuleConfig:
-    scope_budget: float = 0.3
-    slope: float = 200.0
-    # Score v3: a local is flagged when its live range (or, with
+    # A local is flagged when its live range (or, with
     # measure="first_read", the gap before its first read) is over this many
     # statements.
     gap_budget: int = 10
     measure: str = "live_range"  # or "first_read": first binding to first read
 
 
-def _local_live_ranges(node) -> dict[str, tuple[int, int]]:
-    """For each assigned local, (first_assign_line, last_use_line)."""
-    first_assign: dict[str, int] = {}
-    last_use: dict[str, int] = {}
-
-    for child in ast.walk(node):
-        if isinstance(child, ast.Name):
-            line = getattr(child, "lineno", None)
-            if line is None:
-                continue
-            if isinstance(child.ctx, ast.Store):
-                if child.id not in first_assign:
-                    first_assign[child.id] = line
-                last_use[child.id] = max(last_use.get(child.id, line), line)
-            elif isinstance(child.ctx, ast.Load):
-                if child.id in first_assign:
-                    last_use[child.id] = max(last_use.get(child.id, line), line)
-
-    return {
-        name: (first_assign[name], last_use.get(name, first_assign[name]))
-        for name in first_assign
-    }
-
-
 class NarrowScope(Commandment):
     number = NUMBER
     name = NAME
     RuleConfig = RuleConfig
-
-    def evaluate(self, codebase, config: RuleConfig) -> CommandmentResult:
-        ratios = []
-        violations = []
-        for f in iter_functions(codebase):
-            func_loc = max(1, f.non_blank_loc)
-            ranges = _local_live_ranges(f.node)
-            for var, (first, last) in ranges.items():
-                ratio = (last - first) / func_loc
-                ratios.append(ratio)
-                if ratio > 0.5:
-                    violations.append(
-                        {
-                            "file": f.file.relpath,
-                            "line": first,
-                            "function": f.qualname or f.name,
-                            "variable": var,
-                            "scope_ratio": round(ratio, 2),
-                        }
-                    )
-
-        if not ratios:
-            return self.not_measured()
-
-        m = mean(ratios)
-        score = clamp(100 - config.slope * max(0, m - config.scope_budget))
-        violations.sort(key=lambda v: v["scope_ratio"], reverse=True)
-
-        return CommandmentResult(
-            number=NUMBER,
-            name=NAME,
-            metric=round(m, 3),
-            score_contribution=score,
-            status="measured",
-            detail={"mean_scope_ratio": round(m, 3), "local_count": len(ratios)},
-            violations=violations[:50],
-        )
 
     def detect(self, codebase, config: RuleConfig) -> list[Violation] | None:
         found = []
