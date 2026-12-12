@@ -84,3 +84,10 @@ def test_the_code_index_every_detector_reads_is_signed():
     # The CodeIndex decides which nodes, functions and classes every detector
     # sees: a change there can move any share without touching a detector.
     assert "code_index.py" in detector_signature()["sources"]
+
+
+def test_what_decides_which_files_are_judged_is_signed():
+    # Discovery, default excludes and the declared tests decide each
+    # repository's population: a change there moves shares as surely as a
+    # detector's.
+    assert {"loader.py", "models.py", "config.py"} <= set(detector_signature()["sources"])

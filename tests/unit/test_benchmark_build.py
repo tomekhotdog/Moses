@@ -4,6 +4,7 @@ Normalisation reads. Fetching is not tested here: it needs the network."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -333,6 +334,25 @@ def test_git_on_a_checkout_runs_nothing_the_users_own_config_names(tmp_path, mon
 
     assert not marker.exists()
     assert (checkout / "pkg" / "a.py").read_text(encoding="utf-8") == PACKAGE["pkg/a.py"]
+
+
+def test_the_users_own_git_config_does_not_decide_what_a_checkout_contributes(tmp_path, monkeypatch):
+    # The loader lists a checkout with git ls-files; a global excludesFile
+    # (or anything else in the user's git config) must not change which
+    # files the Benchmark judges on this machine.
+    repo = _origin(tmp_path, "demo", {"pkg/a.py": "def f(x):\n    return x\n"})
+    checkout = fetch(repo, tmp_path / "cache")
+    (checkout / "pkg" / "b.py").write_text("def g(x):\n    return x\n", encoding="utf-8")  # untracked
+    ignore = tmp_path / "global-ignore"
+    ignore.write_text("b.py\n", encoding="utf-8")
+    config = tmp_path / "gitconfig"
+    config.write_text(f"[core]\n\texcludesFile = {ignore}\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+
+    entry = measure(repo, checkout)
+
+    assert entry["non_blank_loc"] == 4  # b.py too, though the user's own git ignores it
+    assert os.environ["GIT_CONFIG_GLOBAL"] == str(config)  # restored after
 
 
 def test_a_repository_that_cannot_be_fetched_is_listed_and_the_build_goes_on(tmp_path):

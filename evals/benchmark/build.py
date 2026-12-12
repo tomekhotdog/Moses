@@ -29,6 +29,7 @@ import sys
 import tomllib
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
@@ -170,11 +171,29 @@ def declared(repo: Repo, checkout: Path) -> Config:
     return Config(root=checkout, tests=tests)
 
 
+@contextmanager
+def _untrusted_git():
+    """The loader lists a checkout's files with ``git ls-files``: while a
+    checkout is judged, every git Moses runs has none of the user's own
+    configuration, as the build's own git has none (``_UNTRUSTED``)."""
+    saved = {key: os.environ.get(key) for key in _UNTRUSTED}
+    os.environ.update(_UNTRUSTED)
+    try:
+        yield
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 def measure(repo: Repo, checkout: Path) -> dict:
     """Judge the package as a user's ``moses judge <path>`` would: its tests
     join it, and paths are relative to the repository root, so that a
     test's ``import package`` reaches the package."""
-    verdict = run(checkout / repo.path, declared(repo, checkout))
+    with _untrusted_git():
+        verdict = run(checkout / repo.path, declared(repo, checkout))
     return {
         "name": repo.name,
         "sha": repo.sha,
@@ -214,7 +233,10 @@ def quantiles(values: list[float], count: int = QUANTILE_COUNT) -> list[float]:
 
 
 MOSES_SOURCE = Path(moses.__file__).parent
-SIGNED_SOURCES = ("commandments/*.py", "code_index.py", "tablets.py")
+# What decides a share: the detectors and the Tablets, and what decides which
+# files are judged and which of them are tests (discovery, the declared
+# configuration, the guess).
+SIGNED_SOURCES = ("commandments/*.py", "code_index.py", "tablets.py", "loader.py", "models.py", "config.py")
 
 
 def code_digest(text: str) -> str:
@@ -332,7 +354,9 @@ def judge(repo: Repo, cache: Path = CACHE_DIR) -> dict:
     fetched = perf_counter()
     entry = measure(repo, checkout)
     judged = perf_counter()
-    units = units_module.measure_units(load_codebase(checkout / repo.path, declared(repo, checkout)))
+    with _untrusted_git():
+        codebase = load_codebase(checkout / repo.path, declared(repo, checkout))
+    units = units_module.measure_units(codebase)
     done = perf_counter()
     scale = 1 if sys.platform == "darwin" else 1024  # ru_maxrss: bytes on macOS, KiB elsewhere
     record = {
