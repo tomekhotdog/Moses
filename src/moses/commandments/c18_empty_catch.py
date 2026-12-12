@@ -27,7 +27,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import own_nodes, parse_file, walk_with_symbol
+from ._ast_helpers import own_nodes, parse_file, walk, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 18
@@ -106,7 +106,7 @@ def _deals_with_it(handler: ast.ExceptHandler) -> bool:
         id(inner)
         for statement in handler.body
         if _is_log_call(statement)
-        for inner in ast.walk(statement)
+        for inner in walk(statement)
     }
     return any(
         isinstance(node, ast.Name) and node.id == handler.name and id(node) not in logged

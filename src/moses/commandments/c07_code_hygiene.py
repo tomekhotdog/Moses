@@ -36,7 +36,7 @@ import re
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import parse_file, symbol_at
+from ._ast_helpers import parse_file, symbol_at, walk
 from .base import Commandment
 
 NUMBER = 7
@@ -56,12 +56,12 @@ def _unsafe_opens(tree: ast.Module) -> list[tuple[int, str]]:
     """
     safe_ids = {
         id(item.context_expr)
-        for node in ast.walk(tree)
+        for node in walk(tree)
         if isinstance(node, (ast.With, ast.AsyncWith))
         for item in node.items
     }
     hits = []
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if not isinstance(node, ast.Call) or id(node) in safe_ids:
             continue
         if isinstance(node.func, ast.Name) and node.func.id == "open":
@@ -95,8 +95,8 @@ def _import_time_statements(tree: ast.Module) -> list[ast.stmt]:
             continue  # docstring
         if isinstance(stmt, ast.If):
             test_names = {
-                n.id for n in ast.walk(stmt.test) if isinstance(n, ast.Name)
-            } | {n.attr for n in ast.walk(stmt.test) if isinstance(n, ast.Attribute)}
+                n.id for n in walk(stmt.test) if isinstance(n, ast.Name)
+            } | {n.attr for n in walk(stmt.test) if isinstance(n, ast.Attribute)}
             if test_names & {"__name__", "TYPE_CHECKING"}:
                 continue
         if isinstance(stmt, ast.Try) and all(
@@ -160,11 +160,11 @@ def _import_work(tree: ast.Module) -> list[tuple[int, str]]:
 def _annotation_words(tree: ast.Module) -> set[str]:
     """Words inside string annotations (forward references count as usage)."""
     words: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         for ann in (getattr(node, "annotation", None), getattr(node, "returns", None)):
             if ann is None:
                 continue
-            for sub in ast.walk(ann):
+            for sub in walk(ann):
                 if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
                     words.update(re.findall(r"\w+", sub.value))
     return words
@@ -174,7 +174,7 @@ def _unused_imports(tree: ast.Module, relpath: str) -> list[tuple[int, str]]:
     if relpath.rsplit("/", 1)[-1] == "__init__.py":
         return []
     bound: list[tuple[int, str]] = []
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 bound.append((node.lineno, alias.asname or alias.name.split(".")[0]))
@@ -186,7 +186,7 @@ def _unused_imports(tree: ast.Module, relpath: str) -> list[tuple[int, str]]:
                     return []
                 bound.append((node.lineno, alias.asname or alias.name))
     used: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Name):
             used.add(node.id)
         elif isinstance(node, ast.Attribute):
@@ -218,7 +218,7 @@ def _exported(tree: ast.Module) -> set[str]:
         elif _names_all(stmt):
             names.update(
                 node.value
-                for node in ast.walk(stmt)
+                for node in walk(stmt)
                 if isinstance(node, ast.Constant) and isinstance(node.value, str)
             )
     return names
@@ -244,7 +244,7 @@ def _is_mutable_default(default: ast.expr | None) -> bool:
 
 def _dangerous(tree: ast.Module) -> list[tuple[int, str]]:
     out = []
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id in ("eval", "exec"):
                 out.append((node.lineno, node.func.id))

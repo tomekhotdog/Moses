@@ -26,7 +26,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import own_lines, parse_file, walk_with_symbol
+from ._ast_helpers import children, own_lines, parse_file, walk, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 2
@@ -42,7 +42,7 @@ class RuleConfig:
 
 def _referenced_imports(cls: ast.ClassDef, imports: set[str]) -> set[str]:
     used: set[str] = set()
-    for node in ast.walk(cls):
+    for node in walk(cls):
         if isinstance(node, ast.Name) and node.id in imports:
             used.add(node.id)
         elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
@@ -58,7 +58,7 @@ def _coupling_names(tree: ast.Module) -> set[str]:
     """The imported names that tie a class to another module: all of them but
     the vocabulary of annotations (``Any``, ``Callable``, ``Iterator``)."""
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Import):
             names.update(
                 (alias.asname or alias.name).split(".")[0]
@@ -111,13 +111,13 @@ def _child_statements(node: ast.AST) -> list[ast.stmt]:
     """The statements directly inside ``node``: its bodies, and the bodies of
     its ``except`` handlers and ``case`` clauses."""
     found = []
-    pending = list(ast.iter_child_nodes(node))
+    pending = list(children(node))
     while pending:
         child = pending.pop()
         if isinstance(child, ast.stmt):
             found.append(child)
         elif isinstance(child, (ast.ExceptHandler, ast.match_case)):
-            pending.extend(ast.iter_child_nodes(child))
+            pending.extend(children(child))
     return found
 
 
@@ -126,12 +126,12 @@ def _own_names(statement: ast.stmt, imports: set[str]) -> list[str]:
     inside it: the header of a compound statement, the handlers' types of a
     ``try``. Counted as ``_referenced_imports`` counts them."""
     used: set[str] = set()
-    pending = [child for child in ast.iter_child_nodes(statement) if not isinstance(child, ast.stmt)]
+    pending = [child for child in children(statement) if not isinstance(child, ast.stmt)]
     while pending:
         node = pending.pop()
         if isinstance(node, ast.Name) and node.id in imports:
             used.add(node.id)
-        pending.extend(child for child in ast.iter_child_nodes(node) if not isinstance(child, ast.stmt))
+        pending.extend(child for child in children(node) if not isinstance(child, ast.stmt))
     return sorted(used)
 
 

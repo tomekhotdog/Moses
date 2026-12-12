@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import ast
 
-from ._ast_helpers import parse_file
+from ._ast_helpers import children, parse_file
 
 
 def cycles(graph: dict[str, set[str]]) -> list[set[str]]:
@@ -208,7 +208,7 @@ def _runtime_imports(tree: ast.Module) -> list[ast.stmt]:
         elif isinstance(node, ast.stmt) or isinstance(node, (ast.Module, ast.ExceptHandler, ast.match_case)):
             pending.extend(
                 child
-                for child in ast.iter_child_nodes(node)
+                for child in children(node)
                 if isinstance(child, (ast.stmt, ast.ExceptHandler, ast.match_case))
             )
     return sorted(found, key=lambda node: (node.lineno, node.col_offset))

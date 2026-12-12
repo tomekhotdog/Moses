@@ -31,7 +31,7 @@ import re
 from dataclasses import dataclass
 
 from ..models import Comment, Violation
-from ._ast_helpers import parse_file, symbol_at
+from ._ast_helpers import parse_file, symbol_at, walk
 from .base import Commandment
 
 NUMBER = 34
@@ -115,7 +115,7 @@ def _first_lines(tree: ast.Module) -> dict[int, ast.stmt]:
     """Each statement by the line it starts on (a decorated definition starts
     at its first decorator)."""
     starts: dict[int, ast.stmt] = {}
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.stmt):
             decorators = getattr(node, "decorator_list", [])
             starts.setdefault(min([node.lineno, *(d.lineno for d in decorators)]), node)

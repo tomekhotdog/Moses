@@ -33,7 +33,14 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import is_string_statement, is_dunder, is_private, parse_file, walk_with_symbol
+from ._ast_helpers import (
+    is_string_statement,
+    is_dunder,
+    is_private,
+    parse_file,
+    walk,
+    walk_with_symbol,
+)
 from .base import Commandment
 
 NUMBER = 33
@@ -88,7 +95,7 @@ def _references(tree: ast.Module) -> Counter:
     """How often each name is referred to: read, reached as an attribute, or
     imported from this module's siblings."""
     counts: Counter = Counter()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
             counts[node.id] += 1
         elif isinstance(node, ast.Attribute):
@@ -139,8 +146,8 @@ class _Uses:
         called: Counter = Counter()
         handed_on: Counter = Counter()
         for tree in trees:
-            callees = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
-            for node in ast.walk(tree):
+            callees = {id(node.func) for node in walk(tree) if isinstance(node, ast.Call)}
+            for node in walk(tree):
                 if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
                     (called if id(node) in callees else handed_on)[node.id] += 1
                 elif isinstance(node, ast.Attribute):
@@ -164,10 +171,10 @@ def _unused_parameters(tree: ast.Module, uses: _Uses) -> list[tuple[str, ast.arg
             continue
         if not uses.owns_its_signature(node.name):
             continue
-        read = {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        read = {n.id for n in walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
         read |= {  # `out += x` reads out, and changes the caller's object
             n.target.id
-            for n in ast.walk(node)
+            for n in walk(node)
             if isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name)
         }
         if read & _FRAME_READERS:

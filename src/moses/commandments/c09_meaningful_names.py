@@ -43,6 +43,7 @@ from ._ast_helpers import (
     parse_file,
     scope_names,
     statement_lines,
+    walk,
 )
 from .base import Commandment
 
@@ -71,7 +72,7 @@ class MeaningfulNames(Commandment):
             tree = parse_file(source)
             if tree is None:
                 continue
-            nameable = nameable or any(isinstance(node, _DEFINITIONS) for node in ast.walk(tree))
+            nameable = nameable or any(isinstance(node, _DEFINITIONS) for node in walk(tree))
             for node in tree.body:
                 if not isinstance(node, _DEFINITIONS) or is_private(node.name) or is_dunder(node.name):
                     continue

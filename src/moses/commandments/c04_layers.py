@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import is_dunder, is_private, iter_classes, methods_of
+from ._ast_helpers import is_dunder, is_private, iter_classes, methods_of, walk
 from .base import Commandment
 
 NUMBER = 4
@@ -45,7 +45,7 @@ def _wrapped_attrs(cls: ast.ClassDef) -> set[str]:
             continue
         params = {a.arg for a in m.args.args}
         self_name = _self_name(m)
-        for node in ast.walk(m):
+        for node in walk(m):
             if isinstance(node, ast.Assign) and len(node.targets) == 1:
                 tgt = node.targets[0]
                 if (

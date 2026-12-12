@@ -26,7 +26,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import parse_file, walk_with_symbol
+from ._ast_helpers import parse_file, walk, walk_with_symbol
 from .base import Commandment
 
 NUMBER = 22
@@ -79,7 +79,7 @@ def _chain_depth(call: ast.Call, imports: set[str]) -> int | None:
 
 def _collect_imports(tree: ast.Module) -> set[str]:
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 names.add((alias.asname or alias.name).split(".")[0])
@@ -127,7 +127,7 @@ class LawOfDemeter(Commandment):
             # A chain rooted on a module, or on a class this file defines,
             # walks a namespace: nothing was handed over to reach through.
             namespaces = _collect_imports(tree) | {
-                node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
+                node.name for node in walk(tree) if isinstance(node, ast.ClassDef)
             }
             for symbol, node in walk_with_symbol(tree):
                 if not isinstance(node, ast.Call):

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Iterator
 
 from ..models import Codebase, FunctionMass
-from ._ast_helpers import FunctionNode, is_string_statement, parse_file
+from ._ast_helpers import FunctionNode, children, is_string_statement, parse_file, walk
 
 _DECISIONS = (
     ast.If,
@@ -56,7 +56,7 @@ def _decisions(node: ast.AST) -> int:
 def cyclomatic(function: FunctionNode) -> int:
     """McCabe complexity of a function's body, its closures included. The
     signature (decorators, defaults) is not part of the body."""
-    return 1 + sum(_decisions(node) for statement in function.body for node in ast.walk(statement))
+    return 1 + sum(_decisions(node) for statement in function.body for node in walk(statement))
 
 
 def top_level_defs(tree: ast.Module) -> Iterator[tuple[str, FunctionNode]]:
@@ -67,7 +67,7 @@ def top_level_defs(tree: ast.Module) -> Iterator[tuple[str, FunctionNode]]:
     """
 
     def walk(node: ast.AST, prefix: str) -> Iterator[tuple[str, FunctionNode]]:
-        for child in ast.iter_child_nodes(node):
+        for child in children(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 yield f"{prefix}{child.name}", child
             elif isinstance(child, ast.ClassDef):
@@ -83,7 +83,7 @@ def def_lines(function: FunctionNode) -> tuple[int, ...]:
     Violation whose Span is a closure flags the function that holds it."""
     return tuple(
         node.lineno
-        for node in ast.walk(function)
+        for node in walk(function)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     )
 
@@ -94,7 +94,7 @@ def statements(function: FunctionNode) -> int:
     does not move when the code is re-wrapped or its comments change."""
     return sum(
         1
-        for node in ast.walk(function)
+        for node in walk(function)
         if isinstance(node, ast.stmt) and not is_string_statement(node)
     )
 
@@ -312,7 +312,7 @@ def nesting_depth(function: FunctionNode) -> int:
         """The deepest level among ``node``'s descendants, ``node`` at ``depth``."""
         elif_arm = node.orelse[0] if isinstance(node, ast.If) and _is_elif(node) else None
         best = depth
-        for child in ast.iter_child_nodes(node):
+        for child in children(node):
             if child is not elif_arm and isinstance(child, _NESTS):
                 best = max(best, below(child, depth + 1))
             else:
@@ -365,12 +365,12 @@ def _users(tree: ast.Module, named: _Named, defs: dict[_Key, FunctionNode]) -> d
     in_a_body: set[int] = set()
     for key, _name, function in named:
         for statement in function.body:
-            for node in ast.walk(statement):
+            for node in walk(statement):
                 in_a_body.add(id(node))
                 target = _reference(node, key[0], defs)
                 if target is not None and target != key:
                     users[target].add(key)
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if id(node) not in in_a_body:
             target = _reference(node, "", defs)
             if target is not None:

@@ -24,7 +24,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import own_lines, parse_file, statement_lines
+from ._ast_helpers import children, own_lines, parse_file, statement_lines, walk
 from .base import Commandment
 
 NUMBER = 25
@@ -75,7 +75,7 @@ def _names_a_constant(statement: ast.stmt) -> bool:
         return True
     if not isinstance(statement, ast.Assign):
         return False
-    names = [node for target in statement.targets for node in ast.walk(target) if isinstance(node, ast.Name)]
+    names = [node for target in statement.targets for node in walk(target) if isinstance(node, ast.Name)]
     return bool(names) and all(name.id.isupper() for name in names)
 
 
@@ -119,7 +119,7 @@ def _magic_statements(tree: ast.Module, relpath: str, allowed: frozenset) -> lis
             named_scope = isinstance(node, ast.ClassDef)
         elif isinstance(node, ast.Lambda):
             named_scope = False
-        pending.extend((child, statement, symbol, named_scope, exempt) for child in ast.iter_child_nodes(node))
+        pending.extend((child, statement, symbol, named_scope, exempt) for child in children(node))
     found = []
     for key, numbers in values.items():
         statement, symbol = statements[key]

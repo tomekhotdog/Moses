@@ -47,6 +47,7 @@ from ..models import Violation
 from ._class_index import ClassIndex
 from ._ast_helpers import (
     base_names,
+    children,
     decorator_names,
     def_span,
     is_private,
@@ -128,8 +129,8 @@ def _surface_defs(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.Asy
         elif not (isinstance(node, ast.ClassDef) and is_private(node.name)):
             if isinstance(node, ast.ClassDef):
                 prefix = f"{prefix}{node.name}."
-            children = [child for child in ast.iter_child_nodes(node) if isinstance(child, ast.stmt)]
-            pending.extend((child, prefix) for child in reversed(children))
+            statements = [child for child in children(node) if isinstance(child, ast.stmt)]
+            pending.extend((child, prefix) for child in reversed(statements))
     return found
 
 

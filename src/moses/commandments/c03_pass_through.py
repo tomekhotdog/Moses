@@ -22,7 +22,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import is_dunder, iter_functions, param_names
+from ._ast_helpers import is_dunder, iter_functions, param_names, walk
 from .base import Commandment
 
 NUMBER = 3
@@ -88,7 +88,7 @@ def _is_asked_for(node) -> bool:
         return True
     return any(
         isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "super"
-        for n in ast.walk(node)
+        for n in walk(node)
     )
 
 

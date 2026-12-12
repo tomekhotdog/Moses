@@ -4,6 +4,10 @@
 The only shared toolkit: parse_file, iter_functions, FunctionInfo, the
 class-shape predicates (base_names, decorator_names, is_abstraction,
 is_data_type), plus the small numeric helpers clamp/mean/percentile.
+
+Trees are walked with ``walk`` and ``children`` (from ``moses.code_index``),
+never ``ast.walk``: the same nodes in the same order, over children listed
+once per node instead of once per walk.
 """
 
 from __future__ import annotations
@@ -12,52 +16,18 @@ import ast
 import re
 import tokenize
 from bisect import bisect_right
-from dataclasses import dataclass
 from typing import Callable, Iterator
 
+from ..code_index import FunctionInfo, FunctionNode, children, code_index, walk
 from ..models import Codebase, SourceFile
-
-FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 
 _NEWLINES = re.compile(r"\r\n|\r|\n")  # as the parser breaks lines
 
-_UNSET = object()
-
 
 def parse_file(source: SourceFile) -> ast.Module | None:
-    """Parse a SourceFile into a module AST, or None on SyntaxError.
-
-    Memoised on the SourceFile instance to avoid re-parsing within a run,
-    without a process-global cache that could leak across runs or reuse ids.
-    """
-    cached = getattr(source, "_moses_ast", _UNSET)
-    if cached is not _UNSET:
-        return cached
-    try:
-        tree = ast.parse(source.text, filename=str(source.path))
-    except (SyntaxError, ValueError, RecursionError):
-        tree = None  # RecursionError: nested too deeply for the parser
-    source._moses_ast = tree  # type: ignore[attr-defined]
-    return tree
-
-
-@dataclass
-class FunctionInfo:
-    """A function/method discovered in the Codebase."""
-
-    file: SourceFile
-    node: FunctionNode
-    name: str
-    non_blank_loc: int
-    qualname: str = ""
-
-    @property
-    def lineno(self) -> int:
-        return self.node.lineno
-
-    @property
-    def is_method(self) -> bool:
-        return "." in self.qualname
+    """The module AST of a SourceFile, or None when it does not parse. Parsed
+    once per SourceFile, by its CodeIndex."""
+    return code_index(source).tree
 
 
 def is_string_statement(statement: ast.stmt) -> bool:
@@ -90,7 +60,7 @@ def statement_lines(source: SourceFile) -> list[tuple[int, int]]:
     cached = getattr(source, "_moses_statement_lines", None)
     if cached is None:
         tree = parse_file(source)
-        nodes = ast.walk(tree) if tree is not None else ()
+        nodes = walk(tree) if tree is not None else ()
         cached = sorted(
             _own_lines(node) for node in nodes if isinstance(node, ast.stmt) and not is_string_statement(node)
         )
@@ -105,7 +75,7 @@ def statement_columns(source: SourceFile) -> list[int]:
     cached = getattr(source, "_moses_statement_columns", None)
     if cached is None:
         tree = parse_file(source)
-        nodes = ast.walk(tree) if tree is not None else ()
+        nodes = walk(tree) if tree is not None else ()
         cached = [
             column
             for *_lines, column in sorted(
@@ -118,52 +88,17 @@ def statement_columns(source: SourceFile) -> list[int]:
     return cached
 
 
-def sloc(node: ast.AST, source: SourceFile) -> int:
-    """Non-blank lines spanned by ``node``."""
-    end = getattr(node, "end_lineno", None) or node.lineno
-    return sum(1 for line in range(node.lineno, end + 1) if line in source.non_blank_lines)
-
-
 def iter_functions(codebase: Codebase) -> Iterator[FunctionInfo]:
     """Yield every function and method in the Codebase."""
     for source in codebase.files:
-        tree = parse_file(source)
-        if tree is None:
-            continue
-        yield from _iter_functions_in_tree(tree, source)
-
-
-def _iter_functions_in_tree(tree: ast.Module, source: SourceFile) -> Iterator[FunctionInfo]:
-    # An explicit stack, in source order: a recursive walk dies on an
-    # expression a few thousand operands deep, and one such file would take
-    # every rule that lists functions down with it.
-    pending: list[tuple[ast.AST, str]] = [(tree, "")]
-    while pending:
-        node, prefix = pending.pop()
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            qual = f"{prefix}{node.name}"
-            yield FunctionInfo(
-                file=source,
-                node=node,
-                name=node.name,
-                non_blank_loc=sloc(node, source),
-                qualname=qual,
-            )
-            prefix = f"{qual}."
-        elif isinstance(node, ast.ClassDef):
-            prefix = f"{prefix}{node.name}."
-        pending.extend((child, prefix) for child in reversed(list(ast.iter_child_nodes(node))))
+        yield from code_index(source).functions
 
 
 def iter_classes(codebase: Codebase) -> Iterator[tuple[SourceFile, ast.ClassDef]]:
     """Yield (file, ClassDef) for every class in the Codebase."""
     for source in codebase.files:
-        tree = parse_file(source)
-        if tree is None:
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef):
-                yield source, node
+        for node in code_index(source).classes:
+            yield source, node
 
 
 def methods_of(cls: ast.ClassDef) -> list[FunctionNode]:
@@ -269,7 +204,7 @@ def walk_with_symbol(tree: ast.Module) -> Iterator[tuple[str, ast.AST]]:
     pending: list[tuple[str, ast.AST]] = [("", tree)]
     while pending:
         symbol, node = pending.pop()
-        for child in ast.iter_child_nodes(node):
+        for child in children(node):
             inner = symbol
             if isinstance(child, _SCOPES):
                 inner = f"{symbol}.{child.name}" if symbol else child.name
@@ -290,7 +225,7 @@ def symbol_at(tree: ast.Module) -> Callable[..., str]:
         for symbol, node in walk_with_symbol(tree)
         if isinstance(node, _SCOPES)
     ]
-    starts = sorted(node.lineno for node in ast.walk(tree) if isinstance(node, ast.stmt))
+    starts = sorted(node.lineno for node in walk(tree) if isinstance(node, ast.stmt))
 
     def follows(scope, line: int, column: int) -> bool:
         _first, last, _symbol, indent = scope
@@ -315,7 +250,7 @@ def own_nodes(block) -> Iterator[ast.AST]:
         node = pending.pop()
         yield node
         if not isinstance(node, (*_SCOPES, ast.Lambda)):
-            pending.extend(ast.iter_child_nodes(node))
+            pending.extend(children(node))
 
 
 def own_lines(statement: ast.stmt) -> tuple[int, int]:
@@ -398,7 +333,7 @@ def is_closure(function: FunctionInfo) -> bool:
             is_function = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
             if is_function and inside:
                 nested.add(id(node))
-            pending.extend((child, inside or is_function) for child in ast.iter_child_nodes(node))
+            pending.extend((child, inside or is_function) for child in children(node))
         function.file._moses_closures = nested  # type: ignore[attr-defined]
     return id(function.node) in nested
 
@@ -414,7 +349,7 @@ def _bound_in(scope: ast.AST) -> set[str]:
         return {
             node.id
             for generator in scope.generators
-            for node in ast.walk(generator.target)
+            for node in walk(generator.target)
             if isinstance(node, ast.Name)
         }
     bound: set[str] = set()
@@ -448,7 +383,7 @@ def scope_names(function: FunctionNode) -> list[ast.Name]:
             hidden = hidden | _bound_in(node)
         elif isinstance(node, ast.Name) and node.id not in hidden:
             found.append(node)
-        pending.extend((child, hidden) for child in ast.iter_child_nodes(node))
+        pending.extend((child, hidden) for child in children(node))
     return found
 
 
@@ -466,6 +401,6 @@ def binding_statements(source: SourceFile) -> dict[int, ast.stmt]:
                 statement = node
             elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and statement is not None:
                 cached[id(node)] = statement
-            pending.extend((child, statement) for child in ast.iter_child_nodes(node))
+            pending.extend((child, statement) for child in children(node))
         source._moses_binding_statements = cached  # type: ignore[attr-defined]
     return cached

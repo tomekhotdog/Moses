@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ..models import Codebase, SourceFile
-from ._ast_helpers import parse_file, walk_with_symbol
+from ._ast_helpers import parse_file, walk, walk_with_symbol
 from ._import_graph import absolute_module, is_package_file, rooted_modules
 
 ClassKey = tuple[str, str]  # (rooted module name, qualified name)
@@ -61,7 +61,7 @@ def _imports(tree: ast.Module, module: str, is_package: bool) -> dict[str, tuple
     """The names ``tree`` binds by importing. A name imported twice means what
     the import nearest the top of the module says."""
     bound: dict[str, tuple[str, str | None]] = {}
-    for node in ast.walk(tree):  # breadth first: outer statements come first
+    for node in walk(tree):  # breadth first: outer statements come first
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.asname:

@@ -55,6 +55,7 @@ from ._ast_helpers import (
     leaves_methods_to_subclasses,
     methods_of,
     stands_alone,
+    walk,
 )
 from ._class_index import ClassIndex, ClassKey
 from .base import Commandment
@@ -118,7 +119,7 @@ def _only_stores_arguments(init: ast.FunctionDef | ast.AsyncFunctionDef) -> bool
             return False
         if not all(isinstance(t, ast.Attribute) and _instance_root(t, instance) for t in targets):
             return False
-        nodes = list(ast.walk(value))
+        nodes = list(walk(value))
         if not all(isinstance(node, _SIMPLE) for node in nodes):
             return False
         names = {node.id for node in nodes if isinstance(node, ast.Name)}
@@ -133,7 +134,7 @@ def _changes_instance(method: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     if not method.args.args:
         return False
     instance = method.args.args[0].arg
-    for node in ast.walk(method):
+    for node in walk(method):
         if isinstance(node, ast.Assign):
             targets = node.targets
         elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):

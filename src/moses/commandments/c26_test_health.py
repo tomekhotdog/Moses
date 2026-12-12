@@ -48,7 +48,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import decorator_names, is_string_statement, parse_file, statement_lines
+from ._ast_helpers import decorator_names, is_string_statement, parse_file, statement_lines, walk
 from ._import_graph import absolute_module, is_package_file, rooted_imports, rooted_modules
 from .base import Commandment
 
@@ -99,7 +99,7 @@ def _callee(call: ast.Call) -> tuple[str, str]:
 def _assertion_and_calls(function: ast.AST) -> tuple[bool, set[str]]:
     """Whether ``function`` asserts by itself, and the names it calls."""
     called: set[str] = set()
-    for node in ast.walk(function):
+    for node in walk(function):
         if isinstance(node, ast.Assert):
             return True, called
         if isinstance(node, ast.Call):
@@ -121,7 +121,7 @@ def _asserting_helpers(trees) -> set[str]:
     calls: dict[str, set[str]] = {}
     found: set[str] = set()
     for tree in trees:
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if isinstance(node, _DEFS):
                 asserts, called = _assertion_and_calls(node)
                 if asserts or node.name.startswith("check"):
@@ -204,7 +204,7 @@ def _imported_names(module: str, source, tree: ast.Module, listed, known: set[st
                     bound[alias.asname or alias.name] = full
                 elif origin in known:
                     taken.add((origin, alias.name))
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Attribute):
             parts = _attribute_chain(node)
             if parts and parts[0] in bound:

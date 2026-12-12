@@ -63,6 +63,7 @@ from ._ast_helpers import (
     own_nodes,
     parse_file,
     stands_alone,
+    walk,
     walk_with_symbol,
 )
 from .base import Commandment
@@ -133,7 +134,7 @@ def _instance_uses(method: FunctionNode) -> tuple[set[str], bool] | None:
     names: set[str] = set()
     named: set[int] = set()  # the mentions of self that name an attribute
     mentions: list[int] = []
-    for node in ast.walk(method):
+    for node in walk(method):
         if isinstance(node, ast.Name) and node.id == instance:
             mentions.append(id(node))
         elif _attribute_of(node, instance) is not None:
@@ -169,7 +170,7 @@ def _derived_from(value: ast.expr) -> list[ast.AST]:
     """The nodes of ``value`` it is derived from whole: all of them but an
     object whose attribute is merely taken (``cfg`` in ``cfg.db``). A call
     over it (``len(rows)``, ``text.lower()``) derives from it."""
-    nodes = list(ast.walk(value))
+    nodes = list(walk(value))
     called = {id(node.func) for node in nodes if isinstance(node, ast.Call)}
     parted = {
         id(node.value) for node in nodes if isinstance(node, ast.Attribute) and id(node) not in called
@@ -189,7 +190,7 @@ def _constructed_together(cls: ast.ClassDef) -> dict[str, object]:
         return {}
     instance = init.args.args[0].arg
     assignments = [found for node in own_nodes(init) if (found := _assigned(node))]
-    local = {arg.arg for arg in ast.walk(init.args) if isinstance(arg, ast.arg)} - {instance}
+    local = {arg.arg for arg in walk(init.args) if isinstance(arg, ast.arg)} - {instance}
     local |= {
         target.id
         for targets, _value in assignments
