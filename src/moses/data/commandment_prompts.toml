@@ -271,7 +271,7 @@ meaningful.\n"""
 target_shape = "Handlers log, recover, or re-raise with context.\n"
 violation_shape = "`except ...: pass` (or a bare `...`) with no handling.\n"
 anti_patterns = [
-    { "Broad `except Exception" = "pass` around large blocks." },
+    "Broad `except Exception: pass` around large blocks.",
 ]
 interactions = """\
 Relates to #6 (define errors away) — prefer designs that avoid the throw.\n"""
