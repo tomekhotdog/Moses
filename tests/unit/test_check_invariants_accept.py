@@ -1,4 +1,8 @@
-"""The Iteration acceptance rule and measured-set ledger invariant."""
+"""The Iteration acceptance rule and measured-set ledger invariant.
+
+The Loop reads the strict Score: Suppressions raise ``score``, and an agent
+that could raise the Loop's Score by writing ``# moses: ignore[CNN]`` would
+be rewarded for hiding Violations rather than removing them."""
 
 from __future__ import annotations
 
@@ -15,11 +19,14 @@ from moses.loop_template.check_invariants import (
 )
 
 
-def _verdict(score, viol_by_rule):
-    """A schema-2 Verdict, as far as the Loop reads it."""
+def _verdict(score, viol_by_rule, *, score_with_suppressions=None, suppressed=0):
+    """A schema-2 Verdict, as far as the Loop reads it: ``score`` is the
+    strict Score, the one the Loop compares."""
     return {
         "schema_version": 2,
-        "score": score,
+        "score": score if score_with_suppressions is None else score_with_suppressions,
+        "strict_score": score,
+        "suppressions": {"errors": [], "stale": [], "count": suppressed},
         "commandments": [
             {"number": n, "status": "measured", "violation_count": v}
             for n, v in viol_by_rule.items()
@@ -48,6 +55,40 @@ def test_reject_on_score_drop():
 def test_reject_on_violation_rise():
     ok, _ = accept_decision(_verdict(50.0, {3: 0}), _verdict(50.0, {3: 2}))
     assert not ok
+
+
+def test_the_loop_compares_strict_scores():
+    # A Score raised by suppressing while the strict Score fell is a drop.
+    before = _verdict(50.0, {3: 1})
+    after = _verdict(49.0, {3: 1}, score_with_suppressions=60.0, suppressed=1)
+    ok, reason = accept_decision(before, after)
+    assert not ok and "49.0" in reason
+
+
+def test_an_iteration_that_only_adds_a_suppression_is_not_accepted(tmp_path):
+    # The gaming move, on real Verdicts: excuse a Violation instead of fixing
+    # it. The Score rises; the strict Score and the violation count do not,
+    # and the Iteration is rejected for suppressing.
+    from moses.engine import run
+
+    def judged(source: str) -> dict:
+        (tmp_path / "a.py").write_text(source, encoding="utf-8")
+        return json.loads(json.dumps(run(tmp_path).to_dict()))
+
+    honest = "def price(amount):\n    return amount * 1.17 + 42\n"
+    before = judged(honest)
+    after = judged(honest.replace("+ 42", "+ 42  # moses: ignore[C25]"))
+    assert after["score"] > before["score"]  # what the move would buy
+    assert after["strict_score"] == before["strict_score"]
+    assert measured_violations_of(after) == measured_violations_of(before)
+    ok, reason = accept_decision(before, after)
+    assert not ok and "suppress" in reason
+
+
+def test_removing_a_suppression_is_not_held_against_an_iteration():
+    before = _verdict(50.0, {3: 1}, score_with_suppressions=55.0, suppressed=1)
+    after = _verdict(52.0, {3: 0})
+    assert accept_decision(before, after) == (True, "")
 
 
 def test_reject_when_nothing_is_measured():

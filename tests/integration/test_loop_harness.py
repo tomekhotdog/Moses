@@ -120,6 +120,60 @@ def test_reject_path_reverts_and_records_nothing(inited_repo, tmp_path, monkeypa
     assert _git_out(["status", "--porcelain"], inited_repo) == ""  # revert ran
 
 
+def _repo_with_a_magic_number(tmp_path: Path, line: str) -> Path:
+    repo = tmp_path / "proj"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "m.py").write_text(f"def price(amount):\n{line}\n", encoding="utf-8")
+    for args in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"],
+                 ["add", "-A"], ["commit", "-qm", "init"]):
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    return repo
+
+
+def test_an_iteration_that_only_adds_a_suppression_is_reverted(tmp_path, monkeypatch):
+    # The Loop's gaming test: a fake engine excuses the magic number instead
+    # of naming it. The Score would rise; the Loop reads the strict Score and
+    # refuses an Iteration that suppresses, so nothing is committed or recorded.
+    repo = _repo_with_a_magic_number(tmp_path, "    return amount * 1.17 + 42")
+    loop_init(target=repo, target_path="src/", in_place=True)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    fake = bindir / "claude"
+    fake.write_text(
+        "#!/usr/bin/env bash\n"
+        "printf 'def price(amount):\\n    return amount * 1.17 + 42  # moses: ignore[C25]\\n'"
+        " > \"${MOSES_WORKTREE}/src/m.py\"\n",
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    head_before = _git_out(["rev-parse", "HEAD"], repo).strip()
+
+    code = loop_run(worktree=repo, engine="claude", max_iterations=1, max_hours=0.0, cooldown=0)
+
+    log = (repo / ".moses" / "loop.log").read_text(encoding="utf-8")
+    assert code == 0, log
+    assert "REJECT" in log and "suppress" in log, log
+    campaign = json.loads((repo / ".moses" / "campaign.json").read_text())
+    assert campaign["iterations"] == []
+    assert _git_out(["rev-parse", "HEAD"], repo).strip() == head_before
+    assert "moses: ignore" not in (repo / "src" / "m.py").read_text(encoding="utf-8")
+
+
+def test_the_baseline_is_the_strict_score(tmp_path):
+    # A Suppression already in the tree does not lift the Score the Loop
+    # starts from: the campaign, its status and its dashboard read the
+    # strict Score throughout.
+    from moses.engine import run
+
+    repo = _repo_with_a_magic_number(tmp_path, "    return amount * 1.17 + 42  # moses: ignore[C25]")
+    verdict = run(repo / "src")
+    assert verdict.strict_score < verdict.score
+    loop_init(target=repo, target_path="src/", in_place=True)
+    baseline = json.loads((repo / ".moses" / "campaign.json").read_text())["baseline"]
+    assert baseline["score"] == round(verdict.strict_score, 2)
+
+
 def test_harness_runs_without_moses_on_path(inited_repo, monkeypatch):
     # A work laptop may have neither `moses` nor a suitable `python3` on PATH.
     # The harness must judge with the interpreter that is running Moses.

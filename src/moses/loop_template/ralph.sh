@@ -105,8 +105,17 @@ judge_into() {
   "${MOSES_PYTHON}" -P -m moses judge "${TARGET_PATH}" --json "$1" --quiet || true
 }
 
-score_of()  { "${MOSES_PYTHON}" -P -c 'import json,sys; print(json.load(open(sys.argv[1]))["score"])' "$1"; }
-grade_of()  { "${MOSES_PYTHON}" -P -c 'import json,sys; print(json.load(open(sys.argv[1]))["grade"])' "$1"; }
+# The Loop's score is the strict Score: suppressed Violations count, so writing
+# `# moses: ignore[CNN]` cannot raise it. The grade is the strict Score's.
+score_of()  { "${MOSES_PYTHON}" -P -c 'import json,sys; print(json.load(open(sys.argv[1]))["strict_score"])' "$1"; }
+grade_of()  {
+  "${MOSES_PYTHON}" -P - "$1" <<'PY'
+import json, sys
+from moses.models import grade_for
+score = json.load(open(sys.argv[1]))["strict_score"]
+print("?" if score is None else grade_for(score))
+PY
+}
 viol_of()   {
   "${MOSES_PYTHON}" -P - "$1" <<'PY'
 import json, sys
@@ -187,9 +196,10 @@ while [ "${iteration}" -lt "${MAX_ITERATIONS}" ]; do
   after_viol="$(viol_of "${AFTER}")"
 
   regressed="false"
-  # Acceptance: score must not drop, violations must not rise, and the set of
-  # measured commandments must not shrink. On reject the reason lands in the
-  # log via the accept command's stderr.
+  # Acceptance: the strict score must not drop, violations must not rise, no
+  # more of them may be suppressed, and the set of measured commandments must
+  # not shrink. On reject the reason lands in the log via the accept
+  # command's stderr.
   if "${MOSES_PYTHON}" "${CHECKER}" accept --before "${VERDICT}" --after "${AFTER}" >>"${LOG}" 2>&1; then
     log "improved: score ${before_score} -> ${after_score}, violations ${before_viol} -> ${after_viol}"
   else

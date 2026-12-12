@@ -30,6 +30,7 @@ from pathlib import Path
 
 from .config import Config, ConfigError
 from .engine import run as engine_run
+from .models import grade_for
 
 TEMPLATE_PACKAGE = "moses.loop_template"
 TEMPLATE_FILES = ("prompt.md", "ralph.sh", "check_invariants.py")
@@ -110,7 +111,9 @@ def _exclude_state_dir(worktree: Path, state_dir_name: str) -> None:
 
 
 def _score_of(target: Path, target_path: str, deep: bool = False) -> dict:
-    """Return a small Verdict snapshot for the audit trail."""
+    """Return a small Verdict snapshot for the audit trail. Its ``score`` and
+    ``grade`` are the strict Score's, as everywhere in the Loop: a
+    Suppression must not lift the Score a campaign starts from."""
     judged = target / target_path if target_path else target
     if not judged.exists():
         judged = target
@@ -121,8 +124,8 @@ def _score_of(target: Path, target_path: str, deep: bool = False) -> dict:
     verdict = engine_run(judged, config.with_overrides(deep=deep))
     measured = [c for c in verdict.commandments if c["status"] == "measured"]
     return {
-        "score": None if verdict.score is None else round(verdict.score, 2),
-        "grade": verdict.grade,
+        "score": None if verdict.strict_score is None else round(verdict.strict_score, 2),
+        "grade": None if verdict.strict_score is None else grade_for(verdict.strict_score),
         "violations": sum(c["violation_count"] for c in measured),
         "commandments": {str(c["number"]): c["score"] for c in measured},
         "commit": _head_commit(target),

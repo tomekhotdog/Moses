@@ -6,9 +6,10 @@ Three sub-commands:
   record    Append one iteration record and update ``best``. Used by ralph.sh
             after a verified, committed improvement.
 
-  accept    Decide whether an iteration's change is an improvement: the score
-            must not drop, violations must not rise, and the set of measured
-            commandments must not shrink. Used by ralph.sh before committing.
+  accept    Decide whether an iteration's change is an improvement: the strict
+            score must not drop, violations must not rise, no more Violations
+            may be suppressed, and the set of measured commandments must not
+            shrink. Used by ralph.sh before committing.
 
   validate  Check the whole audit trail for internal consistency and against the
             actual git history. Exits non-zero if any invariant is violated.
@@ -28,6 +29,11 @@ Invariants enforced by ``validate``:
 
 The recorder is deliberately the only writer of campaign.json during a run, so
 the file stays a trustworthy, append-only ledger.
+
+Every score in the Loop (the baseline, ``score_before``/``score_after``,
+``best``) is the Verdict's ``strict_score``, which counts suppressed
+Violations: a ``# moses: ignore[CNN]`` raises ``score`` without changing the
+code, and the Loop must never pay an agent for writing one.
 """
 
 from __future__ import annotations
@@ -69,18 +75,27 @@ def measured_violations_of(verdict: dict) -> int:
     )
 
 
+def suppressed_of(verdict: dict) -> int:
+    """How many Violations ``verdict`` counts as suppressed."""
+    return int((verdict.get("suppressions") or {}).get("count", 0))
+
+
 def accept_decision(before: dict, after: dict) -> tuple[bool, str]:
-    """The Iteration acceptance rule. All three must hold: the Score must not
-    drop, violations must not rise, and the set of measured Commandments must
-    not shrink (dropping a rule from the denominator is the cheapest way to
-    fake an improvement)."""
-    if before.get("score") is None or after.get("score") is None:
+    """The Iteration acceptance rule. All must hold: the strict Score must not
+    drop, violations must not rise, no more Violations may be suppressed
+    (excusing a Violation is not removing it), and the set of measured
+    Commandments must not shrink (dropping a rule from the denominator is the
+    cheapest way to fake an improvement)."""
+    if before.get("strict_score") is None or after.get("strict_score") is None:
         return False, "nothing measured: there is no Score to compare"
-    if float(after["score"]) < float(before["score"]):
-        return False, f"score dropped {before['score']} -> {after['score']}"
+    if float(after["strict_score"]) < float(before["strict_score"]):
+        return False, f"strict score dropped {before['strict_score']} -> {after['strict_score']}"
     vb, va = measured_violations_of(before), measured_violations_of(after)
     if va > vb:
         return False, f"violations rose {vb} -> {va}"
+    sb, sa = suppressed_of(before), suppressed_of(after)
+    if sa > sb:
+        return False, f"suppressed violations rose {sb} -> {sa}: fix a Violation, do not suppress it"
     missing = set(measured_rules_of(before)) - set(measured_rules_of(after))
     if missing:
         return False, f"measured set shrank: lost rules {sorted(missing)}"
