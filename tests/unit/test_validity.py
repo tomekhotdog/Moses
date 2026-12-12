@@ -5,14 +5,17 @@ from __future__ import annotations
 
 import ast
 import json
+import math
 import re
 
 import pytest
 
+from evals.validity import __main__ as validity_main
 from evals.validity import checks
 from evals.validity.checks import (
     CheckResult,
     beats_size,
+    convergent,
     helper_split,
     idioms,
     injection,
@@ -21,6 +24,7 @@ from evals.validity.checks import (
     render_report,
     run_checks,
     sign_test,
+    spearman,
     spread,
     tier_pairs,
     without_comments,
@@ -199,27 +203,62 @@ def test_a_check_that_raises_is_a_failure_and_the_rest_still_report():
     assert reported.passed is True
 
 
-def test_spread_names_a_tablet_that_does_not_tell_repositories_apart(tmp_path):
-    # A Tablet flagged at 80-85% everywhere says more about its Budgets than
-    # about the code; so does a Commandment that fires in every repository.
-    metrics = [
+def _metrics(tmp_path, tablets, statements=1000, commandments=None):
+    """metrics.json of one repository per row of ``tablets`` (name -> share)."""
+    entries = [
         {
-            "name": "a",
-            "tablets": {"Complexity": 0.80, "Tests": 0.1},
-            "commandments": {"11": 0.2, "12": 0.0},
-        },
-        {
-            "name": "b",
-            "tablets": {"Complexity": 0.85, "Tests": 0.6},
-            "commandments": {"11": 0.4, "12": 0.3},
-        },
+            "name": f"r{index:02d}",
+            "sha": f"{index:040d}",
+            "statements": statements,
+            "tablets": shares,
+            "commandments": commandments or {"11": 0.1},
+        }
+        for index, shares in enumerate(tablets)
     ]
     path = tmp_path / "metrics.json"
-    path.write_text(json.dumps(metrics), encoding="utf-8")
-    result = spread(path)
-    assert result.passed is None  # two repositories are too few to gate on
-    assert "range under 0.20: Complexity;" in result.summary
-    assert "5–95% of repositories: #11" in result.summary
+    path.write_text(json.dumps(entries), encoding="utf-8")
+    return path
+
+
+def test_spread_fails_a_tablet_whose_middle_repositories_are_a_few_violations_apart(tmp_path):
+    # A Tablet's score is a repository's rank among the Benchmark's shares.
+    # When the q1 and q3 repositories differ by a handful of statements, a
+    # few Violations carry a repository across half the Benchmark.
+    shares = [index / 1000 for index in range(20)]  # q1-q3 width 0.0095: 9.5 of 1000 statements
+    result = spread(_metrics(tmp_path, [{"Hygiene": s, "Tests": 10 * s} for s in shares]))
+    assert result.passed is False
+    assert "under 20 statements: Hygiene;" in result.summary
+    assert any(row[0] == "Hygiene" and "9.5 statements" in row[2] for row in result.rows)
+
+
+def test_spread_passes_when_the_middle_repositories_are_many_violations_apart(tmp_path):
+    shares = [index / 100 for index in range(20)]  # width 0.095: 95 of 1000 statements
+    # A Commandment firing in every repository is a common smell, not a defect.
+    assert spread(_metrics(tmp_path, [{"Hygiene": s} for s in shares])).passed is True
+
+
+def test_spread_reads_the_width_in_statements_of_a_median_sized_repository(tmp_path):
+    # The same shares are 10x as many Violations apart in 10x the code.
+    shares = [index / 1000 for index in range(20)]
+    result = spread(_metrics(tmp_path, [{"Hygiene": s} for s in shares], statements=10_000))
+    assert result.passed is True
+
+
+def test_spread_reports_a_commandment_s_shares_and_where_it_fires(tmp_path):
+    path = _metrics(tmp_path, [{"Hygiene": index / 100} for index in range(20)], commandments={"7": 0.0, "34": 0.2})
+    rows = {row[0]: row for row in spread(path).rows}
+    assert rows["#7"][1:] == ("fires in 0 of 20", "FlaggedShare min 0.000, median 0.000, max 0.000")
+    assert rows["#34"][1] == "fires in 20 of 20"
+
+
+def test_spread_cannot_decide_on_a_few_repositories_or_without_their_size(tmp_path):
+    assert spread(_metrics(tmp_path, [{"Hygiene": 0.0}, {"Hygiene": 0.5}])).passed is None
+    unsized = _metrics(tmp_path, [{"Hygiene": index / 100} for index in range(20)])
+    entries = json.loads(unsized.read_text(encoding="utf-8"))
+    del entries[3]["statements"]
+    unsized.write_text(json.dumps(entries), encoding="utf-8")
+    result = spread(unsized)
+    assert result.passed is False and "statements" in result.summary
     assert spread(tmp_path / "missing.json").summary == "no Benchmark metrics yet"
 
 
@@ -361,3 +400,125 @@ def test_idioms_fails_and_names_a_flagged_fixture(tmp_path):
 
 def test_idioms_does_not_pass_on_nothing(tmp_path):
     assert idioms(tmp_path).passed is False
+
+
+def test_spearman_is_the_correlation_of_ranks_with_ties_sharing_their_average():
+    assert spearman([1, 2, 3, 4], [10, 40, 90, 160]) == pytest.approx(1.0)  # any increasing relation
+    assert spearman([1, 2, 3, 4], [4, 3, 2, 1]) == pytest.approx(-1.0)
+    # ranks 1.5, 1.5, 3, 5, 5, 5: giving ties the first or last rank would not
+    assert spearman([1, 1, 2, 3, 3, 3], [1, 2, 3, 4, 5, 6]) == pytest.approx(math.sqrt(6 / 7))
+    assert spearman([1, 1, 1], [1, 2, 3]) is None  # a constant orders nothing
+
+
+def _scb(tmp_path, metrics_path, erosion, clones, failures=None):
+    """scb.json read on the same commits as ``metrics_path``."""
+    entries = json.loads(metrics_path.read_text(encoding="utf-8"))
+    table = {
+        "tool": "scb-check==0.2.0",
+        "repositories": {
+            entry["name"]: {
+                "sha": entry["sha"],
+                "path": "pkg",
+                "erosion": e,
+                "cog_erosion": e,
+                "clone_loc": c,
+                "total_loc": 1000,
+            }
+            for entry, e, c in zip(entries, erosion, clones)
+        },
+        "failures": failures or {},
+    }
+    path = tmp_path / "scb.json"
+    path.write_text(json.dumps(table), encoding="utf-8")
+    return path
+
+
+TWENTY = [index / 20 for index in range(20)]
+
+
+def _benchmark(tmp_path, count=20):
+    return _metrics(
+        tmp_path, [{"Complexity": share, "Duplication": share / 10} for share in TWENTY[:count]]
+    )
+
+
+def test_convergent_passes_when_scb_check_orders_the_benchmark_as_moses_does(tmp_path):
+    metrics = _benchmark(tmp_path)
+    erosion = [0.2 + share**2 for share in TWENTY]  # same order, another scale
+    clones = [int(300 * share) for share in TWENTY]
+    result = convergent(metrics, _scb(tmp_path, metrics, erosion, clones))
+    assert result.passed is True, result.summary
+    assert "Complexity vs erosion 1.00" in result.summary
+
+
+def test_convergent_fails_when_scb_check_disagrees_on_either_tablet(tmp_path):
+    metrics = _benchmark(tmp_path)
+    clones = [int(300 * share) for share in TWENTY]
+    reversed_erosion = [1 - share for share in TWENTY]
+    result = convergent(metrics, _scb(tmp_path, metrics, reversed_erosion, clones))
+    assert result.passed is False and "Complexity vs erosion -1.00" in result.summary
+    shuffled = [int(300 * share) for share in TWENTY[::2] + TWENTY[1::2]]
+    result = convergent(metrics, _scb(tmp_path, metrics, TWENTY, shuffled))
+    assert result.passed is False and "Duplication vs clone ratio 0.5" in result.summary
+
+
+def test_convergent_compares_only_readings_of_the_judged_commit_and_names_the_rest(tmp_path):
+    metrics = _benchmark(tmp_path)
+    scb_path = _scb(tmp_path, metrics, TWENTY, [int(300 * share) for share in TWENTY], {"gone": "exit 2: boom"})
+    table = json.loads(scb_path.read_text(encoding="utf-8"))
+    table["repositories"]["r05"]["sha"] = "f" * 40  # read on another commit
+    scb_path.write_text(json.dumps(table), encoding="utf-8")
+    result = convergent(metrics, scb_path)
+    assert result.passed is None  # 19 repositories: too few to decide
+    assert "19 repositories" in result.summary
+    assert "gone (exit 2: boom)" in result.summary and "r05 (read on another commit)" in result.summary
+
+
+def test_convergent_cannot_decide_without_readings(tmp_path):
+    result = convergent(_benchmark(tmp_path), tmp_path / "missing.json")
+    assert result.passed is None and "evals.benchmark.scb" in result.summary
+
+
+def test_convergent_names_the_repositories_it_disagrees_on_most(tmp_path):
+    metrics = _benchmark(tmp_path)
+    erosion = list(TWENTY)
+    erosion[0], erosion[19] = erosion[19], erosion[0]  # r00 and r19 swapped
+    result = convergent(metrics, _scb(tmp_path, metrics, erosion, [int(300 * s) for s in TWENTY]))
+    (row,) = [row for row in result.rows if row[0] == "Complexity vs erosion"]
+    assert row[3].startswith("largest rank gaps (Moses vs scb-check): r00 (0.000 vs 0.950), r19 (0.950 vs 0.000)")
+
+
+def _main_with(monkeypatch, tmp_path, results_by_check, gated):
+    checks_ = [
+        (lambda result=result: result) for result in results_by_check
+    ]
+    monkeypatch.setattr(checks, "ALL_CHECKS", tuple(checks_))
+    monkeypatch.setattr(checks, "GATED", tuple(checks_[index] for index in gated))
+    monkeypatch.setattr(validity_main, "REPORT", tmp_path / "report.md")
+
+
+def test_the_gate_fails_when_a_gated_criterion_does_not_pass(monkeypatch, tmp_path):
+    results = [CheckResult("Kept", True, "ok"), CheckResult("Broken", False, "no")]
+    _main_with(monkeypatch, tmp_path, results, gated=[0, 1])
+    assert validity_main.main(["--gate"]) == 1
+    assert validity_main.main([]) == 0  # without --gate the suite only reports
+
+
+def test_the_gate_ignores_a_criterion_it_does_not_hold(monkeypatch, tmp_path):
+    results = [CheckResult("Kept", True, "ok"), CheckResult("Undecided", False, "p = 0.25")]
+    _main_with(monkeypatch, tmp_path, results, gated=[0])
+    assert validity_main.main(["--gate"]) == 0
+    assert "gated: Kept" in (tmp_path / "report.md").read_text(encoding="utf-8")
+
+
+def test_a_gated_criterion_that_cannot_decide_or_crashes_fails_the_gate(monkeypatch, tmp_path):
+    # A gate that lets through what it could not check guards nothing.
+    _main_with(monkeypatch, tmp_path, [CheckResult("Spread", None, "no metrics")], gated=[0])
+    assert validity_main.main(["--gate"]) == 1
+
+    def broken():
+        raise OSError("gone")
+
+    monkeypatch.setattr(checks, "ALL_CHECKS", (broken,))
+    monkeypatch.setattr(checks, "GATED", (broken,))
+    assert validity_main.main(["--gate"]) == 1

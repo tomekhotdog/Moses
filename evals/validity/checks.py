@@ -7,9 +7,10 @@ import ast
 import io
 import json
 import math
+import statistics
 import tempfile
 import tokenize
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable
 
@@ -20,6 +21,8 @@ from moses.tablets import tablet_of
 HERE = Path(__file__).parent
 CORPUS = HERE.parent / "corpus"
 BENCHMARK_METRICS = HERE.parent / "benchmark" / "metrics.json"
+# scb-check's readings of the Benchmark (python -m evals.benchmark.scb).
+SCB_READINGS = HERE.parent / "benchmark" / "scb.json"
 HELPER_SPLIT = HERE / "fixtures" / "helper_split"
 # Moses' own source: real modules, with functions large enough to sit near a
 # Budget, which the short corpus solutions never are.
@@ -40,17 +43,22 @@ INJECTIONS = {
 }
 MAX_SIDE_EFFECT = 1.0  # points another Tablet's score may move
 TOLERANCE = 0.01
-MIN_REPOSITORIES_TO_GATE_SPREAD = 20
-# Narrower than this across the Benchmark: the Tablet tells repositories apart poorly.
-MIN_TABLET_RANGE = 0.20
+# Fewer repositories than this decide nothing about the Benchmark.
+MIN_REPOSITORIES = 20
+# The q1 and q3 repositories of a Tablet must be at least this many flagged
+# statements apart in a median-sized repository: not one or two Violations.
+MIN_SPREAD_STATEMENTS = 20
+# Spearman with scb-check's matching measure at least this.
+MIN_AGREEMENT = 0.6
 
 
 @dataclass(frozen=True)
 class CheckResult:
     name: str
-    passed: bool | None  # None: reported, not gated
+    passed: bool | None  # None: the data cannot decide it (REPORTED)
     summary: str
     rows: list[tuple[str, ...]] = field(default_factory=list)
+    gated: bool = False  # set by run_checks: a gated criterion that does not pass fails --gate
 
     @property
     def status(self) -> str:
@@ -258,42 +266,177 @@ def reformat_invariance(corpus: Path = CORPUS) -> CheckResult:
     )
 
 
-def spread(metrics_file: Path = BENCHMARK_METRICS) -> CheckResult:
-    """A Commandment that fires almost nowhere or almost everywhere carries no
-    information, and neither does a Tablet whose FlaggedShare is nearly the
-    same in every repository. Gated once the Benchmark is large enough."""
+def _quartiles(values: list[float]) -> tuple[float, float]:
+    if len(values) < 2:
+        return values[0], values[0]
+    q1, _median, q3 = statistics.quantiles(values, n=4, method="inclusive")
+    return q1, q3
+
+
+def _read_metrics(metrics_file: Path) -> list[dict] | None:
     if not metrics_file.exists():
+        return None
+    return json.loads(metrics_file.read_text(encoding="utf-8"))
+
+
+def spread(metrics_file: Path = BENCHMARK_METRICS) -> CheckResult:
+    """A Tablet's score is a repository's rank among the Benchmark's shares,
+    so across the Benchmark its scores spread whatever the shares are. What
+    can fail is resolution: when the q1 and q3 repositories' shares differ by
+    a few statements of a median-sized repository, a few Violations carry a
+    repository across half the Benchmark, and its score is noise. Each
+    Tablet's q1–q3 FlaggedShare width, in statements of the median
+    repository, must reach ``MIN_SPREAD_STATEMENTS``. Complexity shares
+    FunctionMass, not statements; its width is read in statements alike.
+    Commandments are reported: one firing in every repository is a common
+    smell, not a defect. Gated once the Benchmark is large enough."""
+    metrics = _read_metrics(metrics_file)
+    if metrics is None:
         return CheckResult("Spread", None, "no Benchmark metrics yet")
-    metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
-    rows, outside, narrow = [], [], []
+    sizes = [entry["statements"] for entry in metrics if "statements" in entry]
+    if len(sizes) < len(metrics):
+        return CheckResult(
+            "Spread",
+            False,
+            f"{len(metrics) - len(sizes)} repositories without their source statements in "
+            f"{metrics_file.name}: rebuild it with python -m evals.benchmark.build",
+        )
+    median, smallest = statistics.median(sizes), min(sizes)
+    rows, narrow = [], []
     for name in sorted({name for entry in metrics for name in entry["tablets"]}):
-        shares = [entry["tablets"][name] for entry in metrics if name in entry["tablets"]]
-        low, high = min(shares), max(shares)
-        rows.append((name, f"FlaggedShare {low:.3f} to {high:.3f}", f"range {high - low:.3f}"))
-        if high - low < MIN_TABLET_RANGE:
+        q1, q3 = _quartiles([entry["tablets"][name] for entry in metrics if name in entry["tablets"]])
+        width = q3 - q1
+        rows.append(
+            (
+                name,
+                f"FlaggedShare q1 {q1:.4f} to q3 {q3:.4f}",
+                f"{width * median:.1f} statements at the median size ({median:,.0f}), "
+                f"{width * smallest:.1f} at the smallest ({smallest:,})",
+            )
+        )
+        if width * median < MIN_SPREAD_STATEMENTS:
             narrow.append(name)
     for number in sorted({n for entry in metrics for n in entry["commandments"]}, key=int):
-        shares = [
-            entry["commandments"][number] for entry in metrics if number in entry["commandments"]
-        ]
+        shares = [entry["commandments"][number] for entry in metrics if number in entry["commandments"]]
         firing = sum(1 for share in shares if share > 0)
         rows.append(
             (
                 f"#{number}",
                 f"fires in {firing} of {len(shares)}",
-                f"FlaggedShare {min(shares):.3f} to {max(shares):.3f}",
+                f"FlaggedShare min {min(shares):.3f}, median {statistics.median(shares):.3f}, "
+                f"max {max(shares):.3f}",
             )
         )
-        if not 0.05 <= firing / len(shares) <= 0.95:
-            outside.append(f"#{number}")
-    gated = len(metrics) >= MIN_REPOSITORIES_TO_GATE_SPREAD
-    caveat = "" if gated else f" (under {MIN_REPOSITORIES_TO_GATE_SPREAD}: indicative only)"
+    gated = len(metrics) >= MIN_REPOSITORIES
+    caveat = "" if gated else f" (under {MIN_REPOSITORIES}: indicative only)"
     summary = (
-        f"{len(metrics)} repositories{caveat}; Tablets with a FlaggedShare range under "
-        f"{MIN_TABLET_RANGE:.2f}: {', '.join(narrow) or 'none'}; "
-        f"Commandments firing outside 5–95% of repositories: {', '.join(outside) or 'none'}"
+        f"{len(metrics)} repositories{caveat}, median {median:,.0f} source statements; "
+        f"Tablets whose q1–q3 FlaggedShare width is under {MIN_SPREAD_STATEMENTS} statements: "
+        f"{', '.join(narrow) or 'none'}; Commandments reported, not gated"
     )
-    return CheckResult("Spread", not (outside or narrow) if gated else None, summary, rows=rows)
+    return CheckResult("Spread", not narrow if gated else None, summary, rows=rows)
+
+
+def _ranks(values: list[float]) -> list[float]:
+    """1-based ranks; tied values share the average of their ranks."""
+    order = sorted(range(len(values)), key=values.__getitem__)
+    ranks = [0.0] * len(values)
+    start = 0
+    while start < len(order):
+        stop = start
+        while stop + 1 < len(order) and values[order[stop + 1]] == values[order[start]]:
+            stop += 1
+        for index in order[start : stop + 1]:
+            ranks[index] = (start + stop) / 2 + 1
+        start = stop + 1
+    return ranks
+
+
+def spearman(xs: list[float], ys: list[float]) -> float | None:
+    """Spearman's rank correlation; ``None`` when either side is constant,
+    which orders nothing."""
+    rx, ry = _ranks(list(xs)), _ranks(list(ys))
+    mx, my = statistics.fmean(rx), statistics.fmean(ry)
+    dx, dy = [r - mx for r in rx], [r - my for r in ry]
+    spread_x, spread_y = sum(d * d for d in dx), sum(d * d for d in dy)
+    if not spread_x or not spread_y:
+        return None
+    return sum(a * b for a, b in zip(dx, dy)) / math.sqrt(spread_x * spread_y)
+
+
+def _clone_ratio(reading: dict) -> float | None:
+    return reading["clone_loc"] / reading["total_loc"] if reading["total_loc"] else None
+
+
+# (Moses' Tablet, scb-check's measure, how to read it, gated)
+CONVERGENCES = (
+    ("Complexity", "erosion", lambda reading: reading["erosion"], True),
+    ("Duplication", "clone ratio", _clone_ratio, True),
+    ("Complexity", "cog_erosion", lambda reading: reading["cog_erosion"], False),
+)
+
+
+def _largest_rank_gaps(names: list[str], xs: list[float], ys: list[float], count: int = 5) -> str:
+    rx, ry = _ranks(xs), _ranks(ys)
+    gaps = sorted(range(len(names)), key=lambda i: (-abs(rx[i] - ry[i]), names[i]))[:count]
+    listed = ", ".join(f"{names[i]} ({xs[i]:.3f} vs {ys[i]:.3f})" for i in gaps)
+    return f"largest rank gaps (Moses vs scb-check): {listed}"
+
+
+def convergent(metrics_file: Path = BENCHMARK_METRICS, scb_file: Path = SCB_READINGS) -> CheckResult:
+    """Moses' Complexity and Duplication must order the Benchmark as an
+    independent tool does: SlopCodeBench's ``scb-check``, whose erosion is
+    the mass share of high-complexity functions and whose clone ratio is
+    cloned lines over lines. Spearman of at least ``MIN_AGREEMENT`` each;
+    cognitive erosion against Complexity is shown for information. Only
+    readings of the commit Moses judged are compared."""
+    metrics = _read_metrics(metrics_file)
+    if metrics is None or not scb_file.exists():
+        return CheckResult(
+            "Convergent", None, "no Benchmark metrics or scb-check readings: run python -m evals.benchmark.scb"
+        )
+    table = json.loads(scb_file.read_text(encoding="utf-8"))
+    readings = table["repositories"]
+    left_out = [f"{name} ({error})" for name, error in table.get("failures", {}).items()]
+    paired = []
+    for entry in metrics:
+        reading = readings.get(entry["name"])
+        if reading is None:
+            if entry["name"] not in table.get("failures", {}):
+                left_out.append(f"{entry['name']} (not read)")
+        elif reading["sha"] != entry["sha"]:
+            left_out.append(f"{entry['name']} (read on another commit)")
+        else:
+            paired.append((entry, reading))
+    rows, readings_of, failing = [], [], []
+    for tablet, measure, read, gated in CONVERGENCES:
+        pairs = [
+            (entry["name"], entry["tablets"][tablet], read(reading))
+            for entry, reading in paired
+            if tablet in entry["tablets"] and read(reading) is not None
+        ]
+        names, xs, ys = [p[0] for p in pairs], [p[1] for p in pairs], [p[2] for p in pairs]
+        rho = spearman(xs, ys) if len(pairs) > 1 else None
+        shown = "undefined" if rho is None else f"{rho:.2f}"
+        readings_of.append(f"{tablet} vs {measure} {shown}" + ("" if gated else " (reported)"))
+        if gated and (rho is None or rho < MIN_AGREEMENT):
+            failing.append(f"{tablet} vs {measure}")
+        rows.append(
+            (
+                f"{tablet} vs {measure}",
+                f"Spearman {shown} over {len(pairs)}",
+                f"at least {MIN_AGREEMENT}" if gated else "reported",
+                _largest_rank_gaps(names, xs, ys),
+            )
+        )
+    decided = len(paired) >= MIN_REPOSITORIES
+    caveat = "" if decided else f" (under {MIN_REPOSITORIES}: indicative only)"
+    summary = (
+        f"Spearman over {len(paired)} repositories{caveat} against {table.get('tool', 'scb-check')}: "
+        f"{', '.join(readings_of)}; criterion at least {MIN_AGREEMENT}"
+        + (f"; not compared: {', '.join(left_out)}" if left_out else "")
+    )
+    return CheckResult("Convergent", not failing if decided else None, summary, rows=rows)
 
 
 def _scores(source: str, test: str) -> dict[str, float]:
@@ -375,7 +518,10 @@ def idioms(fixtures: Path = IDIOMS) -> CheckResult:
     return CheckResult("Idioms", not flagged, summary, rows=rows)
 
 
-ALL_CHECKS = (beats_size, helper_split, reformat_invariance, injection, idioms, spread)
+ALL_CHECKS = (beats_size, helper_split, reformat_invariance, injection, idioms, spread, convergent)
+# The criteria --gate holds: each passes on the full Benchmark. Beats size is
+# not among them: on the corpus it cannot yet tell the Score from size.
+GATED = (helper_split, reformat_invariance, injection, idioms, spread, convergent)
 
 
 def _table_row(cells: Iterable[str]) -> str:
@@ -392,10 +538,18 @@ def run_checks(checks=None) -> list[CheckResult]:
     results = []
     for check in checks or ALL_CHECKS:
         try:
-            results.append(check())
+            result = check()
         except Exception as error:  # noqa: BLE001 - whatever it is, report it
-            results.append(crashed(check, error))
+            result = crashed(check, error)
+        results.append(replace(result, gated=check in GATED))
     return results
+
+
+def gate_failures(results: list[CheckResult]) -> list[CheckResult]:
+    """The gated criteria that did not pass. One that could not decide
+    fails too: a gate that lets through what it could not check guards
+    nothing."""
+    return [r for r in results if r.gated and r.passed is not True]
 
 
 def render_report(results: list[CheckResult]) -> str:
@@ -404,6 +558,9 @@ def render_report(results: list[CheckResult]) -> str:
         "",
         "Generated by `python -m evals.validity`. PASS and FAIL are criteria the data",
         "can decide; REPORTED ones cannot be decided yet and are shown for the record.",
+        "`python -m evals.validity --gate` fails unless every gated criterion passes; gated: "
+        + (", ".join(r.name for r in results if r.gated) or "none")
+        + ".",
         "",
         "| Criterion | Status | Summary |",
         "|---|---|---|",
