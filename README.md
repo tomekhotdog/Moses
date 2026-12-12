@@ -1,290 +1,215 @@
-# Moses — Code Quality Oracle
+# Moses — a code quality oracle for Python
 
 ![Moses](Moses.png)
 
-**Judge your Python codebase against 33 design Commandments in seven Tablets. Score 0–100, get a Grade A–F, and run autonomous improvements via the RALPH loop — watched live in a terminal dashboard.**
+**Moses reads a Python repository and tells you, deterministically, how well
+it is designed: a Score from 0 to 100, a Grade, seven area scores, and every
+finding located to the file and line, measured against 80 open-source
+Python projects.**
 
-## What is Moses?
+No LLM, no network, no configuration required: the same code always gets the
+same Verdict. Use it to audit an unfamiliar codebase, to gate a pull request
+on "no new design problems", or to give a coding agent an impartial judge.
 
-A static code quality oracle that reads a Python source tree and judges it against design principles distilled from Ousterhout (*A Philosophy of Software Design*), Martin (*Clean Code*), McConnell (*Code Complete*), and the Gang of Four. It produces:
+## What it judges
 
-- **Score** (0–100) and **Grade** (A–F)
-- Seven **Tablet** scores, each with the share of code its Commandments flag
-- Every **Violation**: Commandment, reason, file, line span, symbol
-- Ranked **Hotspots** (files weighing most in the Tablets)
-- Machine-readable **JSON** and styled **HTML** reports
-- An impartial baseline for improvement campaigns
+34 **Commandments** distilled from Ousterhout (*A Philosophy of Software
+Design*), Martin (*Clean Code*), McConnell (*Code Complete*), the Gang of
+Four, the testing canon and the SlopCodeBench catalogue of agent-written
+"slop". 33 are implemented. Each one finds located **Violations** — a
+function over its complexity Budget, a swallowed exception, a cloned block,
+an untested module — and belongs to one of seven **Tablets**:
 
-The scorer is **pure Python (stdlib `ast`)** — deterministic, no LLM, no network. An LLM only appears in the optional autonomous *loop*, where it serves as the developer making improvements. Moses stays the judge.
+| Tablet | What it looks for | Commandments |
+|---|---|---|
+| Complexity | long, deeply nested, cognitively complex functions and classes | 11, 12, 13, 14, 31 |
+| Duplication | clones, pass-through methods, layers that add nothing, commented-out code | 3, 4, 16, 17 |
+| ErrorHandling | swallowed failures, exceptions that should not exist, defensive noise | 6, 18, 32 |
+| ModuleDesign | shallow modules, coupling, import cycles, low cohesion, Demeter, needless classes | 1, 2, 8, 21, 22, 28, 29, 30 |
+| Clarity | naming, scope, mutation, magic numbers, primitive obsession, command–query separation | 5, 9, 10, 15, 23, 24, 25, 27 |
+| Hygiene | unsafe calls, dead code, comments that don't earn their place | 7, 33, 34 |
+| Tests | untested modules, tests that assert nothing, surviving mutants (`--deep`) | 20, 26 (19 planned) |
 
-## Quick Start
+[`docs/commandments.md`](docs/commandments.md) explains each rule: what it
+flags, why, and its Budget.
+
+## How the Score works
+
+For each Tablet, Moses measures the **share of your code its Commandments
+flag** — counted in statements, never lines, so formatting cannot move it —
+and places that share among the 80 **Benchmark** repositories (services,
+libraries and tools such as django, fastapi, sqlalchemy, saleor, black and
+pydantic). A Tablet score of 50 means "as good as the median Benchmark
+project"; 95 means as good as the best of them.
+
+```
+Score = mean of the seven Tablet scores        A ≥ 80 · B ≥ 65 · C ≥ 50 · D ≥ 35 · E ≥ 20 · F
+```
+
+Every threshold ("a function over 30 statements is long") is itself taken
+from the Benchmark — the 80th percentile of real code — not from taste
+alone.
+
+## Does it measure quality?
+
+Moses ships the evidence and gates on it (`python -m evals.validity --gate`):
+
+- **It agrees with an independent measure.** Across all 80 Benchmark
+  repositories, Moses' Complexity ranks correlate with
+  [SlopCodeBench](https://arxiv.org/abs/2603.24755)'s erosion score at
+  **Spearman ρ = 0.88**, and its Duplication ranks with SlopCodeBench's clone
+  ratio at **ρ = 0.75** (measured with
+  [`scb-check`](https://github.com/gabeorlanski/scb-check) 0.2.0 on exactly
+  the files Moses judges; benchmark code at
+  [SprocketLab/slop-code-bench](https://github.com/SprocketLab/slop-code-bench)).
+- **It cannot be fooled by layout.** Reformatting the code changes no
+  share; splitting a complex function into private helpers does not lower
+  its complexity; padding with blank lines or comments dilutes nothing.
+- **Each Tablet sees its own smell.** Injecting a smell (a clone, a
+  swallowed exception, a god module, …) into clean code lowers exactly the
+  right Tablet and moves no other by more than a point.
+- **Idioms are not smells.** Abstract bases, Protocols, exception
+  hierarchies, dataclasses and framework registration patterns produce no
+  module-design findings.
+- **It discriminates.** Every Tablet separates the Benchmark's better and
+  worse quartiles by far more than a handful of findings.
+
+## Install
+
+Python 3.12+.
 
 ```bash
-pip install -e .
-moses judge src/
+uv tool install git+https://github.com/tomekhotdog/Moses     # or: pipx install git+…
+moses --help
 ```
 
-Or with `uv`:
+For development: `git clone`, then `uv sync` and `uv run moses …`.
+
+## Usage
+
+### Judge a repository
 
 ```bash
-uv sync
-uv run moses judge src/
+moses judge path/to/repo                     # terminal report
+moses judge path/to/repo --html report.html  # full report: Tablets, Hotspots, every Violation
+moses judge path/to/repo --json verdict.json # the machine-readable Verdict
 ```
 
-## CLI
+The report shows the Score, the seven Tablets with their worst Commandments,
+**Hotspots** (the files that weigh most) and the worst Violations. Inside a
+git repository Moses judges the files git lists; numbered migrations,
+vendored trees and generated files are left out. You can judge a sub-path
+(`moses judge src/myservice`) and it still finds the project's tests.
 
-```
-moses judge <path> [--json out.json] [--html out.html] [--deep] [--disable N] [--config pyproject.toml]
-moses prompt <N> [<path>]           # curated brief for Commandment N (+ its Violations in <path>)
-moses loop init <repo> [--in-place] # start an improvement campaign
-moses loop run --worktree <wt>      # run autonomous improvements (headless)
-moses loop watch <repo> [--in-place] [--max-iterations N]  # launch + live TUI dashboard (detached)
-moses loop watch --worktree <wt> --attach                  # attach to a running campaign (view only)
-moses loop watch --demo                                     # dashboard against a fake campaign
-moses loop stop --worktree <wt>     # stop a detached campaign
-moses loop check --worktree <wt>    # validate campaign audit trail
-moses loop status --worktree <wt>   # progress summary
-```
+### Configure it (optional)
 
-Configuration lives in the judged repository: a `[tool.moses]` table in
-`pyproject.toml` (or a `moses.toml`), found by walking up from the judged path.
+Configuration lives in the judged repository, in `pyproject.toml` (or a
+`moses.toml`), found by walking up from the judged path:
 
 ```toml
 [tool.moses]
-tests = ["tests"]          # where the tests are; without it, a name guess
-exclude = ["scripts"]
-disable = [28]
+tests = ["tests"]              # where the tests are (default: a name guess)
+exclude = ["scripts/legacy"]   # gitignore-style globs
+disable = [28]                 # Commandments to switch off
 
 [tool.moses.rules.C11]
-statement_budget = 40      # any rule's Budget, type-checked
+statement_budget = 40          # any rule's Budget, type-checked
 ```
 
-A misspelt key is an error naming the key and the file. Inside git, only
-files git lists are judged; numbered migrations, vendored trees and generated
-files are left out (the generated ones are listed in the Verdict).
+A misspelt key or a wrong type is an error that names the key and the file.
 
-The dashboard needs the optional `tui` extra: `uv sync --extra tui` (or `pip install 'moses[tui]'`).
+### Gate a pull request
 
-Exit codes: `0` for grades A/B/C, `1` for D/E, `2` for F, or when nothing could be measured (no Score).
-
-## The Commandments and the seven Tablets
-
-33 Commandments are implemented (1–18, 20–34); #19 is planned. Every one runs
-unless disabled, except #20 (mutation testing), which runs only with `--deep`.
-Each belongs to one Tablet:
-
-| Tablet | Commandments |
-|--------|--------------|
-| Complexity | 11, 12, 13, 14, 31 |
-| Duplication | 3, 4, 16, 17 |
-| ErrorHandling | 6, 18, 32 |
-| ModuleDesign | 1, 2, 8, 21, 22, 28, 29, 30 |
-| Clarity | 5, 9, 10, 15, 23, 24, 25, 27 |
-| Hygiene | 7, 33, 34 |
-| Tests | 19 (planned), 20 (`--deep`), 26 |
-
-See [`docs/commandments.md`](docs/commandments.md) for what each flags, its reasons, Spans and Budgets. Per-rule briefs in [`docs/commandments/NN-*.md`](docs/commandments/).
-
-## The Autonomous Loop (RALPH)
-
-> **Experimental on repositories other than Moses.** The Loop accepts a change
-> on Score and Violation count alone; it does not run the project's tests.
-> It is not a read-only audit: it commits to a `moses/loop-*` branch in a
-> separate worktree (or to the current branch with `--in-place`), and leaves
-> that branch, the worktree and a `/.moses/` line in `.git/info/exclude`
-> behind. Point it at a repository root; `moses judge` is the read-only path.
-
-Run an improvement campaign:
+Save a Verdict on each side of a change and compare them:
 
 ```bash
-moses loop init my-repo
-moses loop run --worktree my-repo/.moses-loop
+moses judge . --json before.json      # on the base branch
+moses judge . --json after.json       # on the change
+moses compare before.json after.json  # exit 1 on any new Violation or a worse Tablet
 ```
 
-The harness:
-1. **Judges** the codebase and records a baseline Verdict
-2. **Hands off** to a coding engine (Claude, Codex, or none) with `prompt.md` + `verdict.json`
-3. **Verifies** the change improved the Score, didn't raise Violations, and kept every measured Commandment measured
-4. **Commits** the improvement
-5. **Records** an audit trail in `campaign.json`
+`compare` matches Violations by a **Fingerprint** that survives code moving
+up and down the file, so it reports only what the change introduced, what
+it fixed, and how each Tablet moved. It refuses to compare Verdicts made
+with a different Moses version, Benchmark, configuration or scope (`--force`
+overrides). For an absolute floor: `moses judge . --fail-under 60`.
 
-Honest, monotonic improvement only — regressions are reverted, never recorded.
+### Suppress a finding — visibly
 
-### Live dashboard
-
-`moses loop watch` launches a campaign and renders it live (Textual), in a vivid
-pastel theme. `moses loop run` remains the headless path; the dashboard is a
-read-only view over the same `campaign.json`/`loop.log`, so the two never diverge.
-
-The harness runs **detached**: quitting the dashboard (`q`) leaves the campaign
-running. Re-run `moses loop watch` (or `--attach`) to reattach, and `moses loop
-stop` to end it. Every panel is a rounded, titled card in the pastel theme: the
-in-flight iteration (phase, spinner, elapsed, target), per-rule score movement vs
-baseline, and the live log. Try it with no setup via `moses loop watch --demo` (a
-scripted 20-iteration fake campaign — no engine/auth — with full per-iteration
-diffs to explore via `↵`/`d`).
-
-```
-╭─ Campaign ─────────────────────────────────── 08:41 ╮
-│ baseline 82.3 A     best 84.9 A     iter 4/10        │
-│ Score ▁▃▄▆▇   82.3 → 84.9  (+2.6)                    │
-╰─────────────────────────────────────────────────────╯
-╭─ In flight ─────────────────────────────────────────╮
-│ Iteration 4/10  ⠋ engine   00:23   target: C14       │
-╰─────────────────────────────────────────────────────╯
-╭─ Iterations (↑↓ select · ↵/d full diff) ╮╭ Commandments ╮
-│ #  Cmd  Before After ΔViol              ││ C16 ██···  0.0│
-│ 1  C25  82.3   83.1   -6  ✓             ││ C25 ████·· 22 │
-│ 2  C16  83.1   83.1    0  revert        ││ C18 █████· 55 │
-│ 3  C18  83.1   84.0   -3  ✓  ◀ selected ││ C14 ██████ 72 │
-╰─────────────────────────────────────────╯╰──────────────╯
-╭─ Change ────────────────────────────────╮
-│ moses: C18 define errors out of existence│
-│  src/loader.py | 7 ++--                  │
-│ ↵ / d  full diff                         │
-╰─────────────────────────────────────────╯
-╭─ Log ───────────────────────────────────────────────╮
-│ 08:41:19 improved: 84.0 -> 84.9, viol 61 -> 58       │
-│ 08:41:20 committed @ 9a3f1c2                          │
-╰─────────────────────────────────────────────────────╯
-  q Quit   d Full diff   c Commandments   ↑↓ Scroll log
+```python
+except Exception:  # moses: ignore[C18]   best effort: the cache is optional
+    pass
 ```
 
-Keys: `q` quit (detaches — the harness keeps running), `↑/↓` select an iteration,
-`↵`/`d` open its **full colourised diff** in a scrollable overlay, `↑/↓` scroll
-the log. Selecting a row updates the inline **Change** card (subject + diffstat);
-`d` opens the complete patch. Press `c` for the **Commandments explorer** — an
-arrow-navigable list of the measured rules beside a detail card showing each
-rule's live score/Δ, heuristic, description, ideal/smell shapes, anti-patterns,
-and interactions (all drawn from the packaged briefs, the same content
-`moses prompt <N>` serves). On completion a bordered summary card shows the
-grade transition, headline score/gain/best, improved vs reverted counts, the
-trajectory sparkline, and the biggest per-rule movers vs baseline — and you can
-**toggle** between it and the detailed view with `s` (`esc` returns to the
-detail; `s` reopens the summary), so no detail is lost once the campaign ends.
+A suppressed Violation leaves the Score but stays in the Verdict and in the
+**strict Score** (`--strict` makes `--fail-under` use it). A bare
+`# moses: ignore` is an error, and a suppression that no longer matches
+anything is reported as stale.
 
-## Architecture
+### From Python
 
-```
-src/moses/
-  ├── engine.py              # runs the Tablets, the Score (mean of Tablets), Hotspots
-  ├── tablets.py             # the seven Tablets and their FlaggedShare
-  ├── normalisation.py       # FlaggedShare -> score, against the Benchmark
-  ├── commandments/          # one detector per Commandment (33 of 34)
-  ├── loader.py              # load codebase, ignore vendored dirs
-  ├── config.py              # enabled/disabled Commandments, excludes, deep mode
-  ├── cli.py                 # judge/prompt/loop commands
-  ├── loop_runner.py         # loop_init/run/spawn/check/status
-  ├── loop_watch.py          # pure CampaignState reader for the dashboard
-  ├── loop_tui.py            # Textual live dashboard (moses loop watch)
-  ├── models.py              # SourceFile, Codebase, Verdict, etc.
-  ├── report/                # terminal + HTML rendering
-  ├── loop_template/         # prompt.md, ralph.sh, check_invariants.py
-  └── data/                  # benchmark.json, commandment_prompts.toml
-tests/
-  ├── unit/                  # rule, engine, config, reader + TUI tests
-  └── integration/           # CLI, loop, harness, watch, spawn tests
-docs/
-  ├── spec.md                # architecture & design
-  ├── commandments.md        # rule reference
-  ├── language.md            # canonical terminology
-  ├── lessons.md             # build lessons & gotchas
-  └── commandments/          # per-rule briefs (#1–#31)
-evals/
-  ├── benchmark/             # the 80-repository Benchmark: repos.toml, build.py, metrics.json
-  ├── validity/              # the ValiditySuite (python -m evals.validity --gate)
-  ├── corpus/                # AoC solution pairs read by the ValiditySuite
-  ├── analyse_campaign.py    # summarise loop progress
-  ├── build_history_stratum.py        # history stratum for the ValiditySuite
-  └── build_per_iter_presentation.py  # render iteration report
+```python
+import moses
+
+before = moses.judge("path/to/repo")
+# … change the code …
+after = moses.judge("path/to/repo")
+delta = moses.compare(before, after)
+print(delta.render())          # new / fixed / persisting Violations, Tablet movement
 ```
 
-`evals/corpus/comparison.*`, `moses_scores.json` and `calibrated_weights.json`
-are historical: they record the retired Judge Comparison and Calibration of the
-v2 score, and nothing reads them now.
-
-```
-```
-
-## Scoring
-
-Each Commandment's detector returns **Violations**, each spanning lines of one
-file. For each Tablet:
-
-1. **FlaggedShare** — the share of the source statements covered by the union of
-   its Commandments' Spans (a statement flagged twice is charged once). The
-   Complexity Tablet weighs functions by their size instead of counting statements.
-2. **Tablet score** — the FlaggedShare normalised against the **Benchmark**, the
-   distribution of that share over 80 open-source repositories
-   (`src/moses/data/benchmark.json`, rebuilt by `python -m evals.benchmark.build`):
-   the less of your code is flagged compared with them, the higher the score.
-
-```
-Score = mean of the measured Tablet scores (unweighted)
-```
-
-Each Commandment also gets its own score, the same Normalisation of its own
-FlaggedShare; it is reported (and used by `moses prompt`), not added to the Score.
-There are no weights. A Tablet is not measured only when none of its
-Commandments could look at anything; a disabled Commandment has no row, and a
-Tablet with no enabled Commandment is left out of the mean rather than counted
-as 100. When no Tablet is measured there is no Score and no Grade (exit code 2).
-
-The Verdict JSON (`--json`, `schema_version: 2`) has `score`, `grade`,
-`tablets`, a flat `commandments` list, every Violation with its Fingerprint,
-`hotspots`, `skipped_files`, `overview` and `meta` (tool version, Benchmark
-signature, commit).
-
-| Grade | Score |
-|-------|-------|
-| A | ≥ 80 |
-| B | ≥ 65 |
-| C | ≥ 50 |
-| D | ≥ 35 |
-| E | ≥ 20 |
-| F | < 20 |
-
-## Self-Hosted
-
-Moses judges itself:
+### Point an agent at a finding
 
 ```bash
-moses judge src/moses
-# Score 65.2/100  Grade B
+moses prompt 12 path/to/repo   # a refactoring brief for Commandment 12, with its Violations there
 ```
 
-`src/moses` on its own holds no tests, so its Tests Tablet scores 0: a
-Codebase without tests is flagged whole, never left unmeasured.
+### Deeper checks
 
-## Tests
+`moses judge --deep` adds mutation testing (#20, needs the `mutation` extra
+and mutmut 2): surviving mutants become Tests Violations. mutmut runs on a
+temporary copy, never in your tree.
+
+## The improvement Loop (experimental)
+
+`moses loop` runs an autonomous improvement campaign: a coding agent (Claude
+or Codex) is handed the Verdict and a brief, and its change is kept only if
+the strict Score rose, no Violation was added, no rule stopped being
+measured and nothing new was suppressed; otherwise it is reverted. It works
+on a `moses/loop-*` branch in a separate worktree and does not run your
+tests, so review what it produces.
 
 ```bash
-uv run pytest
-# 956 passed
+moses loop watch path/to/repo     # launch a campaign with a live terminal dashboard
+moses loop watch --demo           # the dashboard on a scripted fake campaign
 ```
 
-Unit tests cover every Commandment's detector, the Tablets and the Score, the Benchmark build, the ValiditySuite, config, models, and the dashboard reader/render helpers. Integration tests cover CLI (judge, prompt, JSON/HTML output) and the loop (init, run, spawn, watch, harness, status, check, invariant validation).
+`moses loop init | run | status | check | stop` drive it headless; the
+dashboard needs the `tui` extra (`uv sync --extra tui`).
 
-## Design Principles
+## Exit codes
 
-1. **Pure scorer:** stdlib only; deterministic; no network calls
-2. **Per-rule isolation:** each rule wrapped in try/except; failures become `status="error"` and never abort the run
-3. **Honest audit trail:** the loop records only unprompted, monotonic improvements
-4. **Opt-in complexity:** mutation testing (#20) requires `--deep` and an installed `mutmut`; disabled rules never inflate the Score
-5. **Reproducible:** same source → same Score, same Verdict JSON
+| Command | 0 | 1 | 2 |
+|---|---|---|---|
+| `moses judge` | judged | Score under `--fail-under` | usage or configuration error, or nothing to measure |
+| `moses compare` | nothing new, no Tablet worse | a new Violation or a worse Tablet | not comparable (without `--force`) or unreadable input |
 
-## Docs & Resources
+## Developing Moses
 
-- [`docs/spec.md`](docs/spec.md) — full specification
-- [`docs/commandments.md`](docs/commandments.md) — every Commandment: Tablet, what it flags, Spans, Budgets
-- [`docs/language.md`](docs/language.md) — canonical terminology
-- [`docs/lessons.md`](docs/lessons.md) — build lessons, gotchas, design decisions
-- [`docs/commandments/NN-*.md`](docs/commandments/) — per-Commandment briefs (#1–#31)
+```bash
+uv sync
+uv run pytest                                   # unit + integration tests
+PYTHONPATH=src:. uv run python -m evals.validity --gate   # the validity evidence
+uv run python -m evals.benchmark.build --jobs 4 # rebuild the 80-repository Benchmark (~15 min)
+```
 
-## Author
+Changing a detector changes what the Benchmark measured: a test fails until
+the Benchmark is rebuilt. Coding agents working on this repository should
+read [`AGENTS.md`](AGENTS.md).
 
-Built as a code quality oracle inspired by Ousterhout, Martin, McConnell, and the GoF. Implemented with Python and AST analysis.
+## Docs
 
----
-
-**Status:** 33 of 34 Commandments implemented (#19 remains planned), in seven Tablets scored against an 80-repository Benchmark. `src/moses` judged on its own: Grade B (65.2). Autonomous campaigns with a live terminal dashboard.
+- [`docs/spec.md`](docs/spec.md) — the specification: scoring, the Verdict, configuration, invariants
+- [`docs/commandments.md`](docs/commandments.md) — every Commandment
+- [`docs/language.md`](docs/language.md) — the vocabulary (Tablet, Violation, Span, FlaggedShare, …)
+- [`docs/lessons.md`](docs/lessons.md) — design decisions and the reasons behind them
