@@ -12,6 +12,7 @@ import platform
 import subprocess
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import __version__
 from .commandments._ast_helpers import parse_file
@@ -107,6 +108,13 @@ def _overview(codebase: Codebase) -> dict:
     }
 
 
+def judge(path, config: Config | None = None) -> Verdict:
+    """The Verdict on the tree at ``path``: under ``config`` when given,
+    else under the configuration the project declares, found upward from
+    ``path`` as ``moses judge`` finds it (``Config.discover``)."""
+    return run(path, Config.discover(path) if config is None else config)
+
+
 def run(path, config: Config | None = None) -> Verdict:
     """Judge the tree at ``path`` under ``config`` and return its Verdict.
     The configuration is taken as given: ``Config.discover(path)`` finds the
@@ -133,6 +141,7 @@ def run(path, config: Config | None = None) -> Verdict:
             "commit": _git_commit(codebase.root),
             "platform": platform.platform(),
             "deep": config.deep,
+            "scope": Path(path).resolve().relative_to(codebase.root).as_posix(),
             "config": config.describe(),
             "discovery": codebase.discovery,
             "benchmark": load_benchmark().describe(),

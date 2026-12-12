@@ -179,6 +179,22 @@ class Violation:
             "suppressed": self.suppressed,
         } | ({} if self.column is None else {"column": self.column})
 
+    @classmethod
+    def from_dict(cls, data: dict) -> "Violation":
+        """The Violation ``to_dict`` wrote."""
+        return cls(
+            commandment=data["commandment"],
+            reason=data["reason"],
+            file=data["file"],
+            line=data["line"],
+            end_line=data["end_line"],
+            symbol=data.get("symbol", ""),
+            detail=data.get("detail", {}),
+            fingerprint=data.get("fingerprint", ""),
+            suppressed=data.get("suppressed", False),
+            column=data.get("column"),
+        )
+
 
 def fingerprinted(violations: list[Violation]) -> list[Violation]:
     """Stamp each Violation with a Fingerprint that survives line shifts: the
@@ -244,6 +260,19 @@ class TabletResult:
             "commandments": self.commandments,
         }
 
+    @classmethod
+    def from_dict(cls, data: dict) -> "TabletResult":
+        """The Tablet ``to_dict`` wrote, without its ``file_shares``."""
+        return cls(
+            name=data["name"],
+            status=data["status"],
+            flagged_share=data.get("flagged_share"),
+            score=data.get("score"),
+            commandments=list(data.get("commandments", [])),
+            strict_score=data.get("strict_score"),
+            population=data.get("population"),
+        )
+
 
 SCHEMA_VERSION = 2
 
@@ -298,6 +327,33 @@ class Verdict:
             "overview": self.overview,
             "meta": self.meta,
         }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Verdict":
+        """The Verdict ``to_dict`` wrote (a saved ``--json``). Scores come
+        back rounded as they were saved, and Tablets without the per-file
+        parts the Hotspots were ranked from. A Verdict of another schema
+        version is refused: its fields do not mean what this Moses means."""
+        if not isinstance(data, dict):
+            raise ValueError(f"a Verdict is a JSON object, not {type(data).__name__}")
+        version = data.get("schema_version")
+        if version != SCHEMA_VERSION:
+            raise ValueError(
+                f"cannot read a Verdict of schema_version {version!r}: this Moses reads "
+                f"schema_version {SCHEMA_VERSION}; judge the code again with it"
+            )
+        return cls(
+            score=data.get("score"),
+            grade=data.get("grade"),
+            tablets=[TabletResult.from_dict(t) for t in data.get("tablets", [])],
+            violations=[Violation.from_dict(v) for v in data.get("violations", [])],
+            hotspots=list(data.get("hotspots", [])),
+            skipped_files=list(data.get("skipped_files", [])),
+            overview=dict(data.get("overview", {})),
+            meta=dict(data.get("meta", {})),
+            strict_score=data.get("strict_score"),
+            suppressions=dict(data.get("suppressions") or _no_suppressions()),
+        )
 
 
 # Grade thresholds: A >= 80, B >= 65, C >= 50, D >= 35, E >= 20, F < 20
