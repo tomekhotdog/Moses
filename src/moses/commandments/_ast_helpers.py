@@ -18,7 +18,7 @@ import tokenize
 from bisect import bisect_right
 from typing import Callable, Iterator
 
-from ..code_index import FunctionInfo, FunctionNode, children, code_index, walk
+from ..code_index import FunctionInfo, FunctionNode, children, code_index, walk, walk_with_symbol
 from ..models import Codebase, SourceFile
 
 _NEWLINES = re.compile(r"\r\n|\r|\n")  # as the parser breaks lines
@@ -197,35 +197,22 @@ def required_param_count(node: FunctionNode, *, skip_self: bool = True) -> int:
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
-def walk_with_symbol(tree: ast.Module) -> Iterator[tuple[str, ast.AST]]:
-    """Every node under ``tree`` with the qualified name of the innermost
-    function, method or class around it ("" at module level). A definition is
-    yielded under its own name. Not in source order."""
-    pending: list[tuple[str, ast.AST]] = [("", tree)]
-    while pending:
-        symbol, node = pending.pop()
-        for child in children(node):
-            inner = symbol
-            if isinstance(child, _SCOPES):
-                inner = f"{symbol}.{child.name}" if symbol else child.name
-            yield inner, child
-            pending.append((inner, child))
-
-
-def symbol_at(tree: ast.Module) -> Callable[..., str]:
-    """A lookup from a line number to the qualified name of the innermost
-    function, method or class holding that line ("" at module level).
+def symbol_at(source: SourceFile) -> Callable[..., str]:
+    """A lookup from a line number of ``source`` to the qualified name of the
+    innermost function, method or class holding that line ("" at module
+    level, and for a file that does not parse).
 
     Given the column too, a line after the last statement of a body (a closing
     comment) still belongs to that body: it is indented into it and no
     statement comes between.
     """
+    index = code_index(source)
     scopes = [
         (node.lineno, node.end_lineno or node.lineno, symbol, node.col_offset)
-        for symbol, node in walk_with_symbol(tree)
+        for symbol, node in index.symbols
         if isinstance(node, _SCOPES)
     ]
-    starts = sorted(node.lineno for node in walk(tree) if isinstance(node, ast.stmt))
+    starts = sorted(node.lineno for node in index.of_type(ast.stmt))
 
     def follows(scope, line: int, column: int) -> bool:
         _first, last, _symbol, indent = scope

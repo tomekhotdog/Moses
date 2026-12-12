@@ -53,6 +53,7 @@ from dataclasses import dataclass
 from ..models import Violation
 from ._ast_helpers import (
     FunctionNode,
+    code_index,
     decorator_names,
     is_abstraction,
     is_data_type,
@@ -64,7 +65,6 @@ from ._ast_helpers import (
     parse_file,
     stands_alone,
     walk,
-    walk_with_symbol,
 )
 from .base import Commandment
 
@@ -290,7 +290,7 @@ class CohesiveClasses(Commandment):
             tree = parse_file(source)
             if tree is None:
                 continue
-            for symbol, node in walk_with_symbol(tree):
+            for symbol, node in code_index(source).symbols:
                 if not isinstance(node, ast.ClassDef) or not _is_judged(symbol, node):
                     continue
                 components = _components(node)

@@ -121,7 +121,7 @@ class NoCommentedOutCode(Commandment):
             if tree is None:
                 continue
             measured = True
-            symbol = symbol_at(tree)
+            symbol = symbol_at(source)
             found.extend(
                 Violation(
                     commandment=NUMBER,

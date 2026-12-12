@@ -33,14 +33,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import (
-    is_string_statement,
-    is_dunder,
-    is_private,
-    parse_file,
-    walk,
-    walk_with_symbol,
-)
+from ._ast_helpers import code_index, is_dunder, is_private, is_string_statement, parse_file, walk
 from .base import Commandment
 
 NUMBER = 33
@@ -68,11 +61,11 @@ def _is_placeholder(statement: ast.stmt) -> bool:
     )
 
 
-def _unreachable(tree: ast.Module) -> list[tuple[str, int, int]]:
+def _unreachable(source) -> list[tuple[str, int, int]]:
     """(symbol, first line, last line) of each run of statements after an
     exit. A run inside another run is part of it."""
     found = []
-    for symbol, node in [("", tree), *walk_with_symbol(tree)]:
+    for symbol, node in [("", parse_file(source)), *code_index(source).symbols]:
         for field in _BLOCKS:
             block = getattr(node, field, None)
             if not isinstance(block, list):
@@ -212,7 +205,7 @@ class DeadCode(Commandment):
             )
 
         for source, tree in trees:
-            for symbol, first, last in _unreachable(tree):
+            for symbol, first, last in _unreachable(source):
                 flag("unreachable", source.relpath, symbol, first, last)
             for node in _unused_private(tree, everywhere):
                 flag("unused_private", source.relpath, node.name, node.lineno,

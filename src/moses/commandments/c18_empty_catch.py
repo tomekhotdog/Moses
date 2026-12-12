@@ -27,7 +27,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import own_nodes, parse_file, walk, walk_with_symbol
+from ._ast_helpers import code_index, own_nodes, parse_file, walk
 from .base import Commandment
 
 NUMBER = 18
@@ -142,7 +142,7 @@ class NoEmptyCatch(Commandment):
             if tree is None:
                 continue
             measured = True
-            for symbol, node in walk_with_symbol(tree):
+            for symbol, node in code_index(source).symbols:
                 reason = _swallows(node) if isinstance(node, ast.ExceptHandler) else None
                 if reason:
                     found.append(

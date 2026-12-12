@@ -26,7 +26,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import children, own_lines, parse_file, walk, walk_with_symbol
+from ._ast_helpers import children, code_index, own_lines, parse_file, walk
 from .base import Commandment
 
 NUMBER = 2
@@ -83,7 +83,7 @@ class LooseCoupling(Commandment):
             if tree is None:
                 continue
             imports = _coupling_names(tree)
-            for symbol, node in walk_with_symbol(tree):
+            for symbol, node in code_index(source).symbols:
                 if not isinstance(node, ast.ClassDef):
                     continue
                 judged = True

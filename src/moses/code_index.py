@@ -16,6 +16,7 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 from functools import cached_property
+from typing import Iterator
 
 from .models import SourceFile
 
@@ -34,16 +35,32 @@ def children(node: ast.AST) -> tuple[ast.AST, ...]:
         return found
 
 
-def walk(node: ast.AST) -> list[ast.AST]:
+def walk(node: ast.AST) -> Iterator[ast.AST]:
     """``node`` and every node under it, in the order of ``ast.walk``
-    (breadth first)."""
+    (breadth first), and as lazily: a caller that stops at the first match
+    pays for the nodes before it only."""
     found = [node]
     for current in found:  # the list grows as it is read
         try:
             found.extend(current._moses_children)  # type: ignore[attr-defined]
         except AttributeError:
             found.extend(children(current))
-    return found
+        yield current
+
+
+def walk_with_symbol(tree: ast.AST) -> Iterator[tuple[str, ast.AST]]:
+    """Every node under ``tree`` with the qualified name of the innermost
+    function, method or class around it ("" at module level). A definition
+    is yielded under its own name. Not in source order."""
+    pending: list[tuple[str, ast.AST]] = [("", tree)]
+    while pending:
+        symbol, node = pending.pop()
+        for child in children(node):
+            inner = symbol
+            if isinstance(child, _SCOPES):
+                inner = f"{symbol}.{child.name}" if symbol else child.name
+            yield inner, child
+            pending.append((inner, child))
 
 
 def sloc(node: ast.AST, source: SourceFile) -> int:
@@ -135,22 +152,8 @@ class CodeIndex:
 
     @cached_property
     def symbols(self) -> tuple[tuple[str, ast.AST], ...]:
-        """Every node under the tree with the qualified name of the innermost
-        function, method or class around it ("" at module level). A
-        definition comes under its own name. Not in source order."""
-        if self.tree is None:
-            return ()
-        found = []
-        pending: list[tuple[str, ast.AST]] = [("", self.tree)]
-        while pending:
-            symbol, node = pending.pop()
-            for child in children(node):
-                inner = symbol
-                if isinstance(child, _SCOPES):
-                    inner = f"{symbol}.{child.name}" if symbol else child.name
-                found.append((inner, child))
-                pending.append((inner, child))
-        return tuple(found)
+        """``walk_with_symbol`` of the tree, kept."""
+        return tuple(walk_with_symbol(self.tree)) if self.tree is not None else ()
 
 
 def code_index(source: SourceFile) -> CodeIndex:

@@ -22,7 +22,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import iter_functions, own_nodes, parse_file, walk_with_symbol
+from ._ast_helpers import code_index, iter_functions, own_nodes, parse_file
 from .base import Commandment
 
 NUMBER = 32
@@ -86,8 +86,8 @@ def _arms(chain: ast.If) -> list[ast.If]:
     return arms
 
 
-def _patterns(tree: ast.Module, relpath: str, config: RuleConfig) -> list[Violation]:
-    nodes = list(walk_with_symbol(tree))
+def _patterns(source, config: RuleConfig) -> list[Violation]:
+    nodes = code_index(source).symbols
     # An inner link of a chain, or an ``elif``, belongs to the Violation above it.
     inner = {id(node.func.value) for _, node in nodes if _is_chained_get(node)}
     inner |= {id(arm) for _, node in nodes if isinstance(node, ast.If) for arm in _arms(node)[1:]}
@@ -109,7 +109,7 @@ def _patterns(tree: ast.Module, relpath: str, config: RuleConfig) -> list[Violat
             Violation(
                 commandment=NUMBER,
                 reason=reason,
-                file=relpath,
+                file=source.relpath,
                 line=node.lineno,
                 end_line=node.end_lineno or node.lineno,
                 symbol=symbol,
@@ -132,7 +132,7 @@ class DefensiveNoise(Commandment):
             violation
             for source, tree in trees
             if tree is not None
-            for violation in _patterns(tree, source.relpath, config)
+            for violation in _patterns(source, config)
         ]
         for f in iter_functions(codebase):
             # try/finally cleans up; only a try that catches is defending.

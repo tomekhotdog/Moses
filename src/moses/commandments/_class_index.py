@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ..models import Codebase, SourceFile
-from ._ast_helpers import parse_file, walk, walk_with_symbol
+from ._ast_helpers import code_index, parse_file, walk
 from ._import_graph import absolute_module, is_package_file, rooted_modules
 
 ClassKey = tuple[str, str]  # (rooted module name, qualified name)
@@ -139,7 +139,7 @@ class ClassIndex:
             found = sorted(
                 (
                     ClassEntry((module, symbol), source, node, nested="." in symbol)
-                    for symbol, node in walk_with_symbol(tree)
+                    for symbol, node in code_index(source).symbols
                     if isinstance(node, ast.ClassDef)
                 ),
                 key=lambda entry: (entry.node.lineno, entry.node.col_offset),

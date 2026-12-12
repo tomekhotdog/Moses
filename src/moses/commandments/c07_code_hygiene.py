@@ -286,7 +286,7 @@ class CodeHygiene(Commandment):
             if tree is None:
                 continue
             measured = True
-            enclosing = symbol_at(tree)
+            enclosing = symbol_at(source)
             # No ``missing_docstring`` here: on the corpus it flagged the clean
             # tier more than the primitive one, and it rewards docstrings that
             # only repeat the name (docs/lessons.md, 2026-12-11).

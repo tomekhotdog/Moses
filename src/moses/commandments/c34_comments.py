@@ -155,7 +155,7 @@ class CommentsEarnTheirPlace(Commandment):
             if tree is None:
                 continue
             measured = True
-            enclosing = symbol_at(tree)
+            enclosing = symbol_at(source)
             found.extend(
                 Violation(
                     commandment=NUMBER,

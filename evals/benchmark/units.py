@@ -363,8 +363,7 @@ def _isinstance_ladders(repo: _Repository) -> list[Unit]:
     config = replace(c32_defensive_noise.RuleConfig(), ladder_budget=0)
     units = []
     for relpath, source in repo.files.items():
-        tree = parse_file(source)
-        for v in c32_defensive_noise._patterns(tree, relpath, config) if tree is not None else ():
+        for v in c32_defensive_noise._patterns(source, config):
             if v.reason == "isinstance_ladder":
                 start, stop = repo.covered(v)
                 units.append((relpath, v.line, v.detail["arms"], stop - start, [[start, stop]]))

@@ -26,7 +26,7 @@ import ast
 from dataclasses import dataclass
 
 from ..models import Violation
-from ._ast_helpers import parse_file, walk, walk_with_symbol
+from ._ast_helpers import code_index, parse_file, walk
 from .base import Commandment
 
 NUMBER = 22
@@ -126,10 +126,8 @@ class LawOfDemeter(Commandment):
                 continue
             # A chain rooted on a module, or on a class this file defines,
             # walks a namespace: nothing was handed over to reach through.
-            namespaces = _collect_imports(tree) | {
-                node.name for node in walk(tree) if isinstance(node, ast.ClassDef)
-            }
-            for symbol, node in walk_with_symbol(tree):
+            namespaces = _collect_imports(tree) | {node.name for node in code_index(source).classes}
+            for symbol, node in code_index(source).symbols:
                 if not isinstance(node, ast.Call):
                     continue
                 measured = True
