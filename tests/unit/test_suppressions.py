@@ -3,7 +3,8 @@ never out of the Verdict or the strict Score.
 
 A suppression is a claim made by the code's author against the judge. It is
 honoured only where it is precise (it names the Commandment, and sits on the
-Violation's first line or alone on the line above), it is counted, and one
+Violation's first line, alone on the line above, or alone above the
+decorators of the definition the Span begins at), it is counted, and one
 that no longer suppresses anything is reported so that it cannot outlive the
 code it excused."""
 
@@ -66,6 +67,63 @@ def test_a_trailing_comment_on_the_line_above_belongs_to_that_line(tmp_path):
     (magic,) = _of(verdict, 25)
     assert not magic.suppressed
     assert verdict.suppressions["stale"] == [{"file": "pkg/a.py", "line": 2, "commandments": [25]}]
+
+
+# A signature smell (#27, two primitive parameters) spans the ``def``
+# statement, which begins at ``def``, not at its decorators.
+DECORATED = """\
+import functools
+
+
+# moses: ignore[C27]
+@functools.lru_cache
+@functools.wraps(print)
+def label(name: str, size: int, unit: str):
+    return name * size + unit
+"""
+
+
+def test_a_suppression_above_a_functions_decorators_suppresses_its_def(tmp_path):
+    # Above the decorators is where an author puts a comment about the
+    # function; the line above ``def`` is between two decorators.
+    verdict = _judge(tmp_path, DECORATED)
+    (signature,) = _of(verdict, 27)
+    assert signature.line == 7 and signature.suppressed
+    assert verdict.suppressions["stale"] == []
+
+
+def test_a_suppression_above_a_classs_decorator_suppresses_a_span_at_its_class_line(tmp_path):
+    # #21 spans a whole incohesive class from its ``class`` line.
+    source = """\
+import functools
+
+
+# moses: ignore[C21]
+@functools.total_ordering
+class Pair:
+    def __init__(self, left, right):
+        self.left = left
+        self.right = right
+
+    def lefty(self):
+        return self.left * 2
+
+    def righty(self):
+        return self.right * 2
+"""
+    verdict = _judge(tmp_path, source)
+    (incohesive,) = _of(verdict, 21)
+    assert incohesive.line == 6 and incohesive.suppressed
+
+
+def test_a_suppression_above_decorators_does_not_reach_past_other_code(tmp_path):
+    # Only the decorators of one definition lie between the comment and the
+    # Span: a statement in between keeps the comment to the line below it.
+    source = DECORATED.replace("# moses: ignore[C27]\n", "# moses: ignore[C27]\nLIMIT = 3\n")
+    verdict = _judge(tmp_path, source)
+    (signature,) = _of(verdict, 27)
+    assert not signature.suppressed
+    assert verdict.suppressions["stale"] == [{"file": "pkg/a.py", "line": 4, "commandments": [27]}]
 
 
 def test_one_comment_may_name_several_commandments(tmp_path):

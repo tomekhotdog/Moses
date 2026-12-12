@@ -3,8 +3,10 @@
 A Suppression names the Commandments it excuses (``# moses: ignore[C30]``,
 several as ``[C30, C2]``) and applies to a Violation of one of them whose
 Span begins on the comment's line, or on the line below when the comment is
-alone on its line. It is read from the token stream, so a ``#`` inside a
-string is not one.
+alone on its line. A comment alone on the line above a decorated ``def`` or
+``class`` also reaches past the decorators to the ``def`` or ``class``
+line, where a Span of the definition begins. It is read from the token
+stream, so a ``#`` inside a string is not one.
 
 A comment that names no Commandment (``# moses: ignore``), or names one
 Moses does not have, is an error: it suppresses nothing and is reported. A
@@ -14,12 +16,14 @@ Commandments that ran and found nothing there.
 
 from __future__ import annotations
 
+import ast
 import re
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import Collection, Iterable
 
+from .code_index import code_index
 from .models import SourceFile, Violation
 
 _DIRECTIVE = re.compile(r"#\s*moses:\s*ignore\b(?P<named>\[[^\]]*\])?")
@@ -32,14 +36,16 @@ class Suppression:
 
     file: str
     line: int
-    own_line: bool  # alone on its line: it also speaks for the line below
     commandments: frozenset[int]
+    # the lines a Violation's Span may begin on to be covered: the comment's
+    # own, and when it is alone on its line, the next and past decorators
+    reaches: frozenset[int]
 
     def covers(self, violation: Violation) -> bool:
         return (
             violation.commandment in self.commandments
             and violation.file == self.file
-            and (violation.line == self.line or (self.own_line and violation.line == self.line + 1))
+            and violation.line in self.reaches
         )
 
 
@@ -58,6 +64,7 @@ class Suppressions:
         valid: list[Suppression] = []
         errors: list[dict] = []
         for source in files:
+            decorated: dict[int, int] | None = None
             for comment in source.comments:
                 found = _DIRECTIVE.search(comment.text)
                 if found is None:
@@ -67,8 +74,14 @@ class Suppressions:
                     errors.append(
                         {"file": source.relpath, "line": comment.line, "text": comment.text, "reason": reason}
                     )
-                else:
-                    valid.append(Suppression(source.relpath, comment.line, comment.own_line, numbers))
+                    continue
+                reaches = {comment.line}
+                if comment.own_line:
+                    if decorated is None:
+                        decorated = _decorated(source)
+                    below = comment.line + 1
+                    reaches |= {below, decorated.get(below, below)}
+                valid.append(Suppression(source.relpath, comment.line, numbers, frozenset(reaches)))
         return cls(tuple(valid), tuple(errors))
 
     @cached_property
@@ -76,9 +89,8 @@ class Suppressions:
         """The Suppressions that may cover a Violation beginning at (file, line)."""
         by_line: dict[tuple[str, int], list[Suppression]] = defaultdict(list)
         for suppression in self.valid:
-            by_line[suppression.file, suppression.line].append(suppression)
-            if suppression.own_line:
-                by_line[suppression.file, suppression.line + 1].append(suppression)
+            for line in suppression.reaches:
+                by_line[suppression.file, line].append(suppression)
         return dict(by_line)
 
     def applied(self, violations: Iterable[Violation]) -> list[Violation]:
@@ -110,6 +122,16 @@ class Suppressions:
             "stale": stale,
             "count": sum(1 for v in violations if v.suppressed),
         }
+
+
+def _decorated(source: SourceFile) -> dict[int, int]:
+    """The line of each decorated ``def`` and ``class`` of ``source``, by the
+    line of its first decorator."""
+    return {
+        min(decorator.lineno for decorator in node.decorator_list): node.lineno
+        for node in code_index(source).of_type(ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+        if node.decorator_list
+    }
 
 
 def _named(named: str | None, known: Collection[int]) -> tuple[frozenset[int], str]:
