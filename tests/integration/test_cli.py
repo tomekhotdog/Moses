@@ -1,4 +1,9 @@
-"""CLI integration: judge, prompt, version, JSON/HTML output, exit codes."""
+"""CLI integration: judge, compare, prompt, version, JSON/HTML output, exit codes.
+
+The exit codes are what a CI gate reads: `judge` fails only a breached
+`--fail-under`, `compare` only a change that made something worse, and both
+exit 2 when they cannot answer (a usage or configuration error, nothing
+measured, Verdicts that cannot be compared)."""
 
 from __future__ import annotations
 
@@ -7,7 +12,7 @@ import json
 import pytest
 from click.testing import CliRunner
 
-from moses import engine
+from moses import Verdict, engine
 from moses.cli import main
 
 
@@ -31,24 +36,24 @@ def test_version():
 
 def test_judge_good_exits_zero(fixtures_dir):
     result = CliRunner().invoke(main, ["judge", str(fixtures_dir / "good_example"), "--quiet"])
-    # Good fixture earns an A/B/C → exit 0.
     assert result.exit_code == 0
 
 
-def test_judge_writes_json(tmp_path, fixtures_dir):
+def test_judge_writes_json_that_reads_back_as_a_verdict(tmp_path, fixtures_dir):
     out = tmp_path / "verdict.json"
     result = CliRunner().invoke(
         main,
         ["judge", str(fixtures_dir / "bad_example"), "--quiet", "--json", str(out)],
     )
     data = json.loads(out.read_text())
-    assert data["grade"] == "F" and result.exit_code == 2  # an F fails the run hardest
+    # A poor Grade is a report, not a failure: only --fail-under fails a run.
+    assert data["grade"] == "F" and result.exit_code == 0
     assert data["schema_version"] == 2
     assert 0 <= data["score"] <= 100
-    assert data["grade"] in {"A", "B", "C", "D", "E", "F"}
     assert len(data["tablets"]) == 7
     assert any(c["number"] == 3 for c in data["commandments"])
     assert data["violations"] and all(v["fingerprint"] for v in data["violations"])
+    assert Verdict.from_dict(data).to_dict() == data  # what `moses compare` will read
 
 
 def test_judge_of_nothing_measured_exits_2_with_a_null_score(tmp_path):
@@ -57,19 +62,205 @@ def test_judge_of_nothing_measured_exits_2_with_a_null_score(tmp_path):
     out = tmp_path / "verdict.json"
     result = CliRunner().invoke(main, ["judge", str(tmp_path / "empty"), "--quiet", "--json", str(out)])
     assert result.exit_code == 2
+    assert "nothing measured" in result.output
     data = json.loads(out.read_text())
     assert data["score"] is None and data["grade"] is None
 
 
-@pytest.mark.parametrize(
-    ("grade", "exit_code"),
-    [("A", 0), ("B", 0), ("C", 0), ("D", 1), ("E", 1), ("F", 2)],
-)
-def test_judge_exit_code_follows_the_grade(monkeypatch, fixtures_dir, grade, exit_code):
-    # CI gates on the exit code: A-C pass, D-E fail, F fails hardest.
+@pytest.mark.parametrize("grade", ["A", "B", "C", "D", "E", "F"])
+def test_judge_exits_zero_whatever_the_grade(monkeypatch, fixtures_dir, grade):
+    # The Grade-based exit codes are gone: a team adopting Moses on a D
+    # codebase must be able to run it in CI before choosing a threshold.
     monkeypatch.setattr(engine, "grade_for", lambda score: grade)
     result = CliRunner().invoke(main, ["judge", str(fixtures_dir / "good_example"), "--quiet"])
-    assert result.exit_code == exit_code
+    assert result.exit_code == 0
+
+
+# --- --fail-under and --strict ----------------------------------------------------
+
+SUPPRESSED = """\
+def load(path):
+    try:
+        return open(path).read()
+    except Exception:  # moses: ignore[C18]
+        pass
+"""
+
+
+def _project(root, source: str, toml: str | None = None):
+    (root / "pkg").mkdir(parents=True, exist_ok=True)
+    (root / "pkg" / "a.py").write_text(source, encoding="utf-8")
+    if toml is not None:
+        (root / "moses.toml").write_text(toml, encoding="utf-8")
+    return root
+
+
+def _judged(root, out, *options) -> tuple:
+    result = CliRunner().invoke(main, ["judge", str(root), "--quiet", "--json", str(out), *options])
+    return result, json.loads(out.read_text())
+
+
+def test_fail_under_fails_only_a_score_below_it(tmp_path):
+    root = _project(tmp_path / "p", SUPPRESSED)
+    _, data = _judged(root, tmp_path / "v.json")
+    score = data["score"]
+    above = CliRunner().invoke(main, ["judge", str(root), "--quiet", "--fail-under", str(score + 0.01)])
+    at =CliRunner().invoke(main, ["judge", str(root), "--quiet", "--fail-under", str(score)])
+    assert above.exit_code == 1
+    assert f"Score {score:.2f} is under --fail-under {score + 0.01:g}" in above.output
+    assert at.exit_code == 0  # the threshold itself passes
+
+
+def test_strict_makes_fail_under_count_suppressed_violations(tmp_path):
+    # A suppression may lift the Score over a gate; --strict asks the gate to
+    # count what was suppressed, so `# moses: ignore` cannot pass it.
+    root = _project(tmp_path / "p", SUPPRESSED)
+    _, data = _judged(root, tmp_path / "v.json")
+    assert data["strict_score"] < data["score"]
+    between = str((data["score"] + data["strict_score"]) / 2)
+    plain = CliRunner().invoke(main, ["judge", str(root), "--quiet", "--fail-under", between])
+    strict = CliRunner().invoke(main, ["judge", str(root), "--quiet", "--fail-under", between, "--strict"])
+    assert plain.exit_code == 0
+    assert strict.exit_code == 1
+    assert f"strict Score {data['strict_score']:.2f} is under --fail-under" in strict.output
+
+
+@pytest.mark.parametrize(
+    "options",
+    [["--strict"], ["--fail-under", "101"], ["--fail-under", "-1"], ["--fail-under", "high"]],
+)
+def test_a_meaningless_gate_is_a_usage_error(tmp_path, options):
+    # --strict alone gates nothing, and no Score lies outside 0..100: either is
+    # a mistake in the CI script, which must not pass silently.
+    root = _project(tmp_path / "p", SUPPRESSED)
+    result = CliRunner().invoke(main, ["judge", str(root), "--quiet", *options])
+    assert result.exit_code == 2
+
+
+def test_a_configuration_error_names_the_key_and_the_file_and_exits_2(tmp_path):
+    root = _project(tmp_path / "p", SUPPRESSED, toml="[rules.C16]\nmin_clone_size = 3\n")
+    result = CliRunner().invoke(main, ["judge", str(root), "--quiet"])
+    assert result.exit_code == 2
+    assert "min_clone_size" in result.output
+    assert str((root / "moses.toml").resolve()) in result.output
+    assert "Traceback" not in result.output
+
+
+def test_help_says_what_the_exit_codes_mean():
+    judge_help = CliRunner().invoke(main, ["judge", "--help"]).output
+    compare_help = CliRunner().invoke(main, ["compare", "--help"]).output
+    for help_text in (judge_help, compare_help):
+        assert "Exit codes" in help_text
+    assert "--fail-under" in judge_help and "--strict" in judge_help
+    assert "--force" in compare_help
+
+
+# --- compare ------------------------------------------------------------------
+
+# One function before and after a change to its handler: only the handler
+# differs, so a Delta between them is exactly what the change did.
+HANDLED = """\
+from pathlib import Path
+
+
+def load(path: str) -> str | None:
+    try:
+        return Path(path).read_text()
+    except OSError:
+        return None
+"""
+
+SWALLOWED = HANDLED.replace("except OSError:\n        return None", "except Exception:\n        pass")
+
+
+def _two_verdicts(tmp_path, before_source: str, after_source: str, toml: str | None = None):
+    root = _project(tmp_path / "p", before_source, toml)
+    before, after = tmp_path / "before.json", tmp_path / "after.json"
+    _judged(root, before)
+    _project(root, after_source)
+    _judged(root, after)
+    return before, after
+
+
+def _compare(*args):
+    return CliRunner().invoke(main, ["compare", *map(str, args)])
+
+
+def test_compare_of_a_change_that_adds_a_violation_exits_1_and_names_it(tmp_path):
+    before, after = _two_verdicts(tmp_path, HANDLED, SWALLOWED)
+    result = _compare(before, after)
+    assert result.exit_code == 1
+    assert "New: " in result.output and "#18 empty_handler pkg/a.py" in result.output
+    assert "ErrorHandling" in result.output
+
+
+def test_compare_of_a_fix_exits_0(tmp_path):
+    before, after = _two_verdicts(tmp_path, SWALLOWED, HANDLED)
+    result = _compare(before, after)
+    assert result.exit_code == 0
+    assert "Fixed: 1" in result.output
+
+
+def test_compare_writes_the_delta_as_json(tmp_path):
+    before, after = _two_verdicts(tmp_path, HANDLED, SWALLOWED)
+    out = tmp_path / "delta.json"
+    _compare(before, after, "--json", out)
+    delta = json.loads(out.read_text())
+    assert delta["comparable"] is True
+    assert [(v["commandment"], v["reason"]) for v in delta["new"]] == [(18, "empty_handler")]
+    assert {t["name"] for t in delta["tablets"]} >= {"ErrorHandling", "Tests"}
+
+
+def _tablet_score(path, name: str, change: float):
+    data = json.loads(path.read_text())
+    tablet = next(t for t in data["tablets"] if t["name"] == name)
+    tablet["score"] += change
+    path.write_text(json.dumps(data))
+
+
+def test_compare_fails_a_worse_tablet_even_without_a_new_violation(tmp_path):
+    # Code added beside a flagged statement can raise a Tablet's share with
+    # no new Violation: the Tablet is worse all the same.
+    before, after = _two_verdicts(tmp_path, SWALLOWED, SWALLOWED)
+    _tablet_score(after, "Clarity", -0.01)
+    assert _compare(before, after).exit_code == 1
+
+
+def test_compare_reads_tablet_scores_at_two_decimals(tmp_path):
+    # The same code judged twice must pass however the float arithmetic falls.
+    before, after = _two_verdicts(tmp_path, SWALLOWED, SWALLOWED)
+    _tablet_score(after, "Clarity", -0.004)
+    assert _compare(before, after).exit_code == 0
+
+
+def test_compare_refuses_verdicts_judged_differently_unless_forced(tmp_path):
+    before, after = _two_verdicts(tmp_path, HANDLED, SWALLOWED)
+    (tmp_path / "p" / "moses.toml").write_text("disable = [25]\n")
+    _judged(tmp_path / "p", after)
+    refused = _compare(before, after)
+    assert refused.exit_code == 2
+    assert "not comparable" in refused.output
+    assert "configuration (sha256 of [tool.moses]) differs" in refused.output
+    assert "-#25" in refused.output
+    forced = _compare(before, after, "--force")
+    assert forced.exit_code == 1  # compared after all: the new #18 fails it
+    assert "NOT COMPARABLE" in forced.output and "#18 empty_handler" in forced.output
+
+
+def test_compare_of_files_that_are_not_verdicts_exits_2(tmp_path):
+    before, _ = _two_verdicts(tmp_path, HANDLED, HANDLED)
+    garbage = tmp_path / "garbage.json"
+    garbage.write_text("{not json")
+    old_schema = tmp_path / "old.json"
+    old_schema.write_text(json.dumps({"schema_version": 1, "score": 50.0}))
+    malformed = tmp_path / "malformed.json"
+    malformed.write_text(json.dumps({"schema_version": 2, "tablets": [{"score": 50.0}]}))
+    for other in (garbage, old_schema, malformed, tmp_path / "missing.json"):
+        result = _compare(before, other)
+        assert result.exit_code == 2, other
+        assert "Traceback" not in result.output
+    assert "not a saved Verdict" in _compare(before, garbage).output
+    assert "schema_version 1" in _compare(before, old_schema).output
 
 
 def test_judge_writes_html(tmp_path, fixtures_dir):

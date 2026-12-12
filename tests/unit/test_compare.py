@@ -248,3 +248,29 @@ def test_the_delta_renders_what_moved(tmp_path):
         "comparable", "reasons", "score", "strict_score", "tablets", "new", "fixed", "persisting", "suppressed"
     }
     assert payload["new"][0]["fingerprint"]
+
+
+# --- what a gate fails -----------------------------------------------------------
+
+
+def _with_tablet_score(saved: dict, name: str, change: float) -> dict:
+    moved = json.loads(json.dumps(saved))
+    next(t for t in moved["tablets"] if t["name"] == name)["score"] += change
+    return moved
+
+
+def test_a_change_regressed_when_a_violation_is_new_or_a_tablet_is_worse(tmp_path):
+    # `moses compare` exits 1 on exactly this; a library gate reads the same.
+    clean = _saved(_judge(tmp_path, PRICE))
+    assert not compare(clean, clean).regressed
+    assert compare(clean, _saved(_judge(tmp_path, PRICE + SWALLOWED))).regressed
+    assert compare(clean, _with_tablet_score(clean, "Clarity", -0.01)).regressed
+    assert not compare(clean, _with_tablet_score(clean, "Clarity", +0.01)).regressed
+
+
+def test_float_noise_does_not_make_a_tablet_worse(tmp_path):
+    # Scores are read at two decimals, as a saved Verdict holds them: the same
+    # code judged twice must never fail a build on the last bits of a float.
+    clean = _saved(_judge(tmp_path, PRICE))
+    noisy = compare(clean, _with_tablet_score(clean, "Clarity", -0.004))
+    assert noisy.worse_tablets == [] and not noisy.regressed

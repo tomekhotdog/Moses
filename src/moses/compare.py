@@ -96,8 +96,20 @@ class Delta:
 
     @property
     def worse_tablets(self) -> list[str]:
-        """The Tablets whose score fell."""
-        return [t.name for t in self.tablets if t.score.change is not None and t.score.change < 0]
+        """The Tablets whose score fell, read at two decimals as a saved
+        Verdict holds them: float noise never makes a Tablet worse. A Tablet
+        measured on one side only is not worse; it is a comparability matter."""
+        return [
+            t.name
+            for t in self.tablets
+            if t.score.change is not None and round(t.score.after, 2) < round(t.score.before, 2)
+        ]
+
+    @property
+    def regressed(self) -> bool:
+        """Whether the change made something worse: a Violation is new, or a
+        Tablet's score fell. What ``moses compare`` exits 1 on."""
+        return bool(self.new or self.worse_tablets)
 
     def to_dict(self) -> dict:
         return {
@@ -169,6 +181,8 @@ def _verdict(source: VerdictSource) -> Verdict:
         return Verdict.from_dict(data)
     except ValueError as error:
         raise ValueError(f"{path}: {error}") from error
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f"{path}: not a saved Verdict: {type(error).__name__} {error}") from error
 
 
 def _incomparable(old: Verdict, new: Verdict) -> list[str]:

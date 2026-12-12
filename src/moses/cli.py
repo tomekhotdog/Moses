@@ -2,9 +2,15 @@
 
 Commands:
   moses judge <path> ...        run the scorer, print/emit a Verdict
+  moses compare <before> <after> ...
+                                what changed between two saved Verdicts
   moses prompt <N> [path]       print the per-Commandment refactoring brief,
                                 and its Violations in the tree at path
   moses loop init|run|check|status ...
+
+The exit codes are what a CI gate reads: ``judge`` fails (1) only a Score
+under ``--fail-under``, ``compare`` only a change that made something worse;
+both exit 2 when they cannot answer.
 """
 
 from __future__ import annotations
@@ -21,10 +27,6 @@ from . import __version__
 from .config import Config, ConfigError
 from .engine import run as engine_run
 
-# Exit codes by Grade: 0 for A/B/C, 1 for D/E, 2 for F and for nothing measured.
-_EXIT_BY_GRADE = {"A": 0, "B": 0, "C": 0, "D": 1, "E": 1, "F": 2}
-
-
 @click.group()
 @click.version_option(__version__, "-V", "--version", prog_name="moses")
 def main() -> None:
@@ -39,13 +41,25 @@ def main() -> None:
     type=click.Path(exists=True, dir_okay=False),
     help="A pyproject.toml with [tool.moses], or a moses.toml; found upward from PATH when not given.",
 )
-@click.option("--enable", "enable", multiple=True, type=int, help="Re-enable Commandment N, disabled in the config file.")
-@click.option("--disable", "disable", multiple=True, type=int, help="Disable Commandment N.")
-@click.option("--exclude", "exclude", multiple=True, help="Glob to exclude from the scan.")
-@click.option("--json", "json_out", type=click.Path(), help="Write Verdict JSON here.")
-@click.option("--html", "html_out", type=click.Path(), help="Write HTML report here.")
+@click.option("--enable", "enable", multiple=True, type=int, metavar="N", help="Re-enable Commandment N, disabled in the config file.")
+@click.option("--disable", "disable", multiple=True, type=int, metavar="N", help="Disable Commandment N.")
+@click.option("--exclude", "exclude", multiple=True, metavar="GLOB", help="Leave out the files GLOB matches.")
+@click.option("--json", "json_out", type=click.Path(), metavar="FILE", help="Write the Verdict as JSON to FILE (what `moses compare` reads).")
+@click.option("--html", "html_out", type=click.Path(), metavar="FILE", help="Write the HTML report to FILE.")
 @click.option("--deep", is_flag=True, help="Enable opt-in slow rules (mutation #20).")
-@click.option("--quiet", is_flag=True, help="Suppress terminal report.")
+@click.option("--quiet", is_flag=True, help="Print no report (the --fail-under line is still printed).")
+@click.option(
+    "--fail-under",
+    "fail_under",
+    type=click.FloatRange(0, 100),
+    metavar="N",
+    help="Exit 1 when the Score is under N (0-100).",
+)
+@click.option(
+    "--strict",
+    is_flag=True,
+    help="Make --fail-under read the strict Score, which counts suppressed Violations.",
+)
 def judge(
     path: str,
     config_file: str | None,
@@ -56,8 +70,19 @@ def judge(
     html_out: str | None,
     deep: bool,
     quiet: bool,
+    fail_under: float | None,
+    strict: bool,
 ) -> None:
-    """Judge the source tree at PATH and report a Score and Grade."""
+    """Judge the source tree at PATH and report a Score and Grade.
+
+    \b
+    Exit codes:
+      0  judged, whatever the Grade, and not under --fail-under
+      1  the Score (with --strict, the strict Score) is under --fail-under
+      2  a usage or configuration error, or nothing measured (no Score)
+    """
+    if strict and fail_under is None:
+        raise click.UsageError("--strict says which Score --fail-under reads; give --fail-under N")
     config = _discovered(path, config_file).with_overrides(
         enable=list(enable),
         disable=list(disable),
@@ -82,7 +107,63 @@ def judge(
 
         render_terminal(verdict)
 
-    sys.exit(_EXIT_BY_GRADE.get(verdict.grade, 2))
+    sys.exit(_gate(verdict, fail_under, strict))
+
+
+def _gate(verdict, fail_under: float | None, strict: bool) -> int:
+    """``judge``'s exit code: 2 when there is no Score, 1 when the Score
+    ``--fail-under`` reads (at two decimals, as saved) is under it, else 0.
+    The message names which Score was compared."""
+    if verdict.score is None:
+        click.echo("moses: nothing measured: no Score (no Python file Moses could judge)", err=True)
+        return 2
+    if fail_under is None:
+        return 0
+    name, score = ("strict Score", verdict.strict_score) if strict else ("Score", verdict.score)
+    under = round(score, 2) < fail_under
+    click.echo(f"moses: {name} {score:.2f} is {'' if under else 'not '}under --fail-under {fail_under:g}", err=True)
+    return 1 if under else 0
+
+
+@main.command("compare")
+@click.argument("before", type=click.Path(exists=True, dir_okay=False))
+@click.argument("after", type=click.Path(exists=True, dir_okay=False))
+@click.option("--json", "json_out", type=click.Path(dir_okay=False), metavar="FILE", help="Write the Delta as JSON to FILE.")
+@click.option(
+    "--force",
+    is_flag=True,
+    help="Compare Verdicts that are not comparable; the Delta then begins NOT COMPARABLE.",
+)
+def compare_cmd(before: str, after: str, json_out: str | None, force: bool) -> None:
+    """Compare two saved Verdicts (`moses judge --json`) and print the Delta:
+    new, fixed and newly suppressed Violations, and how the Score and each
+    Tablet moved from BEFORE to AFTER.
+
+    \b
+    Exit codes:
+      0  nothing got worse: no new Violation, no Tablet's score lower
+      1  a Violation is new, or a Tablet's score is lower (at two decimals)
+      2  a usage error, a file that is not a saved Verdict, or Verdicts not
+         comparable (Moses version, Benchmark, configuration, enabled
+         Commandments or judged scope differ) without --force
+    """
+    from .compare import compare
+
+    try:
+        delta = compare(before, after)
+    except ValueError as error:
+        click.echo(f"moses: {error}", err=True)
+        sys.exit(2)
+    if not delta.comparable and not force:
+        click.echo("moses: the Verdicts are not comparable:", err=True)
+        for reason in delta.reasons:
+            click.echo(f"  {reason}", err=True)
+        click.echo("moses: --force compares them anyway", err=True)
+        sys.exit(2)
+    if json_out:
+        Path(json_out).write_text(json.dumps(delta.to_dict(), indent=2) + "\n", encoding="utf-8")
+    click.echo(delta.render(), nl=False)
+    sys.exit(1 if delta.regressed else 0)
 
 
 @main.command()
