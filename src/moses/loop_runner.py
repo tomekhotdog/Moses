@@ -211,11 +211,20 @@ def loop_init(
             raise LoopError(f"worktree path already exists: {worktree}")
         _git_ok(["worktree", "add", "-b", branch, str(worktree), base_ref], target)
 
+    baseline = _score_of(worktree, target_path)
+    if baseline["score"] is None:
+        # No Score to beat: every Iteration would be rejected. Leave nothing behind.
+        if not in_place:
+            _git_ok(["worktree", "remove", "--force", str(worktree)], target)
+            _git_ok(["branch", "-D", branch], target)
+        raise LoopError(
+            f"nothing measured in {target_path or 'the tree'} at {base_ref}: the "
+            f"baseline has no Score to improve. Point --target-path at Python source."
+        )
+
     state_dir = worktree / state_dir_name
     _exclude_state_dir(worktree, state_dir_name)
     _copy_template(state_dir)
-
-    baseline = _score_of(worktree, target_path)
     campaign = {
         "schema_version": SCHEMA_VERSION,
         "created": _now(),

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from moses.loop_runner import LoopError, loop_check, loop_init, loop_status
+from moses.loop_runner import LoopError, default_worktree_path, loop_check, loop_init, loop_status
 
 
 def _git(args, cwd):
@@ -203,6 +203,36 @@ def test_cli_reports_a_loop_error_in_one_line(temp_repo):
     missing = CliRunner().invoke(cli.main, ["loop", "status", "--worktree", str(temp_repo)])
     assert missing.exit_code == 1
     assert missing.output.startswith("Error: ")
+
+
+@pytest.fixture
+def repo_without_python(tmp_path) -> Path:
+    repo = tmp_path / "docs-only"
+    repo.mkdir()
+    _git(["init", "-q"], repo)
+    _git(["config", "user.email", "t@t.co"], repo)
+    _git(["config", "user.name", "tester"], repo)
+    (repo / "README.md").write_text("# nothing to judge\n", encoding="utf-8")
+    _git(["add", "-A"], repo)
+    _git(["commit", "-qm", "init"], repo)
+    return repo
+
+
+def test_init_refuses_a_baseline_with_nothing_measured_in_place(repo_without_python):
+    # A baseline without a Score rejects every Iteration and leaves nothing
+    # to beat: the campaign must not start, nor leave a ledger behind.
+    with pytest.raises(LoopError, match="nothing measured"):
+        loop_init(target=repo_without_python, in_place=True, target_path="src/")
+    assert not (repo_without_python / ".moses" / "campaign.json").exists()
+
+
+def test_init_refuses_a_baseline_with_nothing_measured_and_removes_its_worktree(repo_without_python):
+    with pytest.raises(LoopError, match="nothing measured"):
+        loop_init(target=repo_without_python, target_path="src/")
+    assert not default_worktree_path(repo_without_python).exists()
+    assert "moses/loop" not in subprocess.run(
+        ["git", "branch", "--list"], cwd=repo_without_python, capture_output=True, text=True
+    ).stdout
 
 
 def test_worktree_mode_refuses_a_subdirectory_target(temp_repo):
