@@ -8,16 +8,14 @@ catalogue, groups them into seven **Tablets**, and emits a **Verdict**: a
 Score in [0, 100], a Grade A–F, a score per Tablet, ranked Hotspots,
 machine-readable JSON, and an HTML report.
 
-The scorer is **pure Python (the standard library's `ast`)** — no LLM, no network, fully
-deterministic.
+The scorer is **pure Python (the standard library's `ast`)** — no LLM, no
+network, fully deterministic. An LLM appears only in the optional autonomous
+**Loop**, where it plays the developer; Moses remains the judge.
 
-**Build status (2026-12-12).** Shipped: the seven Tablets, the
-80-repository Benchmark, Benchmark-derived Budgets, the Score as the mean of
-the Tablets, Verdict schema 2, the gated ValiditySuite, the CodeIndex,
-`[tool.moses]` configuration, git-aware discovery, suppressions and
-`strict_score`, and `moses.judge` / `moses.compare` with the Delta. Still to
-build (plan 4): `--fail-under` and the `compare` command. An LLM appears only in the optional autonomous **Loop**, where
-it plays the developer; Moses remains the judge.
+**Build status (2026-12-12).** Plans 1–4 are shipped: everything this spec
+describes except Commandment #19 (planned) and the pilot guide (plan 5). The
+Loop is experimental: it starts its agent with file edits only, so it cannot
+run the checks its brief asks for (plan 5 replaces it).
 
 ## The primitive
 
@@ -320,17 +318,23 @@ back).
 ## CLI surface
 
 ```
-moses judge <path> [--config f] [--disable N] [--exclude glob]
+moses judge <path> [--config f] [--enable N] [--disable N] [--exclude glob]
                    [--json out.json] [--html out.html] [--deep] [--quiet]
-                   [--fail-under N]
-moses compare <before.json> <after.json> [--json out.json]
-moses prompt <N>                       # curated refactoring brief for Commandment N
+                   [--fail-under N [--strict]]
+moses compare <before.json> <after.json> [--json out.json] [--force]
+moses prompt <N> [<path>]              # refactoring brief for Commandment N (+ its Violations)
 moses loop init|run|watch|stop|check|status …
 moses --version
 ```
 
-`judge` exits 0 unless `--fail-under` is breached (exit 1). `compare` exits 1
-when Violations are new or a Tablet got worse. Usage errors exit 2.
+| Command | 0 | 1 | 2 |
+|---|---|---|---|
+| `judge` | judged, whatever the Grade | the Score (`--strict`: the strict Score), rounded to two decimals, is under `--fail-under` | usage or configuration error; `--strict` without `--fail-under`; nothing measured |
+| `compare` | no new Violation, no Tablet's score lower at two decimals | a new Violation, or a Tablet's score lower | unreadable or invalid Verdict, another `schema_version`, or not comparable without `--force` (the reasons are printed) |
+
+A Tablet measured on only one side never counts as worse. With `--force`
+the Delta begins `NOT COMPARABLE`; across a disabled rule its Violations
+then read as fixed, which is what the refusal exists to stop.
 
 ## Evidence: the ValiditySuite
 

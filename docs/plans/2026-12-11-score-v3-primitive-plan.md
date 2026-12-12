@@ -127,7 +127,7 @@ extra walks; #2's per-class walks; `statement_share` per row); Test
 - Tests: a line shift creates no new Violation; renaming a function moves
   its Violations (documented); a changed enabled set is not comparable.
 
-### Task 6: The CLI
+### Task 6: The CLI ✅
 **Depends on:** Task 5
 
 **Files:** `src/moses/cli.py`; Test `tests/integration/test_cli.py`.
@@ -140,7 +140,7 @@ extra walks; #2's per-class walks; `statement_share` per row); Test
   a Tablet's score is worse, 0 otherwise; prints the Delta; refuses (exit 2)
   when not comparable unless `--force`.
 
-### Task 7: End to end on a service-shaped fixture
+### Task 7: End to end on a service-shaped fixture ✅
 **Depends on:** Task 6
 
 **Files:** `tests/fixtures/service/` (a small FastAPI-style service: app
