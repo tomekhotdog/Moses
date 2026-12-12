@@ -114,3 +114,48 @@ def test_pidfile_roundtrip_and_harness_running(inited_repo):
 def test_loop_stop_without_pidfile(inited_repo):
     from moses.loop_runner import loop_stop
     assert loop_stop(worktree=inited_repo, state_dir_name=".moses") == "no running campaign"
+
+
+def _detached_sleeper(ignore_sigterm: bool) -> int:
+    """Start a ``sleep`` that leads its own process group and is not our
+    child (as a detached harness is not the dashboard's), and return its pid."""
+    launcher = (
+        "import signal, subprocess\n"
+        + ("signal.signal(signal.SIGTERM, signal.SIG_IGN)\n" if ignore_sigterm else "")
+        + "print(subprocess.Popen(['sleep', '60'], start_new_session=True,"
+        + " stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).pid)\n"
+    )
+    out = subprocess.run([sys.executable, "-c", launcher], check=True, capture_output=True, text=True)
+    return int(out.stdout)
+
+
+def _gone(pid: int) -> bool:
+    import time
+    from moses.loop_runner import _pid_alive
+
+    deadline = time.monotonic() + 5
+    while _pid_alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return not _pid_alive(pid)
+
+
+@pytest.mark.parametrize("ignore_sigterm", [False, True], ids=["terminates", "killed-after-grace"])
+def test_loop_stop_ends_a_running_harness_and_clears_its_pidfile(inited_repo, ignore_sigterm):
+    from moses.loop_runner import _resolve_state, loop_stop, read_pidfile, write_pidfile
+
+    paths = _resolve_state(inited_repo, ".moses")
+    pid = _detached_sleeper(ignore_sigterm)
+    write_pidfile(paths, pid)
+    assert loop_stop(worktree=inited_repo, state_dir_name=".moses") == f"stopped campaign (pid {pid})"
+    assert _gone(pid)
+    assert read_pidfile(paths) is None
+    assert not (paths.state_dir / "harness.pid").exists()
+
+
+def test_loop_stop_clears_a_stale_pidfile(inited_repo):
+    from moses.loop_runner import _resolve_state, loop_stop, write_pidfile
+
+    paths = _resolve_state(inited_repo, ".moses")
+    write_pidfile(paths, 999999)
+    assert loop_stop(worktree=inited_repo, state_dir_name=".moses") == "no running campaign"
+    assert not (paths.state_dir / "harness.pid").exists()

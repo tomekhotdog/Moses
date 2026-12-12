@@ -246,3 +246,99 @@ def test_worktree_mode_refuses_a_subdirectory_target(temp_repo):
     assert "moses/loop" not in subprocess.run(
         ["git", "branch", "--list"], cwd=temp_repo, capture_output=True, text=True
     ).stdout
+
+
+def test_worktree_mode_starts_the_campaign_on_its_own_branch(temp_repo, tmp_path):
+    # The default mode never touches the developer's tree: a new worktree on a
+    # new branch holds the campaign, its state dir hidden from git there too.
+    worktree = tmp_path / "campaign"
+    summary = loop_init(target=temp_repo, branch="moses/test", worktree_path=str(worktree), target_path="src/")
+    assert "Initialised Moses loop [worktree (moses/test)]" in summary
+    assert f"worktree:   {worktree.resolve()}" in summary
+    campaign = json.loads((worktree / ".moses" / "campaign.json").read_text())
+    assert (campaign["branch"], campaign["in_place"], campaign["base_ref"]) == ("moses/test", False, "HEAD")
+    assert campaign["best"] == campaign["baseline"]
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--branch"], cwd=worktree, check=True, capture_output=True, text=True
+    )
+    assert status.stdout == "## moses/test\n"
+    assert not (temp_repo / ".moses").exists()
+
+
+def test_worktree_mode_refuses_an_existing_worktree_path(temp_repo, tmp_path):
+    taken = tmp_path / "taken"
+    taken.mkdir()
+    with pytest.raises(LoopError, match="already exists"):
+        loop_init(target=temp_repo, worktree_path=str(taken), target_path="src/")
+
+
+def _campaign_with(temp_repo, iterations, best_offset=None):
+    """Write ``iterations`` (built from the baseline Score and HEAD) into a
+    fresh in-place campaign; return its path."""
+    loop_init(target=temp_repo, in_place=True, target_path="src/")
+    campaign_path = temp_repo / ".moses" / "campaign.json"
+    campaign = json.loads(campaign_path.read_text())
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=str(temp_repo), capture_output=True, text=True
+    ).stdout.strip()
+    campaign["iterations"] = iterations(campaign["baseline"]["score"], commit)
+    if best_offset is not None:
+        campaign["best"] = {"score": campaign["baseline"]["score"] + best_offset}
+    campaign_path.write_text(json.dumps(campaign), encoding="utf-8")
+    return campaign
+
+
+def test_status_shows_the_last_iterations_score_change(temp_repo):
+    _campaign_with(temp_repo, lambda base, commit: [
+        {"iteration": 1, "score_before": base, "score_after": base + 1.256},
+        {"iteration": 2, "score_before": base + 1.256, "score_after": base},
+    ])
+    last = loop_status(worktree=temp_repo).splitlines()[-1]
+    assert last.endswith("(-1.26)")
+    assert last.startswith("  last:       #2 ")
+
+
+def test_status_signs_a_gain_and_omits_an_unknown_change(temp_repo):
+    _campaign_with(temp_repo, lambda base, commit: [
+        {"iteration": 1, "score_before": base, "score_after": base},
+    ])
+    assert loop_status(worktree=temp_repo).endswith("(+0.0)")
+    _campaign_with(temp_repo, lambda base, commit: [{"iteration": 1, "score_before": base}])
+    assert loop_status(worktree=temp_repo).endswith(" -> None")
+
+
+def test_check_reports_each_broken_invariant_in_order(temp_repo):
+    # Iteration 2 starts from a Score iteration 1 did not end on, lets
+    # Violations rise unflagged and drops a measured rule; iteration 3 has no
+    # score_after, so iteration 4 must start from iteration 2's.
+    campaign = _campaign_with(temp_repo, lambda base, commit: [
+        {"iteration": 1, "commit": commit, "score_before": base, "score_after": base + 2,
+         "measured_rules": [3, 5]},
+        {"iteration": 2, "commit": commit, "score_before": base + 1, "score_after": base + 4,
+         "violations_before": 3, "violations_after": 4, "measured_rules": [3]},
+        {"iteration": 3, "commit": commit, "score_before": base + 4},
+        {"iteration": 4, "commit": "deadbeef" * 5, "score_before": base + 4, "score_after": base + 3},
+    ], best_offset=3)
+    from moses.loop_runner import _resolve_state, _validate_campaign
+
+    base = campaign["baseline"]["score"]
+    assert list(_validate_campaign(campaign, _resolve_state(temp_repo, ".moses"))) == [
+        f"iteration 2: score_before {base + 1} != prior score_after {base + 2}",
+        "iteration 2: violations rose 3->4 without regression flag",
+        "iteration 2: measured set shrank vs prior ([5])",
+        "iteration 3: missing 'score_after'",
+        "iteration 4: commit deadbeef not found in repo",
+        f"best.score {base + 3} lower than an observed score",
+    ]
+
+
+def test_check_accepts_scores_within_rounding_and_numbers_unlabelled_records(temp_repo):
+    campaign = _campaign_with(temp_repo, lambda base, commit: [
+        {"commit": commit, "score_before": base + 0.005, "score_after": base + 1},
+        {"commit": commit, "score_after": base + 2},
+    ], best_offset=1.995)
+    from moses.loop_runner import _resolve_state, _validate_campaign
+
+    assert list(_validate_campaign(campaign, _resolve_state(temp_repo, ".moses"))) == [
+        "iteration 1: missing 'score_before'",
+    ]
