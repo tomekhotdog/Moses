@@ -136,6 +136,21 @@ def test_measure_records_shares_per_tablet_and_commandment(tmp_path):
     assert entry["commandments"]["12"] == 0.0
 
 
+def test_a_repositorys_own_suppressions_do_not_lower_the_benchmark(tmp_path):
+    # The Benchmark ranks code, not its authors' claims against the judge: a
+    # repository that excused its Violations would read cleaner than it is
+    # and pull every quantile down. Its shares are the strict ones.
+    source = "def price(amount):\n    return amount * 1.17 + 42\n"
+    repo = Repo("demo", "https://example.com/demo.git", "a" * 40, "library", ".")
+    (tmp_path / "a.py").write_text(source, encoding="utf-8")
+    honest = measure(repo, tmp_path)
+    (tmp_path / "a.py").write_text(source.replace("+ 42", "+ 42  # moses: ignore[C25]"), encoding="utf-8")
+    excused = measure(repo, tmp_path)
+    assert honest["commandments"]["25"] > 0
+    assert excused["tablets"] == honest["tablets"]
+    assert excused["commandments"] == honest["commandments"]
+
+
 SMELLY_TEST = '''
 from pkg.bad import process_everything, compute_score
 from pkg import good

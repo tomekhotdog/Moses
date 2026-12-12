@@ -39,9 +39,10 @@ import moses
 from moses import __version__
 from moses.commandments import ALL_COMMANDMENTS
 from moses.config import DEEP_ONLY, Config
-from moses.engine import run
 from moses.loader import load_codebase
 from moses.normalisation import signature_digest
+from moses.suppressions import Suppressions
+from moses.tablets import judge_tablets
 
 from . import units as units_module
 
@@ -191,24 +192,29 @@ def _untrusted_git():
 def measure(repo: Repo, checkout: Path) -> dict:
     """Judge the package as a user's ``moses judge <path>`` would: its tests
     join it, and paths are relative to the repository root, so that a
-    test's ``import package`` reaches the package."""
+    test's ``import package`` reaches the package. The shares are strict:
+    the repository's own ``# moses: ignore`` comments are not honoured, so
+    a repository that excused its Violations cannot pull the quantiles
+    down."""
+    config = declared(repo, checkout)
     with _untrusted_git():
-        verdict = run(checkout / repo.path, declared(repo, checkout))
+        codebase = load_codebase(checkout / repo.path, config)
+    tablets, _violations = judge_tablets(codebase, config, Suppressions())
     return {
         "name": repo.name,
         "sha": repo.sha,
         "kind": repo.kind,
         "stars": repo.stars,
         "signature": _detectors_digest(),
-        "non_blank_loc": verdict.overview["non_blank_loc"],
+        "non_blank_loc": codebase.non_blank_loc,
         "tablets": {
             tablet.name: round(tablet.flagged_share, 6)
-            for tablet in verdict.tablets
+            for tablet in tablets
             if tablet.flagged_share is not None
         },
         "commandments": {
             str(row["number"]): row["flagged_share"]
-            for t in verdict.tablets
+            for t in tablets
             for row in t.commandments
             if row["flagged_share"] is not None
         },
