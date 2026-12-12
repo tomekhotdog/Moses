@@ -132,3 +132,14 @@ def test_enable_re_enables_a_rule_the_config_file_disabled(tmp_path: Path):
     cfg_file.write_text("disabled: [11, 13]\n")
     cfg = Config.from_file(cfg_file).with_overrides(enable=[13], disable=[25])
     assert (cfg.is_enabled(11), cfg.is_enabled(13), cfg.is_enabled(25)) == (False, True, False)
+
+
+def test_a_tool_path_in_the_config_file_is_ignored_like_any_unknown_key(tmp_path: Path):
+    # `jscpd_path` and `mutmut_path` were accepted and read by nothing: a
+    # setting that changes nothing must not look like one. Like any key Moses
+    # does not know, they are ignored, and Config does not carry them.
+    cfg_file = tmp_path / "moses.yaml"
+    cfg_file.write_text("disabled: [11]\njscpd_path: /opt/jscpd\nmutmut_path: /opt/mutmut\n")
+    cfg = Config.from_file(cfg_file)
+    assert not cfg.is_enabled(11)
+    assert not hasattr(cfg, "jscpd_path") and not hasattr(cfg, "mutmut_path")

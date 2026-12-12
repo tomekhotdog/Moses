@@ -81,8 +81,6 @@ class Config:
     disabled: set[int] = field(default_factory=set)
     excludes: list[str] = field(default_factory=list)
     deep: bool = False  # runs #20, mutation testing
-    jscpd_path: str | None = None  # external duplication tool for #16
-    mutmut_path: str | None = None  # override binary for #20
     commandments: CommandmentsConfig = field(default_factory=CommandmentsConfig.default)
 
     def is_enabled(self, number: int) -> bool:
@@ -104,10 +102,6 @@ class Config:
             cfg.excludes = list(data["excludes"])
         if "deep" in data:
             cfg.deep = bool(data["deep"])
-        if "jscpd_path" in data:
-            cfg.jscpd_path = data["jscpd_path"]
-        if "mutmut_path" in data:
-            cfg.mutmut_path = data["mutmut_path"]
         return cfg
 
     def with_overrides(
@@ -122,7 +116,5 @@ class Config:
             disabled=(self.disabled - set(enable or [])) | set(disable or []),
             excludes=self.excludes + list(exclude or []),
             deep=self.deep if deep is None else deep,
-            jscpd_path=self.jscpd_path,
-            mutmut_path=self.mutmut_path,
             commandments=self.commandments,
         )
