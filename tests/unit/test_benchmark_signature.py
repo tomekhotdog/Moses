@@ -68,3 +68,13 @@ def test_the_signature_covers_every_detector_and_every_default():
     assert "commandments/_complexity.py" in signature["sources"]  # shared helpers measure too
     assert signature["defaults"]["25"]["allowed"] == [-1, 0, 1]  # a set, written in order
     assert {"32", "33", "34"} <= set(signature["defaults"])  # preview rules are judged too
+
+
+def test_a_detector_that_runs_only_with_deep_is_not_signed():
+    # The Benchmark is judged without --deep, so #20 never measured a share
+    # in it: its code is not what the quantiles depend on, and changing it
+    # must not make the table stale (rebuilding takes an hour).
+    signature = detector_signature()
+    assert "commandments/c20_mutation.py" not in signature["sources"]
+    assert "20" not in signature["defaults"]
+    assert "commandments/c11_small_functions.py" in signature["sources"]

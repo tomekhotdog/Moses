@@ -1011,7 +1011,6 @@
       "commandments/c16_dry.py": "dee3c430515096c706bd58dcb8289d306c9d7fb8e52b62c94d16082fface6576",
       "commandments/c17_commented_out_code.py": "6d40e6e7494704fcaebc1d340ba5cd5dbd3081d8af449a21791e84a7210e138c",
       "commandments/c18_empty_catch.py": "6869e5b691dd3b89805c3dc87a666b42bda808ac43cb9549b425236ccb76b0cb",
-      "commandments/c20_mutation.py": "301b2965b1bfeede0d5782a9f0e9911328b49cbf3d1003f72fd43cd303863770",
       "commandments/c21_cohesive_classes.py": "838162d8e589f32da1cf6046a725204e18c86e9ba2cbab9ca115bd085d1c4595",
       "commandments/c22_law_of_demeter.py": "a1fea114c3b89066d0c6e0b224ec325469544bf272627fc8d08eb05901af0bec",
       "commandments/c23_narrow_scope.py": "d578e71836e08dbd5e46c6762536e527a12cecdb23da1f06e922547bc9c60d6e",
@@ -1078,7 +1077,6 @@
         "min_run": 2
       },
       "18": {},
-      "20": {},
       "21": {},
       "22": {},
       "23": {

@@ -37,7 +37,7 @@ from time import perf_counter
 import moses
 from moses import __version__
 from moses.commandments import ALL_COMMANDMENTS
-from moses.config import Config
+from moses.config import DEEP_ONLY, Config
 from moses.engine import run
 from moses.loader import load_codebase
 from moses.normalisation import signature_digest
@@ -212,17 +212,27 @@ def _plain(value):
     return list(value) if isinstance(value, tuple) else value
 
 
+def _rule_of(path: str) -> int | None:
+    """The Commandment whose detector ``path`` is; ``None`` for a helper."""
+    rule = re.fullmatch(r"commandments/c(\d+)_\w+\.py", path)
+    return int(rule.group(1)) if rule else None
+
+
 def detector_signature(root: Path = MOSES_SOURCE) -> dict:
     """What the Benchmark's FlaggedShares depend on: the code of every
-    detector, its helpers and the Tablets, and every RuleConfig default."""
+    detector, its helpers and the Tablets, and every RuleConfig default. A
+    detector that runs only with --deep is left out: the Benchmark is judged
+    without it, so it measured no share there."""
     sources = {
-        path.relative_to(root).as_posix(): code_digest(path.read_text(encoding="utf-8"))
+        relpath: code_digest(path.read_text(encoding="utf-8"))
         for pattern in SIGNED_SOURCES
         for path in sorted(root.glob(pattern))
+        if _rule_of(relpath := path.relative_to(root).as_posix()) not in DEEP_ONLY
     }
     defaults = {
         str(c.number): {key: _plain(value) for key, value in asdict(c.RuleConfig()).items()}
         for c in sorted(ALL_COMMANDMENTS, key=lambda c: c.number)
+        if c.number not in DEEP_ONLY
     }
     return {"sources": sources, "defaults": defaults}
 
@@ -230,8 +240,8 @@ def detector_signature(root: Path = MOSES_SOURCE) -> dict:
 def _source_named(path: str, change: str) -> str:
     """``#11 source changed (commandments/c11_small_functions.py)``: a
     detector's file is named by its rule, any other file by its path."""
-    rule = re.fullmatch(r"commandments/c(\d+)_\w+\.py", path)
-    return f"#{int(rule.group(1))} source {change} ({path})" if rule else f"{path} source {change}"
+    rule = _rule_of(path)
+    return f"#{rule} source {change} ({path})" if rule is not None else f"{path} source {change}"
 
 
 def stale_parts(recorded: dict | None, current: dict) -> list[str]:
