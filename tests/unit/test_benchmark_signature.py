@@ -78,3 +78,9 @@ def test_a_detector_that_runs_only_with_deep_is_not_signed():
     assert "commandments/c20_mutation.py" not in signature["sources"]
     assert "20" not in signature["defaults"]
     assert "commandments/c11_small_functions.py" in signature["sources"]
+
+
+def test_the_code_index_every_detector_reads_is_signed():
+    # The CodeIndex decides which nodes, functions and classes every detector
+    # sees: a change there can move any share without touching a detector.
+    assert "code_index.py" in detector_signature()["sources"]

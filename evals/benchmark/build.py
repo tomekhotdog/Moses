@@ -196,7 +196,7 @@ def quantiles(values: list[float], count: int = QUANTILE_COUNT) -> list[float]:
 
 
 MOSES_SOURCE = Path(moses.__file__).parent
-SIGNED_SOURCES = ("commandments/*.py", "tablets.py")
+SIGNED_SOURCES = ("commandments/*.py", "code_index.py", "tablets.py")
 
 
 def code_digest(text: str) -> str:
