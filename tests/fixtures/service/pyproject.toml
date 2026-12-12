@@ -1,0 +1,17 @@
+[project]
+name = "bookshop"
+version = "0.3.0"
+description = "A small bookshop ordering service."
+requires-python = ">=3.12"
+
+[tool.moses]
+tests = ["tests"]
+exclude = ["scripts"]
+
+# Prices are discounted by a percentage: 100 is not a magic number here.
+[tool.moses.rules.C25]
+allowed = [0, 1, -1, 100]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -13,6 +13,10 @@ from moses.models import Codebase, SourceFile
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
+# Fixtures are projects Moses judges, some with test suites of their own
+# (`fixtures/service/tests`): their tests run in their own project, not here.
+collect_ignore_glob = ["fixtures/*"]
+
 
 @pytest.fixture
 def bad_codebase() -> Codebase:
