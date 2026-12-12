@@ -105,11 +105,15 @@ class SourceFile:
 @dataclass
 class Codebase:
     """A loaded source tree. ``skipped`` lists the files the loader could not
-    read, each with its reason."""
+    read or found generated, each with its reason; ``excluded_count`` counts
+    the files an exclusion left out; ``discovery`` says how the files were
+    found."""
 
     root: Path
     files: list[SourceFile] = field(default_factory=list)
     skipped: list[dict] = field(default_factory=list)
+    excluded_count: int = 0
+    discovery: dict = field(default_factory=dict)
 
     @property
     def total_loc(self) -> int:

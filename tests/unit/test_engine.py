@@ -146,7 +146,7 @@ def test_files_that_cannot_be_read_or_parsed_are_listed(tmp_path):
     (root / "pkg" / "latin.py").write_bytes(b"NAME = '\xe9'\n")
     verdict = run(root)
     assert verdict.skipped_files == [
-        {"file": "pkg/broken.py", "reason": "does not parse"},
+        {"file": "pkg/broken.py", "reason": "syntax_error"},
         {"file": "pkg/latin.py", "reason": "not UTF-8"},
     ]
 

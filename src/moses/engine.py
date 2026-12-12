@@ -77,10 +77,10 @@ def hotspots(tablets: list[TabletResult], violations: list[Violation]) -> list[d
 
 
 def _skipped_files(codebase: Codebase) -> list[dict]:
-    """Files the loader could not read, and files that do not parse: no
-    Commandment sees inside either."""
+    """Files the loader could not read or found generated, and files that do
+    not parse: no Commandment sees inside any of them."""
     unparsed = [
-        {"file": f.relpath, "reason": "does not parse"} for f in codebase.files if parse_file(f) is None
+        {"file": f.relpath, "reason": "syntax_error"} for f in codebase.files if parse_file(f) is None
     ]
     return sorted(codebase.skipped + unparsed, key=lambda entry: entry["file"])
 
@@ -92,6 +92,7 @@ def _overview(codebase: Codebase) -> dict:
         "non_blank_loc": codebase.non_blank_loc,
         "language_mix": {"python": len(codebase.files)},
         "test_file_count": sum(1 for f in codebase.files if f.is_test),
+        "excluded_file_count": codebase.excluded_count,
     }
 
 
@@ -118,6 +119,7 @@ def run(path, config: Config | None = None) -> Verdict:
             "platform": platform.platform(),
             "deep": config.deep,
             "config": config.describe(),
+            "discovery": codebase.discovery,
             "benchmark": load_benchmark().describe(),
         },
     )
