@@ -226,3 +226,100 @@ def test_read_diff_returns_patch_and_is_tolerant(tmp_path):
     assert "moses: C25 add f" in out               # subject header
     assert read_diff(sd, None) == ""               # no commit
     assert read_diff(sd, "deadbeef") == ""         # unknown commit → no raise
+
+
+def test_rows_take_subject_commandment_and_diffstat_from_git(tmp_path):
+    sd, sha = _git_repo(tmp_path)
+    campaign = _campaign()
+    campaign["iterations"] = [{"iteration": 1, "score_before": 80.0, "score_after": 82.0,
+                               "commit": sha, "subject": "stale C3", "diffstat": "stale"},
+                              {"iteration": 2, "commit": None}]
+    _write(sd, campaign)
+    s = read_state(sd)
+    assert s.rows[0].subject == "moses: C25 add f"   # git wins over the stored subject
+    assert s.rows[0].commandment == "C25"
+    assert "f.py" in s.last_diffstat                  # the last commit's stat, via git
+    assert "stale" not in s.last_diffstat
+
+
+def test_ledger_fallbacks_without_git(tmp_path):
+    # Demo mode: no repo, so subjects and the diffstat come from the ledger itself.
+    sd = tmp_path / ".moses"
+    campaign = _campaign()
+    campaign["iterations"][0]["subject"] = "moses: C7 tidy"
+    campaign["iterations"][0]["diffstat"] = "first"
+    campaign["iterations"][1]["diffstat"] = "last"
+    campaign["iterations"].append({"iteration": 3, "commit": "fff999", "diffstat": None})
+    _write(sd, campaign)
+    s = read_state(sd)
+    assert (s.rows[0].subject, s.rows[0].commandment) == ("moses: C7 tidy", "C7")
+    assert (s.rows[1].subject, s.rows[1].commandment) == ("", "—")
+    assert s.rows[2].diffstat == ""                   # a null stat reads as empty
+    assert s.last_diffstat == ""                      # the LAST iteration's stored stat
+    campaign["iterations"].pop()
+    _write(sd, campaign)
+    assert read_state(sd).last_diffstat == "last"
+
+
+def test_row_fields_default_for_a_sparse_record(tmp_path):
+    sd = tmp_path / ".moses"
+    _write(sd, {"iterations": [{"regression": 1}]})
+    row = read_state(sd).rows[0]
+    assert (row.iteration, row.score_before, row.score_after, row.commit) == (0, None, None, None)
+    assert (row.violations_before, row.violations_after, row.grade_after) == (None, None, None)
+    assert row.regression is True and row.subject == "" and row.diffstat == ""
+
+
+def test_null_sections_and_missing_target_path_tolerated(tmp_path):
+    sd = tmp_path / ".moses"
+    _write(sd, {"baseline": None, "best": None, "iterations": None})
+    s = read_state(sd)
+    assert s.exists is True and s.target_path == "src/" and s.branch is None
+    assert (s.baseline_score, s.baseline_grade, s.best_score, s.best_grade) == (None,) * 4
+    assert s.rows == () and s.scores == () and s.baseline_rules == {}
+    assert s.last_diffstat == ""
+
+
+def test_missing_campaign_still_reports_live_files(tmp_path):
+    sd = tmp_path / ".moses"
+    sd.mkdir()
+    (sd / "loop.log").write_text("hello\n", encoding="utf-8")
+    (sd / "status.json").write_text(json.dumps({"phase": "done"}), encoding="utf-8")
+    (sd / "verdict.json").write_text(json.dumps({"commandments": [
+        {"number": 1, "name": "A", "score": 5.0, "status": "measured"}]}), encoding="utf-8")
+    s = read_state(sd)
+    assert s.exists is False and s.target_path == "" and s.branch is None
+    assert s.rows == () and s.scores == () and s.baseline_rules == {}
+    assert s.finished is True and s.current is None
+    assert s.log_tail == ("hello",) and [r.number for r in s.all_rules] == [1]
+    assert s.last_diffstat == "" and s.baseline_score is None and s.best_grade is None
+
+
+def test_rules_come_from_the_newest_verdict_and_weakest_is_six(tmp_path):
+    import os
+
+    sd = tmp_path / ".moses"
+    older = {"commandments": [
+        {"number": n, "name": f"R{n}", "score": float(n), "status": "measured"} for n in range(1, 9)
+    ]}
+    newer = {"commandments": [{"number": 99, "name": "New", "score": None, "status": "measured"}]}
+    _write(sd, _campaign(), verdict=older)
+    s = read_state(sd)  # only verdict.json exists
+    assert [r.number for r in s.weakest_rules] == [1, 2, 3, 4, 5, 6]
+    assert len(s.all_rules) == 8
+    (sd / "after.json").write_text(json.dumps(newer), encoding="utf-8")
+    os.utime(sd / "verdict.json", (1_000_000, 1_000_000))
+    s = read_state(sd)
+    assert [(r.number, r.score) for r in s.all_rules] == [(99, 0.0)]  # None score reads 0.0
+    os.utime(sd / "after.json", (500_000, 500_000))
+    assert [r.number for r in read_state(sd).all_rules][0] == 1       # verdict.json is newer
+
+
+def test_current_iteration_defaults_for_missing_fields(tmp_path):
+    sd = tmp_path / ".moses"
+    _write(sd, _campaign())
+    (sd / "status.json").write_text(json.dumps({"phase": "engine"}), encoding="utf-8")
+    cur = read_state(sd).current
+    assert cur is not None
+    assert (cur.iteration, cur.max_iterations, cur.phase) == (0, 0, "engine")
+    assert (cur.before_score, cur.before_violations, cur.started_at) == (None, None, None)

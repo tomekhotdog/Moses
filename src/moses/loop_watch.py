@@ -130,15 +130,21 @@ class CampaignState:
         )
 
 
-def _read_json(path: Path) -> dict | None:
+def _as_dict(value: object) -> dict:
+    """``value`` when it is a JSON object, else an empty one."""
+    return value if isinstance(value, dict) else {}
+
+
+def _read_json(path: Path) -> object | None:
+    """The parsed JSON at ``path``; None when it is missing or malformed."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) else None
 
 
 def _mtime(p: Path) -> float:
+    """When ``p`` last changed; a missing file reads as the epoch, older than any real one."""
     try:
         return p.stat().st_mtime
     except OSError:
@@ -155,21 +161,17 @@ def _git(args: list[str], cwd: Path) -> str:
         return ""
 
 
-def _commit_subjects(commits: list[str | None], worktree: Path) -> dict[str, str]:
+def _commit_subjects(commits: list[str], worktree: Path) -> dict[str, str]:
     """Map each commit -> its subject line in a single git call.
 
-    Robust to missing commits / no repo: a failed git call yields no subjects.
+    Robust to missing commits / no repo: a failed git call yields no subjects,
+    and a commit with an empty subject maps to ''.
     """
-    subjects: dict[str, str] = {}
-    hashes = [c for c in commits if c]
-    if not hashes:
-        return subjects
-    out = _git(["log", "--no-walk", "--format=%H%x09%s", *hashes], worktree)
-    for line in out.splitlines():
-        h, _, subj = line.partition("\t")
-        if h and subj:
-            subjects[h.strip()] = subj.strip()
-    return subjects
+    if not commits:
+        return {}
+    out = _git(["log", "--no-walk", "--format=%H%x09%s", *commits], worktree)
+    lines = (line.partition("\t") for line in out.splitlines())
+    return {h.strip(): subj.strip() for h, _, subj in lines}
 
 
 def read_log(state_dir: str | Path) -> tuple[str, ...]:
@@ -181,14 +183,19 @@ def read_log(state_dir: str | Path) -> tuple[str, ...]:
     return tuple(text.splitlines())
 
 
+def _git_show(state_dir: Path, commit: str | None, *options: str) -> str:
+    """``git show`` of one iteration's ``commit`` in the campaign worktree (the
+    state dir's parent). '' when there is no commit, no repo, or git fails."""
+    if not commit:
+        return ""
+    return _git(["show", *options, commit], state_dir.parent).strip()
+
+
 def read_diff(state_dir: str | Path, commit: str | None) -> str:
     """The full unified diff for one iteration's ``commit`` (subject, diffstat,
     then patch, via ``git show``). Returns '' when unavailable — no commit, no
     repo, or demo mode. Never raises; callers fall back to a stored diffstat."""
-    if not commit:
-        return ""
-    worktree = Path(state_dir).parent
-    return _git(["show", "--stat", "--patch", "--format=%s%n", commit], worktree).strip()
+    return _git_show(Path(state_dir), commit, "--stat", "--patch", "--format=%s%n")
 
 
 def _coerce_rule_map(raw: object) -> dict[int, float]:
@@ -196,9 +203,7 @@ def _coerce_rule_map(raw: object) -> dict[int, float]:
     entries with non-numeric keys or values are skipped (upholds the reader's
     'never raises on malformed input' contract)."""
     out: dict[int, float] = {}
-    if not isinstance(raw, dict):
-        return out
-    for k, v in raw.items():
+    for k, v in _as_dict(raw).items():
         try:
             out[int(k)] = float(v)
         except (TypeError, ValueError):
@@ -208,14 +213,8 @@ def _coerce_rule_map(raw: object) -> dict[int, float]:
 
 def _measured_rules(state_dir: Path) -> tuple[RuleScore, ...]:
     """All measured rules from the most recent verdict snapshot, weakest-first."""
-    candidates = [state_dir / "after.json", state_dir / "verdict.json"]
-    existing = [p for p in candidates if p.exists()]
-    if not existing:
-        return ()
-    latest = max(existing, key=_mtime)
-    verdict = _read_json(latest)
-    if not verdict:
-        return ()
+    latest = max((state_dir / "after.json", state_dir / "verdict.json"), key=_mtime)
+    verdict = _as_dict(_read_json(latest))
     measured = [
         RuleScore(c.get("number"), c.get("name", "?"), c.get("score") or 0.0)
         for c in verdict.get("commandments", [])
@@ -225,18 +224,17 @@ def _measured_rules(state_dir: Path) -> tuple[RuleScore, ...]:
     return tuple(measured)
 
 
-def _current_iteration(state_dir: Path) -> "CurrentIteration | None":
+def _current_iteration(status: dict) -> "CurrentIteration | None":
     """The in-flight iteration from status.json, or None when absent/done."""
-    data = _read_json(state_dir / "status.json")
-    if not data or data.get("phase") == "done":
+    if not status or status.get("phase") == "done":
         return None
     return CurrentIteration(
-        iteration=data.get("iteration", 0),
-        max_iterations=data.get("max_iterations", 0),
-        phase=data.get("phase", ""),
-        before_score=data.get("before_score"),
-        before_violations=data.get("before_violations"),
-        started_at=data.get("started_at"),
+        iteration=status.get("iteration", 0),
+        max_iterations=status.get("max_iterations", 0),
+        phase=status.get("phase", ""),
+        before_score=status.get("before_score"),
+        before_violations=status.get("before_violations"),
+        started_at=status.get("started_at"),
     )
 
 
@@ -244,28 +242,14 @@ def read_state(state_dir: str | Path) -> CampaignState:
     """Snapshot the campaign at ``state_dir``. Never raises on malformed input."""
     state_dir = Path(state_dir)
     worktree = state_dir.parent  # the state dir is always .moses/ inside the campaign worktree
-    log_tail = read_log(state_dir)[-200:]
     all_rules = _measured_rules(state_dir)
-    weakest = all_rules[:6]
-    status = _read_json(state_dir / "status.json")
-    current = _current_iteration(state_dir)
-    finished = bool(status) and status.get("phase") == "done"
-    campaign = _read_json(state_dir / "campaign.json")
-    if not campaign:
-        return CampaignState(
-            exists=False, target_path="", branch=None,
-            baseline_score=None, baseline_grade=None,
-            best_score=None, best_grade=None,
-            rows=(), scores=(), weakest_rules=weakest,
-            all_rules=all_rules, baseline_rules={}, current=current,
-            finished=finished, log_tail=log_tail, last_diffstat="",
-        )
-
+    status = _as_dict(_read_json(state_dir / "status.json"))
+    campaign = _as_dict(_read_json(state_dir / "campaign.json"))
     baseline = campaign.get("baseline") or {}
     best = campaign.get("best") or {}
     iterations = campaign.get("iterations") or []
 
-    commits = [it.get("commit") for it in iterations]
+    commits = list(filter(None, (it.get("commit") for it in iterations)))
     subjects = _commit_subjects(commits, worktree)
 
     rows = []
@@ -275,7 +259,7 @@ def read_state(state_dir: str | Path) -> CampaignState:
         # record (keeps the ledger self-describing when git is unavailable — e.g.
         # demo mode).
         subject = subjects.get(commit) or it.get("subject") or ""
-        m = _CMD_RE.search(subject or "")
+        m = _CMD_RE.search(subject)
         rows.append(IterationRow(
             iteration=it.get("iteration", 0),
             score_before=it.get("score_before"),
@@ -290,37 +274,27 @@ def read_state(state_dir: str | Path) -> CampaignState:
             diffstat=it.get("diffstat") or "",
         ))
 
-    scores: list[float] = []
-    if baseline.get("score") is not None:
-        scores.append(baseline["score"])
-    for it in iterations:
-        if it.get("score_after") is not None:
-            scores.append(it["score_after"])
-
-    last_commit = next((c for c in reversed(commits) if c), None)
-    diffstat = ""
-    if last_commit:
-        diffstat = _git(["show", "--stat", "--format=", last_commit], worktree).strip()
-    if not diffstat and iterations:
-        diffstat = iterations[-1].get("diffstat") or ""  # ledger fallback (demo mode)
-
-    baseline_rules = _coerce_rule_map(baseline.get("commandments"))
+    scores = [baseline.get("score"), *(row.score_after for row in rows)]
+    # the last commit's stat; else the last record's stored one (demo mode)
+    diffstat = _git_show(state_dir, next(reversed(commits), None), "--stat", "--format=")
+    if not diffstat and rows:
+        diffstat = rows[-1].diffstat
 
     return CampaignState(
-        exists=True,
-        target_path=campaign.get("target_path", "src/"),
+        exists=bool(campaign),
+        target_path=campaign.get("target_path", "src/") if campaign else "",
         branch=campaign.get("branch"),
         baseline_score=baseline.get("score"),
         baseline_grade=baseline.get("grade"),
         best_score=best.get("score"),
         best_grade=best.get("grade"),
         rows=tuple(rows),
-        scores=tuple(scores),
-        weakest_rules=weakest,
+        scores=tuple(score for score in scores if score is not None),
+        weakest_rules=all_rules[:6],
         all_rules=all_rules,
-        baseline_rules=baseline_rules,
-        current=current,
-        finished=finished,
-        log_tail=log_tail,
+        baseline_rules=_coerce_rule_map(baseline.get("commandments")),
+        current=_current_iteration(status),
+        finished=status.get("phase") == "done",
+        log_tail=read_log(state_dir)[-200:],
         last_diffstat=diffstat,
     )
