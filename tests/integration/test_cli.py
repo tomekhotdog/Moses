@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from click.testing import CliRunner
 
+from moses import engine
 from moses.cli import main
 
 
@@ -27,14 +29,35 @@ def test_judge_writes_json(tmp_path, fixtures_dir):
         main,
         ["judge", str(fixtures_dir / "bad_example"), "--quiet", "--json", str(out)],
     )
-    assert result.exit_code in (0, 1, 2)
     data = json.loads(out.read_text())
+    assert data["grade"] == "F" and result.exit_code == 2  # an F fails the run hardest
     assert data["schema_version"] == 2
     assert 0 <= data["score"] <= 100
     assert data["grade"] in {"A", "B", "C", "D", "E", "F"}
     assert len(data["tablets"]) == 7
     assert any(c["number"] == 3 for c in data["commandments"])
     assert data["violations"] and all(v["fingerprint"] for v in data["violations"])
+
+
+def test_judge_of_nothing_measured_exits_2_with_a_null_score(tmp_path):
+    # No Python file, no Score: a CI gate must not read "nothing judged" as a pass.
+    (tmp_path / "empty").mkdir()
+    out = tmp_path / "verdict.json"
+    result = CliRunner().invoke(main, ["judge", str(tmp_path / "empty"), "--quiet", "--json", str(out)])
+    assert result.exit_code == 2
+    data = json.loads(out.read_text())
+    assert data["score"] is None and data["grade"] is None
+
+
+@pytest.mark.parametrize(
+    ("grade", "exit_code"),
+    [("A", 0), ("B", 0), ("C", 0), ("D", 1), ("E", 1), ("F", 2)],
+)
+def test_judge_exit_code_follows_the_grade(monkeypatch, fixtures_dir, grade, exit_code):
+    # CI gates on the exit code: A-C pass, D-E fail, F fails hardest.
+    monkeypatch.setattr(engine, "grade_for", lambda score: grade)
+    result = CliRunner().invoke(main, ["judge", str(fixtures_dir / "good_example"), "--quiet"])
+    assert result.exit_code == exit_code
 
 
 def test_judge_writes_html(tmp_path, fixtures_dir):
