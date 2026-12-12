@@ -107,13 +107,15 @@ class Codebase:
     """A loaded source tree. ``skipped`` lists the files the loader could not
     read or found generated, each with its reason; ``excluded_count`` counts
     the files an exclusion left out; ``discovery`` says how the files were
-    found."""
+    found. ``unjudged`` holds the relpaths of every Python file found and
+    left out: it exists, so an import of it reaches it, not its package."""
 
     root: Path
     files: list[SourceFile] = field(default_factory=list)
     skipped: list[dict] = field(default_factory=list)
     excluded_count: int = 0
     discovery: dict = field(default_factory=dict)
+    unjudged: list[str] = field(default_factory=list)
 
     @property
     def total_loc(self) -> int:
@@ -130,7 +132,7 @@ class Codebase:
 
     def without_tests(self) -> "Codebase":
         """The same tree minus test files: the population of every source Tablet."""
-        return Codebase(root=self.root, files=[f for f in self.files if not f.is_test])
+        return Codebase(root=self.root, files=[f for f in self.files if not f.is_test], unjudged=self.unjudged)
 
 
 @dataclass(frozen=True)

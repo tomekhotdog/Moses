@@ -47,8 +47,11 @@ def _is_ignored_dir(name: str) -> bool:
 
 
 # Code the project does not write: migrations (written by a tool) and
-# vendored trees (written by someone else). Excluded, and counted.
-DEFAULT_EXCLUDES = ("**/migrations/*.py", "vendor", "_vendor", "third_party", "site-packages")
+# vendored trees (written by someone else). Excluded, and counted. Only the
+# numbered migration modules (`0001_initial.py`): the rest of a `migrations`
+# package is often a hand-written migration framework (`django/db/migrations`,
+# tortoise-orm's), or an alembic `env.py`.
+DEFAULT_EXCLUDES = ("**/migrations/[0-9]*.py", "vendor", "_vendor", "third_party", "site-packages")
 
 # Generated code: skipped, and listed with the reason. A file is generated
 # when its name says so, or a marker stands in its first lines: "DO NOT EDIT"
@@ -195,6 +198,7 @@ def load_codebase(path: str | Path, config: Config | None = None) -> Codebase:
 
     files: list[SourceFile] = []
     skipped: list[dict] = []
+    unjudged: list[str] = []
     excluded = 0
     for candidate in candidates:
         relpath = candidate.relative_to(root).as_posix()
@@ -207,18 +211,23 @@ def load_codebase(path: str | Path, config: Config | None = None) -> Codebase:
             or (not test and config.source and not matches(relpath, config.source))
         ):
             excluded += 1
+            unjudged.append(relpath)
             continue
+        reason = None
         try:
             text = candidate.read_text(encoding="utf-8")
         except UnicodeDecodeError:
-            skipped.append({"file": relpath, "reason": "not UTF-8"})
-            continue
+            reason = "not UTF-8"
         except OSError as error:
-            skipped.append({"file": relpath, "reason": f"unreadable: {error.strerror or error}"})
-            continue
-        if _is_generated(relpath, text):
-            skipped.append({"file": relpath, "reason": "generated"})
+            reason = f"unreadable: {error.strerror or error}"
+        else:
+            reason = "generated" if _is_generated(relpath, text) else None
+        if reason is not None:
+            skipped.append({"file": relpath, "reason": reason})
+            unjudged.append(relpath)
             continue
         files.append(SourceFile(path=candidate, relpath=relpath, text=text, test=test))
 
-    return Codebase(root=root, files=files, skipped=skipped, excluded_count=excluded, discovery=discovery)
+    return Codebase(
+        root=root, files=files, skipped=skipped, excluded_count=excluded, discovery=discovery, unjudged=unjudged
+    )

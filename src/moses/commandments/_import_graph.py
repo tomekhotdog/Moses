@@ -214,18 +214,33 @@ def _runtime_imports(tree: ast.Module) -> list[ast.stmt]:
     return sorted(found, key=lambda node: (node.lineno, node.col_offset))
 
 
+def _unjudged_modules(codebase) -> set[str]:
+    """The rooted names of the files discovery found and left out (generated,
+    vendored, excluded): an import of one reaches that module, which is not
+    judged, rather than the package above it."""
+    unjudged = getattr(codebase, "unjudged", ())
+    if not unjudged:
+        return set()
+    roots = source_roots(codebase)
+    top = ""
+    if OUTSIDE in roots:
+        root = codebase.root.resolve()
+        top = (root.parent if root.suffix == ".py" else root).name
+    return {rooted_module_name(relpath, roots, top) for relpath in unjudged}
+
+
 def rooted_imports(codebase) -> dict[str, list[tuple[ast.stmt, set[str]]]]:
     """For each rooted module, its import statements that reach another module
     of the Codebase, each with the modules it reaches. Imports made only for
     the type checker are left out, and so is a module's import of itself."""
     modules = rooted_modules(codebase)
-    known = set(modules)
+    known = set(modules) | _unjudged_modules(codebase)
     imports: dict[str, list[tuple[ast.stmt, set[str]]]] = {}
     for name, source in modules.items():
         tree = parse_file(source)
         listed = []
         for node in _runtime_imports(tree) if tree is not None else ():
-            targets = _rooted_targets(node, name, known, is_package_file(source)) - {name}
+            targets = (_rooted_targets(node, name, known, is_package_file(source)) & modules.keys()) - {name}
             if targets:
                 listed.append((node, targets))
         imports[name] = listed
