@@ -474,6 +474,23 @@ def test_convergent_compares_only_readings_of_the_judged_commit_and_names_the_re
     assert "gone (exit 2: boom)" in result.summary and "r05 (read on another commit)" in result.summary
 
 
+def test_convergent_decides_on_the_pairs_each_gated_comparison_used(tmp_path):
+    # 20 repositories are paired, but two have no clone ratio (no lines read),
+    # so Duplication is compared over 18: too few to decide, however well
+    # the 18 agree.
+    metrics = _benchmark(tmp_path)
+    scb_path = _scb(tmp_path, metrics, TWENTY, [int(300 * share) for share in TWENTY])
+    table = json.loads(scb_path.read_text(encoding="utf-8"))
+    for name in ("r03", "r07"):
+        table["repositories"][name]["total_loc"] = 0
+    scb_path.write_text(json.dumps(table), encoding="utf-8")
+    result = convergent(metrics, scb_path)
+    assert result.passed is None, result.summary
+    assert "under 20: indicative only" in result.summary
+    (row,) = [row for row in result.rows if row[0] == "Duplication vs clone ratio"]
+    assert row[1].endswith("over 18")
+
+
 def test_convergent_cannot_decide_without_readings(tmp_path):
     result = convergent(_benchmark(tmp_path), tmp_path / "missing.json")
     assert result.passed is None and "evals.benchmark.scb" in result.summary

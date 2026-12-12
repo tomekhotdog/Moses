@@ -408,7 +408,7 @@ def convergent(metrics_file: Path = BENCHMARK_METRICS, scb_file: Path = SCB_READ
             left_out.append(f"{entry['name']} (read on another commit)")
         else:
             paired.append((entry, reading))
-    rows, readings_of, failing = [], [], []
+    rows, readings_of, failing, gated_counts = [], [], [], {}
     for tablet, measure, read, gated in CONVERGENCES:
         pairs = [
             (entry["name"], entry["tablets"][tablet], read(reading))
@@ -419,8 +419,10 @@ def convergent(metrics_file: Path = BENCHMARK_METRICS, scb_file: Path = SCB_READ
         rho = spearman(xs, ys) if len(pairs) > 1 else None
         shown = "undefined" if rho is None else f"{rho:.2f}"
         readings_of.append(f"{tablet} vs {measure} {shown}" + ("" if gated else " (reported)"))
-        if gated and (rho is None or rho < MIN_AGREEMENT):
-            failing.append(f"{tablet} vs {measure}")
+        if gated:
+            gated_counts[f"{tablet} vs {measure}"] = len(pairs)
+            if rho is None or rho < MIN_AGREEMENT:
+                failing.append(f"{tablet} vs {measure}")
         rows.append(
             (
                 f"{tablet} vs {measure}",
@@ -429,8 +431,15 @@ def convergent(metrics_file: Path = BENCHMARK_METRICS, scb_file: Path = SCB_READ
                 _largest_rank_gaps(names, xs, ys),
             )
         )
-    decided = len(paired) >= MIN_REPOSITORIES
-    caveat = "" if decided else f" (under {MIN_REPOSITORIES}: indicative only)"
+    # Each gated comparison drops the pairs it cannot read: decide on the
+    # one left with fewest, not on how many repositories were paired.
+    fewest = min(gated_counts, key=gated_counts.get)
+    decided = gated_counts[fewest] >= MIN_REPOSITORIES
+    caveat = (
+        ""
+        if decided
+        else f" ({fewest} over {gated_counts[fewest]}, under {MIN_REPOSITORIES}: indicative only)"
+    )
     summary = (
         f"Spearman over {len(paired)} repositories{caveat} against {table.get('tool', 'scb-check')}: "
         f"{', '.join(readings_of)}; criterion at least {MIN_AGREEMENT}"
