@@ -4,6 +4,7 @@ the statement it mutated. mutmut is never run here: its output is mocked."""
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -42,14 +43,18 @@ def _junit(*mutants: tuple[str, int, str | None]) -> str:
 def mutmut(monkeypatch):
     """Stand in for the mutmut binary: ``report`` is what ``junitxml`` prints."""
     calls: list[list[str]] = []
-    state = {"report": ""}
+    cwds: list[str] = []
+    state = {"report": "", "cwds": cwds}
     real_run = subprocess.run
 
     def fake_run(args, **kwargs):
         if args[0] != "/bin/mutmut":
             return real_run(args, **kwargs)  # git, uname: not mutmut's business
         calls.append(list(args))
+        cwds.append(kwargs["cwd"])
         stdout = state["report"] if args[1] == "junitxml" else ""
+        if callable(stdout):
+            stdout = stdout(kwargs["cwd"])
         return subprocess.CompletedProcess(args, 0, stdout=stdout, stderr="")
 
     monkeypatch.setattr(c20_mutation.shutil, "which", lambda name: "/bin/mutmut")
@@ -104,6 +109,53 @@ def test_a_mutmut_that_cannot_run_is_an_error(make_codebase, monkeypatch):
     monkeypatch.setattr(c20_mutation.subprocess, "run", broken)
     with pytest.raises(RuntimeError, match="mutmut"):
         MutationKillRate().detect(make_codebase({"pkg/mod.py": SOURCE}), RuleConfig())
+
+
+def test_mutmut_runs_on_a_copy_never_in_the_users_tree(make_codebase, mutmut, tmp_path):
+    # mutmut 2 mutates files in place: run in the user's root, a killed or
+    # crashed run leaves their source mutated. It must only ever see a copy.
+    codebase = make_codebase({"pkg/mod.py": SOURCE, "tests/test_mod.py": TEST})
+    (tmp_path / "setup.cfg").write_text("[mutmut]\npaths_to_mutate=pkg/\n")
+    seen = {}
+
+    def report(cwd):
+        copy = Path(cwd)
+        seen["files"] = sorted(p.relative_to(copy).as_posix() for p in copy.rglob("*") if p.is_file())
+        return _junit(("pkg/mod.py", 4, "bad_survived"))
+
+    mutmut["report"] = report
+    found = MutationKillRate().detect(codebase, RuleConfig())
+    root = tmp_path.resolve()
+    for cwd in mutmut["cwds"]:
+        assert not Path(cwd).resolve().is_relative_to(root)
+        assert not Path(cwd).exists()  # the copy is gone afterwards
+    assert seen["files"] == ["pkg/mod.py", "setup.cfg", "tests/test_mod.py"]
+    assert [(v.file, v.line) for v in found] == [("pkg/mod.py", 2)]
+
+
+def test_a_path_mutmut_reports_inside_the_copy_maps_back_to_the_codebase(make_codebase, mutmut):
+    codebase = make_codebase({"pkg/mod.py": SOURCE, "tests/test_mod.py": TEST})
+    mutmut["report"] = lambda cwd: _junit((str(Path(cwd) / "pkg" / "mod.py"), 4, "bad_survived"))
+    found = MutationKillRate().detect(codebase, RuleConfig())
+    assert [(v.file, v.line) for v in found] == [("pkg/mod.py", 2)]
+
+
+def test_a_timed_out_run_leaves_the_users_files_byte_identical(make_codebase, monkeypatch, tmp_path):
+    # The timeout kill is exactly when mutmut 2 cannot restore what it
+    # mutated; the user's tree must not be where that happens.
+    codebase = make_codebase({"pkg/mod.py": SOURCE, "tests/test_mod.py": TEST})
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    def mutate_then_time_out(args, **kwargs):
+        target = Path(kwargs["cwd"]) / "pkg" / "mod.py"
+        target.write_text(target.read_text().replace("*", "/"))
+        raise subprocess.TimeoutExpired(args, 1800)
+
+    monkeypatch.setattr(c20_mutation.shutil, "which", lambda name: "/bin/mutmut")
+    monkeypatch.setattr(c20_mutation.subprocess, "run", mutate_then_time_out)
+    with pytest.raises(RuntimeError, match="mutmut"):
+        MutationKillRate().detect(codebase, RuleConfig())
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
 
 
 def _write(root, files):

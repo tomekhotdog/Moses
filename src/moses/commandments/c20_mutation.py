@@ -1,7 +1,9 @@
 """Commandment 20 — Mutation kill rate.
 
 Runs only under ``--deep`` (the engine skips it otherwise). Shells out to
-mutmut in the Codebase's root: ``mutmut run``, then ``mutmut junitxml``,
+mutmut on a copy of the Codebase in a temporary directory (mutmut 2 mutates
+files in place, and a run killed by its timeout cannot restore them, so it
+never runs in the user's tree): ``mutmut run``, then ``mutmut junitxml``,
 whose report holds a testcase per mutant with its file and line, and a
 ``failure`` when the mutant survived. Each surviving mutant is a Violation,
 reason ``surviving_mutant``, whose Span is the statement on the mutated line
@@ -15,9 +17,10 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import tempfile
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from ..models import SourceFile, Violation
 from ._ast_helpers import iter_functions, statement_lines
@@ -30,6 +33,36 @@ NAME = "Mutation kill rate"
 @dataclass(frozen=True)
 class RuleConfig:
     pass
+
+
+# Files at the Codebase's root that configure mutmut or the test runner it
+# calls; the copy needs them beside the source and the tests.
+RUNNER_CONFIG_FILES = ("setup.cfg", "pyproject.toml", "pytest.ini", "tox.ini", "mutmut_config.py")
+
+
+def _copy_for_mutation(codebase, into: Path) -> None:
+    """Copy into ``into`` the files the Codebase holds, at their relpaths, and
+    the runner's config files at its root. Nothing else (``.git``, a
+    virtualenv) is copied: the loader never holds them."""
+    root = Path(codebase.root)
+    sources = {f.relpath: Path(f.path) for f in codebase.files}
+    sources |= {name: root / name for name in RUNNER_CONFIG_FILES if (root / name).is_file()}
+    for relpath, path in sources.items():
+        target = into / relpath
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+
+
+def _relpath_in(copy: Path, reported: str) -> str:
+    """The Codebase relpath of a file mutmut reported in ``copy``: its path
+    relative to the copy, whether mutmut printed it relative or absolute."""
+    path = Path(reported)
+    if not path.is_absolute():
+        return PurePosixPath(reported).as_posix()
+    try:
+        return path.resolve().relative_to(copy.resolve()).as_posix()
+    except ValueError:
+        return reported  # outside the copy: matches no file of the Codebase
 
 
 def _mutmut(binary: str, root, *args: str, timeout: int) -> str:
@@ -88,9 +121,12 @@ class MutationKillRate(Commandment):
         binary = shutil.which("mutmut")
         if binary is None:
             return None
-        _mutmut(binary, codebase.root, "run", timeout=1800)
-        report = _mutmut(binary, codebase.root, "junitxml", timeout=60)
-        survivors = surviving_mutants(report)
+        with tempfile.TemporaryDirectory(prefix="moses-mutmut-") as scratch:
+            copy = Path(scratch)
+            _copy_for_mutation(codebase, copy)
+            _mutmut(binary, copy, "run", timeout=1800)
+            report = _mutmut(binary, copy, "junitxml", timeout=60)
+            survivors = [(_relpath_in(copy, file), line) for file, line in surviving_mutants(report)]
         if not survivors and mutant_count(report) == 0:
             return None
         files = {f.relpath: f for f in codebase.files}
