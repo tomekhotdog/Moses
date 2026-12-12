@@ -39,7 +39,7 @@ repositories).
 
 ---
 
-### Task 1: The Benchmark list
+### Task 1: The Benchmark list ✅
 **Depends on:** plan 2c (repositories carry `tests` paths)
 
 **Files:** `evals/benchmark/repos.toml`, `tests/unit/test_benchmark_build.py`
@@ -55,7 +55,7 @@ repositories).
 - Test: every entry validates (https URL, 40-hex SHA, relative paths, kind in
   the allowed set), names are unique, the service share is at least 40%.
 
-### Task 2: Build at scale, per-unit values persisted
+### Task 2: Build at scale, per-unit values persisted ✅
 **Depends on:** Task 1
 
 **Files:** `evals/benchmark/build.py`, `.gitignore`
@@ -71,7 +71,7 @@ repositories).
 - Report run time per repository; the whole build must finish on a laptop
   (target: under 30 minutes for 100 repositories, else list the slow ones).
 
-### Task 3: Budget proposals
+### Task 3: Budget proposals ✅
 **Depends on:** Task 2
 
 **Files:** Create `evals/benchmark/budgets.py`; Test `tests/unit/test_budgets.py`
@@ -83,7 +83,7 @@ repositories).
 - Unit-tested on synthetic unit files (weighting, percentiles, a rule with no
   units).
 
-### Task 4: Fix the Budgets
+### Task 4: Fix the Budgets ✅
 **Depends on:** Task 3
 
 - The lead chooses each Budget from the proposals (default: the 80th
@@ -96,7 +96,7 @@ repositories).
   methods over their own Budget. Measured both ways.
 - Rebuild the Benchmark with the fixed Budgets.
 
-### Task 5: The staleness signature
+### Task 5: The staleness signature ✅
 **Depends on:** none (can run parallel with Task 1)
 
 **Files:** `evals/benchmark/build.py`, `src/moses/normalisation.py`; Test
@@ -107,7 +107,7 @@ repositories).
   default. A test recomputes it and fails, naming the rule, when it differs:
   a detector change cannot ship against old quantiles.
 
-### Task 6: The switch
+### Task 6: The switch ✅
 **Depends on:** Task 4
 
 **Files:** `src/moses/engine.py`, `models.py`, `config.py`,

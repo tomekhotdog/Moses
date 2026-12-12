@@ -203,6 +203,16 @@ non-obvious things worth remembering.
   surface (2026-12-11).** `@router.get`, `@cli.command()` and `@bp.route`
   functions are reached through the framework, not called; counting them made
   #1 flag the FastAPI and click idiom fixtures as shallow modules.
+- **[decision] The switch: the Score is the mean of the Tablets (2026-12-12).**
+  v2 is deleted, not left dormant: every Commandment only detects, no
+  Weights, no sharpening, no preview split. The Verdict is schema 2 (Tablets
+  with Commandment rows, every Violation with its Fingerprint, a flat
+  `commandments` list for readers that want per-rule data, Hotspots,
+  `skipped_files`). Detection did not change: Tablets and Violations on the
+  five seed repositories and on Moses were identical before and after, and
+  so were all 80 rows of `metrics.json`. A disabled Commandment has no row;
+  with nothing measured the Score is `null` and `judge` exits 2. #20 turns
+  surviving mutants into Violations, only with `--deep`.
 - **[decision] Budgets come from the 80-repository Benchmark (2026-12-11).**
   A per-unit measure of size or complexity gets the statement-weighted 80th
   percentile of the pooled units (Alves et al.; SIG's "moderate risk"),

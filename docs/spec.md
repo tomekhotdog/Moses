@@ -151,14 +151,18 @@ with suppressed Violations counted.
 ### Status values
 
 - `measured` — the Commandment ran. Zero Violations is still `measured`.
-- `not_measured` — unimplemented, disabled, or nothing to look at. A Tablet
-  is `not_measured` only when all its Commandments are, and is then excluded
-  from the Score.
+- `not_measured` — nothing to look at (no classes, no tests), or #20
+  without `--deep`. A Tablet is `not_measured` only when all its
+  Commandments are, and is then excluded from the Score. A disabled
+  Commandment has no row at all, and a Tablet with no enabled Commandment is
+  left out of the Score.
 - `error` — the Commandment raised; it contributes no Violations and the run
   continues. A Tablet is `error` when none of its Commandments could be
   measured and at least one raised; it is then excluded from the Score like a
   `not_measured` one, and reported.
-- `skipped` — reserved.
+
+When nothing is measured the Score and Grade are `null` and `judge` exits 2;
+the Loop rejects such an Iteration.
 
 ## The Benchmark
 

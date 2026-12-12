@@ -31,10 +31,8 @@ use them consistently in code, docs, and reports.
 | **Loop** | An autonomous improvement campaign (the RALPH harness). |
 | **Iteration** | One pass of the Loop: judge → improve → verify → commit → record. |
 | **Campaign** | The whole Loop run, recorded in `campaign.json`. |
-| **Concept** | A domain type — a class, `NewType`, `Enum`, dataclass/`NamedTuple`, or known value type (`datetime`, `Decimal`, `UUID`, `Path`) — as opposed to a raw primitive. C27 rewards expressing the public surface in Concepts. |
+| **Concept** | A domain type — a class, `NewType`, `Enum`, dataclass/`NamedTuple`, or known value type (`datetime`, `Decimal`, `UUID`, `Path`) — as opposed to a raw primitive. #27 flags a signature with more than two parameters annotated with Primitives (a Budget from the Benchmark). |
 | **Primitive** | A raw built-in scalar/container that carries no domain meaning: `str`/`int`/`float`/`bool`/`bytes`/`None`, `Any`, and unparameterized `dict`/`list`/`tuple`. |
-| **Slot** | An annotated point on the public type surface that C27 scores: a parameter, a return annotation, or a class attribute. |
-| **DomainSurfaceRatio** | C27's Metric: the mean domain-richness (`Concept` = 1, weak = 0.5, `Primitive` = 0) across qualifying Slots. |
 
 ## Evaluation and model vocabulary
 
@@ -47,8 +45,8 @@ use them consistently in code, docs, and reports.
 | **Comparison** | The single file (`evals/corpus/comparison.md`, backed by `comparison.json`) laying each solution's Moses Score beside its Judge score. |
 | **RuleConfig** | A single Commandment's configuration — its Budgets and detection thresholds — as an explicit frozen dataclass passed into the rule. Defaults live with the rule; `[tool.moses.rules.CNN]` overrides them. |
 | **LoneAbstraction** | A nominal abstraction (ABC / `@abstractmethod` class) with ≤1 in-codebase subclass — YAGNI indirection. A C30 over-engineering signal. |
-| **TinyClass** | A class that is a function in disguise (C30, Score v3): an `__init__` that only stores its arguments, one other method that changes no state, no other dunder, no base but `object`/`Generic`, nothing inheriting from it, and no parameter asking for it by annotation. The v2 score counts any class with ≤1 non-dunder method, TinyTypes, contract implementers and abstractions aside. |
-| **TinyType** | A small domain data type — a Concept with little or no behavior (dataclass, NewType, Enum, NamedTuple, small value class). Rewarded by C27, exempt from C30's TinyClass signal: tiny *data* types are vocabulary, tiny *behavior* classes are indirection. |
+| **TinyClass** | A class that is a function in disguise (C30, Score v3): an `__init__` that only stores its arguments, one other method that changes no state, no other dunder, no base but `object`/`Generic`, nothing inheriting from it, and no parameter asking for it by annotation. |
+| **TinyType** | A small domain data type — a Concept with little or no behavior (dataclass, NewType, Enum, NamedTuple, small value class). Exempt from #30's TinyClass signal: tiny *data* types are vocabulary, tiny *behavior* classes are indirection. |
 | **DelegationWrapper** | A class that stores an injected object and forwards ≥3 public methods to it by the same name — a layer adding no abstraction. The C4 signal. |
 | **CommandmentsConfig** | The master scoring config: every Commandment's RuleConfig; carried on `Config.commandments`. |
 | **Dashboard** | The live Textual view of a running campaign (`moses loop watch`); a read-only renderer of `campaign.json` / `loop.log`. Distinct from the headless `moses loop run`. |
@@ -63,11 +61,14 @@ Found in plans and Campaigns from before v3; do not use in new work.
 | **Weight** | The integer importance of a Commandment; Weights summed to 100. | Unweighted mean of Tablets. |
 | **ScoreContribution** | A Commandment's own score from its hand-set curve. | The Commandment's Benchmark-relative score. |
 | **Calibration** | Tuning Weights until the Score tracked the Judge. | The ValiditySuite and Benchmark-derived Budgets. |
+| **Slot** | An annotated point on the public type surface that the v2 #27 scored. | #27's primitive signature (a parameter count). |
+| **DomainSurfaceRatio** | The v2 #27 Metric: mean domain-richness across Slots. | #27's FlaggedShare. |
+| **CommandmentResult** | The v2 per-rule result with its own score and Weight. | A Commandment row of a Tablet in the Verdict. |
 
 ## Status vocabulary
 
-A `CommandmentResult.status` is exactly one of: `measured`, `not_measured`,
-`error`, `skipped`. See `spec.md` for semantics.
+A Tablet's and a Commandment row's `status` is exactly one of: `measured`,
+`not_measured`, `error`. See `spec.md` for semantics.
 
 ## Spelling
 
