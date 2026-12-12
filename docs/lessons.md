@@ -203,6 +203,11 @@ non-obvious things worth remembering.
   surface (2026-12-11).** `@router.get`, `@cli.command()` and `@bp.route`
   functions are reached through the framework, not called; counting them made
   #1 flag the FastAPI and click idiom fixtures as shallow modules.
+- **[decision] Suppressing is never fixing (2026-12-12).** A Delta lists a
+  newly suppressed Violation under `suppressed`, not `fixed`; removing a
+  suppression makes it `new`. The Loop judges by `strict_score` and the
+  Benchmark records strict shares, so a Suppression can lower neither a
+  gate nor the quantiles.
 - **[decision] The Benchmark is judged as users are judged (2026-12-12).**
   The build loads every checkout through the same discovery and
   configuration as `moses judge`, so a repository's shares mean the same

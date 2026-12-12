@@ -16,10 +16,10 @@ use them consistently in code, docs, and reports.
 | **CodeIndex** | One SourceFile's parse and structure, built once and shared by every Commandment: its syntax tree, every node in walk order, its functions and classes with qualified names, and each node's enclosing symbol. Detectors walk through it rather than re-walking the tree (`src/moses/code_index.py`); it is signed with the detectors. |
 | **Clone** | A run of sibling statements inside a function whose shape occurs elsewhere in the Codebase (#16). Shape is the syntax tree without what a copy-and-adapt edit changes (names of variables and parameters, string and number literals, annotations, docstrings) and with what makes code do the same thing (structure, operators, attribute names, names of called functions). |
 | **Fingerprint** | A Violation's identity across runs: a hash of Commandment, reason, relative path, enclosing symbol and ordinal. Survives line shifts. |
-| **Suppression** | A `# moses: ignore[CNN]` comment. The Violation leaves the Score but stays in the Verdict and in the strict Score. |
+| **Suppression** | A `# moses: ignore[CNN]` comment on the first line of a Violation's Span or alone on the line above it (above the decorators of a decorated definition). The Violation leaves the Score but stays in the Verdict and in the strict Score. A bare `# moses: ignore` is an error; one that matches nothing is stale. |
 | **Budget** | A per-unit threshold in a RuleConfig above which a unit is flagged (e.g. cognitive complexity per function). Proposed from the Benchmark, then fixed. |
 | **Benchmark** | The pinned set of open-source repositories (`evals/benchmark/repos.toml`) whose FlaggedShare distribution defines Normalisation and proposes Budgets. Distinct from the Corpus. |
-| **Delta** | The result of comparing two Verdicts: new, fixed and persisting Violations by Fingerprint, per-Tablet movement, and whether the two are comparable. |
+| **Delta** | The result of comparing two Verdicts: new, fixed and persisting Violations by Fingerprint, newly suppressed ones, Score and per-Tablet movement, and whether the two are comparable (and why not). |
 | **ImportGraph** | The directed graph of in-codebase module imports built by #8 (Dependency Architecture); cycles, excess fan-out, and god modules are its violation shapes. |
 | **Score** | The overall quality measure in [0, 100]: the unweighted mean of measured Tablet scores. The *strict* Score counts suppressed Violations. |
 | **Grade** | The letter A–F derived from the Score. |

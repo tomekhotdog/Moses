@@ -14,9 +14,9 @@ deterministic.
 **Build status (2026-12-12).** Shipped: the seven Tablets, the
 80-repository Benchmark, Benchmark-derived Budgets, the Score as the mean of
 the Tablets, Verdict schema 2, the gated ValiditySuite, the CodeIndex,
-`[tool.moses]` configuration and git-aware discovery. Still to build (plan
-4): `moses.judge` / `moses.compare` and Delta, suppressions and
-`strict_score`, `--fail-under`, and the `compare` command. An LLM appears only in the optional autonomous **Loop**, where
+`[tool.moses]` configuration, git-aware discovery, suppressions and
+`strict_score`, and `moses.judge` / `moses.compare` with the Delta. Still to
+build (plan 4): `--fail-under` and the `compare` command. An LLM appears only in the optional autonomous **Loop**, where
 it plays the developer; Moses remains the judge.
 
 ## The primitive
@@ -28,8 +28,23 @@ verdict = moses.judge("path/to/repo")        # config discovered from the repo
 delta = moses.compare(before, verdict)       # what changed between two Verdicts
 ```
 
-`judge` and `compare` are the supported library surface. Every other use — a
-CI ratchet, an agent hook, the Loop — is built on these two calls.
+`judge` and `compare` are the supported library surface (`moses.__all__`:
+`judge`, `compare`, `Config`, `Verdict`, `Delta`). Every other use — a CI
+ratchet, an agent hook, the Loop — is built on these two calls. `compare`
+takes Verdicts, saved Verdict dicts or JSON paths; `Verdict.from_dict`
+refuses another `schema_version`.
+
+A **Delta** holds `new`, `fixed` and `persisting` Violations matched by
+Fingerprint (counted Violations only), `suppressed` (newly suppressed —
+suppressing a Violation is never reported as fixing it), the Score, strict
+Score and per-Tablet movement (score, share, population), and `comparable`
+with `reasons`: Moses version, Benchmark signature, enabled Commandments,
+configuration hash, or judged scope differ.
+
+A Fingerprint is the Commandment, reason, file, enclosing symbol and the
+Violation's ordinal among Violations with the same key, so inserting code
+above leaves it unchanged and renaming a function shows its Violations as
+fixed under the old name and new under the new one.
 
 ## Pipeline
 
@@ -149,8 +164,14 @@ with suppressed Violations counted.
   Tablet's population counts it.
 - **No layout dilution.** Shares count statements: blank lines, wrapping,
   comments and docstrings add nothing to a population.
-- **Counted suppression.** `# moses: ignore[C30]` removes a Violation from
-  `score` but not from the Verdict or `strict_score`.
+- **Counted suppression.** `# moses: ignore[C30]` (several: `C30, C2`)
+  trailing the first line of a Violation's Span, or alone on the line above
+  it (above the first decorator for a decorated `def` or `class`), removes
+  that Violation from `score` but not from the Verdict or `strict_score`. A
+  bare `# moses: ignore` or an unknown number is an error and suppresses
+  nothing; a suppression that matches nothing a measured Commandment found
+  is reported as stale. The Loop judges by `strict_score`, and the Benchmark
+  records strict shares.
 - **Comparability.** `compare` reports when two Verdicts differ in Moses
   version, Benchmark, enabled Commandments or scope, and reports absolute
   flagged mass alongside shares.
@@ -192,20 +213,22 @@ Fields marked *plan 4* are designed but not yet emitted.
 {
   "schema_version": 2,
   "score": 58.4,
-  "strict_score": 57.9,                        // plan 4 (suppressions)
+  "strict_score": 57.9,                        // suppressed Violations counted
   "grade": "C",
   "tablets": [
     { "name": "Complexity", "status": "measured", "flagged_share": 0.31,
-      "score": 54.0,
+      "score": 54.0, "strict_score": 53.1,
+      "population": { "unit": "mass", "size": 9120.4, "flagged": 2827.3 },
       "commandments": [
         { "number": 12, "name": "Low cognitive complexity",
           "status": "measured", "flagged_share": 0.27, "score": 49.0,
-          "violation_count": 14 } ] }      // "error": "…" only when it raised
+          "violation_count": 14, "suppressed_count": 1 } ] }
+                                           // "error": "…" only when it raised
   ],
   "commandments": [                            // flat copy of the Tablet rows
     { "tablet": "Complexity", "number": 12, "name": "Low cognitive complexity",
       "status": "measured", "flagged_share": 0.27, "score": 49.0,
-      "violation_count": 14 }
+      "violation_count": 14, "suppressed_count": 1 }
   ],
   "violations": [                              // all of them, never truncated
     { "commandment": 12, "reason": "over_budget", "file": "app/views.py",
@@ -219,6 +242,12 @@ Fields marked *plan 4* are designed but not yet emitted.
       "tablets": { "Complexity": 0.031, "ErrorHandling": 0.004 },
       "commandment_hits": { "12": 3, "18": 2 } }
   ],
+  "suppressions": { "count": 3,
+                    "errors": [ { "file": "app/db.py", "line": 15,
+                                  "text": "# moses: ignore",
+                                  "reason": "names no Commandment: …" } ],
+                    "stale": [ { "file": "app/api.py", "line": 12,
+                                 "commandments": [9] } ] },
   "skipped_files": [ { "file": "api/v1/models_pb2.py", "reason": "generated" },
                      { "file": "legacy/latin1.py", "reason": "not UTF-8" } ],
   "overview": { "file_count": 212, "loc": 38210, "non_blank_loc": 31840,
@@ -228,7 +257,7 @@ Fields marked *plan 4* are designed but not yet emitted.
             "platform": "…", "deep": false,
             "benchmark": { "repositories": 80, "signature": "c895…" },
             "config": { "file": "pyproject.toml", "sha256": "ecf3…" },
-            "discovery": { "method": "git" } }
+            "discovery": { "method": "git" }, "scope": "src/app" }
 }
 ```
 

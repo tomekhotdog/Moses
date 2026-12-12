@@ -99,7 +99,7 @@ extra walks; #2's per-class walks; `statement_share` per row); Test
   generated, are listed in the Verdict's `skipped_files` with the reason
   (design invariant 8).
 
-### Task 4: Suppressions and `strict_score`
+### Task 4: Suppressions and `strict_score` ✅
 **Depends on:** none
 
 **Files:** `src/moses/models.py`, `tablets.py`, `engine.py`; Test
@@ -113,7 +113,7 @@ extra walks; #2's per-class walks; `statement_share` per row); Test
   count in `strict_score`.
 - A suppression that suppresses nothing is reported (stale suppressions rot).
 
-### Task 5: `judge`, `compare`, `Delta`
+### Task 5: `judge`, `compare`, `Delta` ✅
 **Depends on:** Tasks 2, 4
 
 **Files:** `src/moses/__init__.py` (exports `judge`, `compare`, `Config`,
