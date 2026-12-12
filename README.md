@@ -175,7 +175,7 @@ docs/
   └── commandments/          # per-rule briefs (#1–#31)
 evals/
   ├── benchmark/             # the 80-repository Benchmark: repos.toml, build.py, metrics.json
-  ├── validity/              # the ValiditySuite (python -m evals.validity)
+  ├── validity/              # the ValiditySuite (python -m evals.validity --gate)
   ├── corpus/                # AoC solution pairs read by the ValiditySuite
   ├── analyse_campaign.py    # summarise loop progress
   ├── build_history_stratum.py        # history stratum for the ValiditySuite
@@ -243,7 +243,7 @@ Codebase without tests is flagged whole, never left unmeasured.
 
 ```bash
 uv run pytest
-# 935 passed
+# 956 passed
 ```
 
 Unit tests cover every Commandment's detector, the Tablets and the Score, the Benchmark build, the ValiditySuite, config, models, and the dashboard reader/render helpers. Integration tests cover CLI (judge, prompt, JSON/HTML output) and the loop (init, run, spawn, watch, harness, status, check, invariant validation).

@@ -203,6 +203,21 @@ non-obvious things worth remembering.
   surface (2026-12-11).** `@router.get`, `@cli.command()` and `@bp.route`
   functions are reached through the framework, not called; counting them made
   #1 flag the FastAPI and click idiom fixtures as shallow modules.
+- **[decision] Spread is resolution, not score range (2026-12-12).** A
+  Tablet's score is its rank among the Benchmark's shares, so across the
+  Benchmark its score range is fixed by construction; gating it would test
+  nothing. The risk is the reverse: shares packed so tightly that a few
+  Violations move a repository across many ranks. Spread requires each
+  Tablet's q1–q3 share width to be at least 20 flagged statements of a
+  median-sized repository. A Commandment firing in every repository is a
+  common smell, so Commandment spreads are only reported.
+- **[decision] Convergent runs scb-check on what Moses judges (2026-12-12).**
+  scb-check gets our own `--config`: Python only (a bundled minified
+  frontend took it over half an hour), test files excluded by Moses' own
+  test-file rule, and no config file is read from the checkout. Readings are
+  committed (`evals/benchmark/scb.json`), so the ValiditySuite never runs
+  scb-check or touches the network. A gated check that cannot decide fails
+  the gate.
 - **[decision] The switch: the Score is the mean of the Tablets (2026-12-12).**
   v2 is deleted, not left dormant: every Commandment only detects, no
   Weights, no sharpening, no preview split. The Verdict is schema 2 (Tablets

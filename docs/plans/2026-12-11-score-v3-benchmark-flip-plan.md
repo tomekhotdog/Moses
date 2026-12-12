@@ -131,7 +131,7 @@ delete `evals/calibrate.py` and the Weights and γ; `docs/commandments.md`,
 - `uv run moses judge` on Moses itself and on one checkout, by hand, and the
   HTML report opened and read.
 
-### Task 7: Convergence with SlopCodeBench
+### Task 7: Convergence with SlopCodeBench ✅
 **Depends on:** Task 4. The user allowed running `uvx scb-check` on the
 Benchmark checkouts on 2026-12-11.
 
@@ -149,7 +149,7 @@ indicative only).
   and between the Duplication share and its clone ratio. Criterion: ≥ 0.6.
   Reported in the ValiditySuite as Convergent.
 
-### Task 8: The ValiditySuite gates
+### Task 8: The ValiditySuite gates ✅
 **Depends on:** Tasks 4, 7
 
 - Spread restated on share width (plan 1 finding): each Tablet's
@@ -171,6 +171,53 @@ indicative only).
 - [ ] All feedback addressed
 - [ ] Final verification passed
 
+## Verification (2026-12-12)
+
+- Full suite: 956 passed, 0 skipped. The suite also passes with `radon`
+  blocked from import (it is no longer a dependency).
+- `python -m evals.validity --gate`: exit 0. Helper-split 1.000 → 1.000,
+  Reformat 0.000 over 107 files, Injection 8/8, Idioms 14/14, Spread (no
+  Tablet under 20 statements of resolution), Convergent (Complexity vs
+  erosion ρ 0.89, Duplication vs clone ratio 0.76, Complexity vs
+  cog_erosion 0.87; n = 80). Beats size reported: 24/24 pairs, 3 decided.
+- Detection unchanged by the switch: Tablets and Violations identical on
+  requests, httpx, flask, fastapi, django and Moses (673, 640, 541, 1131,
+  17615, 1163 Violations); all 80 rows of `metrics.json` identical; the
+  signature is fresh.
+- FlaggedShare across the 80 (min / q1 / median / q3 / max), Benchmark
+  Budgets: Complexity .155/.436/.535/.663/.914 (provisional Budgets:
+  .431/.724/.812/.871/.962), Clarity .067/.128/.150/.182/.332, Duplication
+  .005/.017/.031/.050/.124, ErrorHandling .007/.031/.047/.068/.214, Hygiene
+  .002/.006/.009/.015/.063, ModuleDesign .005/.043/.073/.096/.175, Tests
+  .007/.128/.245/.429/.994.
+- Moses judged on itself. Before (99d6a4d): v2 Score 80.1 A; the Tablets
+  preview Complexity 3.4, Duplication 24.6, ErrorHandling 98.1, ModuleDesign
+  98.0, Clarity 73.9, Hygiene 94.2, Tests 0 (mean 56.0). After: `src/moses`
+  alone 65.2 B; `src/moses` with `tests` 78.0 B (Complexity 27.1,
+  Duplication 90.8, ErrorHandling 92.5, ModuleDesign 84.5, Clarity 86.5,
+  Hygiene 75.2, Tests 89.6). Worst Hotspots: `c26_test_health.py`,
+  `_clones.py`, `c21_cohesive_classes.py`, `c07_code_hygiene.py`,
+  `_class_index.py`.
+- Build time: 43 minutes for the 80 at `--jobs 4` on an idle machine.
+
 ## Findings for plans 4 and 5
 
-Filled in at verification.
+- Judging a package without its tests scores the Tests Tablet 0 (Moses:
+  65.2 instead of 78.0). Plan 4's `[tool.moses] tests` must make the usual
+  layouts (`src/pkg` + `tests/`) work, and the report must say when no tests
+  were found.
+- `moses prompt N` has no brief for #4, #19, #27, #30, #32–34 (plan 5).
+- Moses' own Complexity is its weakest Tablet (27.1; #12 scores 9): a
+  dogfooding target once the pilot path is done.
+- Beats size cannot decide on 24 AoC pairs (3 decided); it needs a larger
+  known-groups set before it can be gated.
+- Hygiene's resolution is 21 statements at the smallest Benchmark
+  repository: small repositories' Hygiene scores move by rank on a few
+  Violations.
+- The signature covers `commandments/*.py` and `tablets.py`, not
+  `models.py` or `loader.py`: a change there (e.g. what counts as a test
+  file) does not mark the table stale.
+- `evals/benchmark/scb.py` excludes test files with patterns over absolute
+  paths: the cache must not sit under a directory named `test` or `tests`.
+- `--strict` and `--gate` overlap in `evals.validity`.
+

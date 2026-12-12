@@ -255,17 +255,21 @@ with an LLM judge.
 
 | Criterion | Pass condition |
 |---|---|
-| Spread | No Commandment fires in under 5% or over 95% of Benchmark repositories; each Tablet score has an inter-quartile range of at least 30 points. |
+| Spread | Resolution: each Tablet's q1–q3 FlaggedShare width across the Benchmark, in flagged statements of a median-sized repository, is at least 20, so the q1 and q3 repositories are not one or two Violations apart. Commandment spreads are reported. |
 | Beats size | On within-question tier pairs of the AoC Stratum, Score pairwise accuracy exceeds a LOC-only baseline and still orders the tiers after controlling for LOC. |
 | Reformat invariance | Reformatting leaves every FlaggedShare within 1%. |
 | Helper-split invariance | Extracting a private helper that only its caller uses does not improve Complexity. |
 | Injection | An injected smell lowers its own Tablet and moves no other by more than 1 point. |
 | Idioms | Framework idiom fixtures produce no ModuleDesign Violations. |
-| Convergent | Spearman ≥ 0.6 against `scb-check` erosion and clone ratio across the Benchmark. |
+| Convergent | Spearman ≥ 0.6 between the Complexity share and `scb-check` erosion, and between the Duplication share and its clone ratio, across the Benchmark. scb-check reads the same source files Moses judges; its readings are committed in `evals/benchmark/scb.json`. |
 | Dilution | Reported: package vs repository-root Score. |
 
 Fixture-only criteria run under pytest. Benchmark criteria run with
-`python -m evals.validity` and write `evals/validity/report.md`.
+`python -m evals.validity` and write `evals/validity/report.md`. With
+`--gate` it exits non-zero when a gated criterion fails or cannot decide.
+Gated: Reformat invariance, Helper-split invariance, Injection, Idioms,
+Spread, Convergent. Beats size is reported until it can decide (three
+decided pairs today).
 
 The **Corpus** (`evals/corpus/`) remains as known-groups data: the AoC
 Stratum's quality tiers and the Projects Stratum's triads. Its Judge scores
