@@ -8,7 +8,7 @@ catalogue, groups them into seven **Tablets**, and emits a **Verdict**: a
 Score in [0, 100], a Grade A–F, a score per Tablet, ranked Hotspots,
 machine-readable JSON, and an HTML report.
 
-The scorer is **pure Python plus radon** — no LLM, no network, fully
+The scorer is **pure Python (the standard library's `ast`)** — no LLM, no network, fully
 deterministic. An LLM appears only in the optional autonomous **Loop**, where
 it plays the developer; Moses remains the judge.
 
@@ -301,7 +301,7 @@ Commandments explorer drawn from the packaged briefs.
 
 ## Design invariants (must always hold)
 
-1. The scorer is pure stdlib + radon; deterministic; no network.
+1. The scorer is pure stdlib; deterministic; no network.
 2. Every Commandment is wrapped in its own `try/except`; a raising rule
    becomes `status="error"` and never aborts the run.
 3. Overlapping Spans are charged once per Tablet.
