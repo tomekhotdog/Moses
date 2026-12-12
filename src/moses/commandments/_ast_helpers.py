@@ -18,6 +18,8 @@ import tokenize
 from bisect import bisect_right
 from typing import Callable, Iterator
 
+# Re-exported as well as used: Commandment files import only from helper
+# modules, and the Benchmark's unit builder reads walk_with_symbol here.
 from ..code_index import FunctionInfo, FunctionNode, children, code_index, walk, walk_with_symbol
 from ..models import Codebase, SourceFile
 
