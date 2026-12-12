@@ -23,6 +23,7 @@ from moses.commandments.c28_program_to_interfaces import (
     RuleConfig as C28Config,
 )
 from moses.config import Config
+from moses.engine import run
 from moses.loader import load_codebase
 from moses.tablets import judge_tablets
 
@@ -410,3 +411,51 @@ def test_c10_privatizing_drops_from_population(codebase_from_snippet):
     # whose measured set shrinks is rejected by check_invariants.py accept.
     cb = codebase_from_snippet(PRIVATIZED_VERBS)
     assert OneNamePerConcept().detect(cb, C10Config()) is None  # the privatizing dodge works
+
+
+TANGLED_SOURCE = '''
+def tangle(a, b, c, d):
+    total = 0
+    for i in range(a):
+        if i % 7 == 3:
+            for j in range(b):
+                if j > 42 and c:
+                    while d > 17:
+                        d -= 3
+                        if d == 99:
+                            total += 1234
+                        elif d == 77:
+                            total -= 5678
+                        else:
+                            total += 31
+    return total
+'''
+
+TESTED_SOURCE = "def add(left, right):\n    return left + right\n"
+TEST_OF_TESTED = "from good import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+
+
+@pytest.mark.parametrize("disguise", ["bad_test.py", "tests/bad.py"])
+def test_renaming_a_flagged_module_as_a_test_is_a_known_residual(tmp_path, disguise):
+    # ACCEPTED RESIDUAL: Moses decides what is a test by its file name, so a
+    # flagged source module renamed `bad.py` -> `bad_test.py` (or moved under
+    # a `tests/` directory inside the judged path) leaves every source
+    # Tablet's population and takes its Violations with it: the Score rises
+    # while the code is unchanged. Closes when the repository declares its
+    # tests (plan 4, `[tool.moses] tests`); this test then fails and must be
+    # rewritten to assert the dodge no longer works.
+    def score_with_tangle_at(relpath: str) -> tuple[float, float]:
+        root = tmp_path / relpath.replace("/", "_").replace(".py", "")
+        files = {"good.py": TESTED_SOURCE, "test_good.py": TEST_OF_TESTED, relpath: TANGLED_SOURCE}
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        verdict = run(root)
+        (complexity,) = [t for t in verdict.tablets if t.name == "Complexity"]
+        return verdict.score, complexity.flagged_share
+
+    honest_score, honest_complexity = score_with_tangle_at("bad.py")
+    disguised_score, disguised_complexity = score_with_tangle_at(disguise)
+    assert honest_complexity > 0.0
+    assert disguised_complexity == 0.0  # the tangle left the population
+    assert disguised_score > honest_score  # the dodge works
