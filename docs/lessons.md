@@ -203,6 +203,26 @@ non-obvious things worth remembering.
   surface (2026-12-11).** `@router.get`, `@cli.command()` and `@bp.route`
   functions are reached through the framework, not called; counting them made
   #1 flag the FastAPI and click idiom fixtures as shallow modules.
+- **[decision] Budgets come from the 80-repository Benchmark (2026-12-11).**
+  A per-unit measure of size or complexity gets the statement-weighted 80th
+  percentile of the pooled units (Alves et al.; SIG's "moderate risk"),
+  rounded: #11 30 statements, #12 30 (folded max of cognitive and
+  cyclomatic), #14 nesting 4, #2 CBO 23, #8 fan-out 13 and hub 24, #9 live
+  range 6 statements, #27 2 primitive parameters, #29 inheritance depth 2,
+  #31 WMC 120. #1 takes the 90th percentile (depth 2.8): at the 80th (3.5)
+  exception hierarchies and contract implementations read as shallow
+  modules. A method that implements a contract of the Codebase (an abstract
+  base's, or every method of a Protocol) adds no surface: the contract counts
+  it once. After that change #1's 90th percentile is 3.15, but 3.2 flags the
+  Protocol idiom fixture (3.17), so 2.8 stays. Under the new Budgets the
+  Complexity share is 0.16–0.91 across the 80 (median 0.54).
+  Rules whose usual value is 0 (raises, `try` blocks, `isinstance`
+  ladders, required parameters, name length) cannot take a percentile and
+  keep their decided values (#5 3, #6 3, #9 3, #32 3 and 3, #13 4, #23 10).
+  Under the provisional Budgets the Complexity share was 0.43–0.96 across the
+  80 (median 0.81): it flagged most code, so it measured the Budgets. The
+  pooled distribution is weighted by statements, so the largest repositories
+  (sqlalchemy, saleor, django, yt-dlp) weigh most.
 - **[decision] #12 folds single-use private helpers into their caller.** Helper
   splitting is the best-documented way to game a complexity budget (after
   inlining single-use helpers only 3–46% of metric gains remain — Chapados et
