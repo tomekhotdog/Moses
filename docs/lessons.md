@@ -225,8 +225,10 @@ non-obvious things worth remembering.
 - **[decision] In git, `.gitignore` decides what is build output
   (2026-12-12).** Name-based ignores (`build`, …) dropped real source
   packages (packit-service's `worker/helpers/build/`); inside a git work
-  tree only the vendored defaults, `site-packages`, committed virtualenvs
-  (`pyvenv.cfg`) and `.git` are left out by name.
+  tree every listed file is a candidate whatever its directories are called.
+  In both modes a directory holding `pyvenv.cfg` (a virtualenv, whatever its
+  name) and `.git` are never judged; vendored trees and `site-packages` stay
+  default excludes. Outside git the walk keeps its name list.
 - **[decision] The Benchmark signature leaves out `--deep` detectors (2026-12-12).**
   The Benchmark is judged without `--deep`, so #20 never measures any of its
   shares; signing `c20_mutation.py` made every change to it demand an
@@ -247,9 +249,14 @@ non-obvious things worth remembering.
   median-sized repository. A Commandment firing in every repository is a
   common smell, so Commandment spreads are only reported.
 - **[decision] Convergent runs scb-check on what Moses judges (2026-12-12).**
-  scb-check gets our own `--config`: Python only (a bundled minified
-  frontend took it over half an hour), test files excluded by Moses' own
-  test-file rule, and no config file is read from the checkout. Readings are
+  scb-check gets our own `--config`, generated from Moses' own discovery of
+  each checkout: everything under the repository's `path` that Moses does not
+  judge as source (tests, migrations, vendored and generated files, other
+  languages — a bundled minified frontend took it over half an hour) is
+  excluded, and no config file is read from the checkout. scb-check's
+  built-in directory names cannot be overridden, so it reads 77 of the 80
+  exactly as Moses does (packit-service, poetry and rucio lose a few
+  packages). Readings are
   committed (`evals/benchmark/scb.json`), so the ValiditySuite never runs
   scb-check or touches the network. A gated check that cannot decide fails
   the gate.
