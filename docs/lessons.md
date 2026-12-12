@@ -203,11 +203,27 @@ non-obvious things worth remembering.
   surface (2026-12-11).** `@router.get`, `@cli.command()` and `@bp.route`
   functions are reached through the framework, not called; counting them made
   #1 flag the FastAPI and click idiom fixtures as shallow modules.
+- **[decision] Namespace packages resolve (2026-12-12).** Many services
+  have no `__init__.py`; Moses then saw their tests import nothing and
+  scored Tests 0. Every module keeps its rooted name as its identity and
+  also answers to one name per directory between its root and the top of
+  the Codebase (`app/core.py` is `core` and `app.core`; `src/app/core.py`
+  also `src.app.core`), for #8, #26 and the ClassIndex. Accepted risk: a
+  directory such as `examples/flask/` could answer to a real package's name
+  (`flask.app`); no Benchmark repository showed it. On the Benchmark only
+  poetry (whose `src/poetry` is a namespace package: Tests 0.99 → 0.18) and
+  addons-server moved.
+- **[decision] The Loop refuses an Iteration that suppresses more
+  (2026-12-12).** Judging by `strict_score` makes a suppression worth
+  nothing; refusing an Iteration whose suppressed count rises keeps the
+  agent from committing suppressions at all. Removing one is allowed.
 - **[decision] Suppressing is never fixing (2026-12-12).** A Delta lists a
   newly suppressed Violation under `suppressed`, not `fixed`; removing a
   suppression makes it `new`. The Loop judges by `strict_score` and the
-  Benchmark records strict shares, so a Suppression can lower neither a
-  gate nor the quantiles.
+  Benchmark records strict shares (it ignores a repository's own
+  suppressions), so a Suppression can lower neither a gate nor the
+  quantiles. A suppression comment above a definition's decorators reaches
+  its `def` or `class` line.
 - **[decision] The Benchmark is judged as users are judged (2026-12-12).**
   The build loads every checkout through the same discovery and
   configuration as `moses judge`, so a repository's shares mean the same
