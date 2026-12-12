@@ -57,3 +57,12 @@ def test_demo_driver_writes_initial_frame_on_start(tmp_path):
         assert camp["baseline"]["score"] == 78.0
     finally:
         driver.stop()
+
+
+def test_demo_diffs_speak_the_current_scoring_vocabulary():
+    # The demo is what a newcomer sees first: a diff editing Weights, gamma
+    # or the MVP set teaches a scoring engine Score v3 removed.
+    final = demo_script()[-1].campaign["iterations"]
+    patches = "\n".join(it["diffstat"] for it in final).lower()
+    for retired in ("weights", "gamma", "mvp_commandments"):
+        assert retired not in patches

@@ -35,7 +35,7 @@ _RULES: list[tuple[int, str, float]] = [
     (11, "Small functions", 62.0),
     (12, "Low cognitive complexity", 70.0),
     (3, "No pass-through methods", 80.0),
-    (21, "Clear naming", 68.0),
+    (9, "Meaningful names", 68.0),
 ]
 
 _BASELINE_SCORE = 78.0
@@ -157,15 +157,15 @@ _SCENARIOS: list[_Scenario] = [
         "-    def clear(self):\n"
         "-        return self._items.clear()\n"
         "-")),
-    _Scenario(21, "moses: C21 clarify weight names", _patch(
-        "src/config.py", "+++---", 3, 3,
-        "@@ -4,5 +4,5 @@\n"
-        "-    w = {1: 2, 2: 4, 3: 2}\n"
-        "-    g = 0.75\n"
-        "-    m = {12, 16, 25}\n"
-        "+    weights = {1: 2, 2: 4, 3: 2}\n"
-        "+    gamma = 0.75\n"
-        "+    mvp_commandments = {12, 16, 25}")),
+    _Scenario(9, "moses: C9 name the Tablet's share and quantiles", _patch(
+        "src/tablets.py", "+++---", 3, 3,
+        "@@ -150,5 +150,5 @@ def _measure_tablet(tablet, found, population, masses):\n"
+        "-    s = _share(tablet, found, population, masses)\n"
+        "-    q = load_benchmark().tablet(tablet.name)\n"
+        "-    r = score_from_share(s, q)\n"
+        "+    flagged_share = _share(tablet, found, population, masses)\n"
+        "+    quantiles = load_benchmark().tablet(tablet.name)\n"
+        "+    score = score_from_share(flagged_share, quantiles)")),
     _Scenario(25, "moses: C25 name retry budget", _patch(
         "src/cli.py", "++--", 2, 2,
         "@@ -20,4 +20,4 @@ def judge(path):\n"
