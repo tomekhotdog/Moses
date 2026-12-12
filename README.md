@@ -34,7 +34,7 @@ uv run moses judge src/
 ## CLI
 
 ```
-moses judge <path> [--json out.json] [--html out.html] [--deep] [--disable N] [--config moses.yaml]
+moses judge <path> [--json out.json] [--html out.html] [--deep] [--disable N] [--config pyproject.toml]
 moses prompt <N> [<path>]           # curated brief for Commandment N (+ its Violations in <path>)
 moses loop init <repo> [--in-place] # start an improvement campaign
 moses loop run --worktree <wt>      # run autonomous improvements (headless)
@@ -45,6 +45,23 @@ moses loop stop --worktree <wt>     # stop a detached campaign
 moses loop check --worktree <wt>    # validate campaign audit trail
 moses loop status --worktree <wt>   # progress summary
 ```
+
+Configuration lives in the judged repository: a `[tool.moses]` table in
+`pyproject.toml` (or a `moses.toml`), found by walking up from the judged path.
+
+```toml
+[tool.moses]
+tests = ["tests"]          # where the tests are; without it, a name guess
+exclude = ["scripts"]
+disable = [28]
+
+[tool.moses.rules.C11]
+statement_budget = 40      # any rule's Budget, type-checked
+```
+
+A misspelt key is an error naming the key and the file. Inside git, only
+files git lists are judged; numbered migrations, vendored trees and generated
+files are left out (the generated ones are listed in the Verdict).
 
 The dashboard needs the optional `tui` extra: `uv sync --extra tui` (or `pip install 'moses[tui]'`).
 
@@ -163,7 +180,7 @@ src/moses/
   ├── models.py              # SourceFile, Codebase, Verdict, etc.
   ├── report/                # terminal + HTML rendering
   ├── loop_template/         # prompt.md, ralph.sh, check_invariants.py
-  └── data/                  # benchmark.json, commandment_prompts.yaml
+  └── data/                  # benchmark.json, commandment_prompts.toml
 tests/
   ├── unit/                  # rule, engine, config, reader + TUI tests
   └── integration/           # CLI, loop, harness, watch, spawn tests

@@ -13,8 +13,8 @@ is normalised against the 80-repository **Benchmark** into a Tablet score, and t
 **Score** is the unweighted mean of the measured Tablet scores. Each Commandment
 also gets its own score, the **Normalisation** of its own FlaggedShare; it is
 reported, and does not enter the Score. All Commandments are equal — there are
-no Weights — and every one runs unless disabled (`--disable N`, or `disabled:`
-/ `enabled:` in the `--config` YAML file); #20 runs only with `--deep`, and #19
+no Weights — and every one runs unless disabled (`--disable N`, or `disable`
+in `[tool.moses]`); #20 runs only with `--deep`, and #19
 is planned and has no implementation. A **Budget** is a per-unit threshold in a
 Commandment's `RuleConfig`; where the code records where its default came
 from, it is given below.
@@ -309,5 +309,5 @@ reported and weigh nothing.
 What each rule is for, the shape to aim at and how to fix a Violation are in
 the briefs at [`docs/commandments/NN-*.md`](commandments/) (#1–#31). `moses
 prompt <N>` prints the curated brief for Commandment N from
-`src/moses/data/commandment_prompts.yaml`, and with a path, its standing and
+`src/moses/data/commandment_prompts.toml`, and with a path, its standing and
 Violations in that tree.

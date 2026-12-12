@@ -11,13 +11,12 @@ machine-readable JSON, and an HTML report.
 The scorer is **pure Python (the standard library's `ast`)** — no LLM, no network, fully
 deterministic.
 
-**Build status (2026-12-12).** Plans 1–3 are shipped: the seven Tablets, the
+**Build status (2026-12-12).** Shipped: the seven Tablets, the
 80-repository Benchmark, Benchmark-derived Budgets, the Score as the mean of
-the Tablets, Verdict schema 2 and the gated ValiditySuite. Plan 4 builds the
-primitive this spec describes and does not exist yet: `moses.judge` /
-`moses.compare` and Delta, `[tool.moses]` configuration (YAML today),
-git-aware discovery, suppressions and `strict_score`, `--fail-under`, and the
-`compare` command. An LLM appears only in the optional autonomous **Loop**, where
+the Tablets, Verdict schema 2, the gated ValiditySuite, the CodeIndex,
+`[tool.moses]` configuration and git-aware discovery. Still to build (plan
+4): `moses.judge` / `moses.compare` and Delta, suppressions and
+`strict_score`, `--fail-under`, and the `compare` command. An LLM appears only in the optional autonomous **Loop**, where
 it plays the developer; Moses remains the judge.
 
 ## The primitive
@@ -220,12 +219,16 @@ Fields marked *plan 4* are designed but not yet emitted.
       "tablets": { "Complexity": 0.031, "ErrorHandling": 0.004 },
       "commandment_hits": { "12": 3, "18": 2 } }
   ],
-  "skipped_files": [ { "file": "legacy/latin1.py", "reason": "not UTF-8" } ],
+  "skipped_files": [ { "file": "api/v1/models_pb2.py", "reason": "generated" },
+                     { "file": "legacy/latin1.py", "reason": "not UTF-8" } ],
   "overview": { "file_count": 212, "loc": 38210, "non_blank_loc": 31840,
-                "language_mix": { "python": 212 } },
+                "language_mix": { "python": 212 }, "test_file_count": 96,
+                "excluded_file_count": 41 },
   "meta": { "tool_version": "0.1.0", "timestamp": "…", "commit": "…",
             "platform": "…", "deep": false,
-            "benchmark": { "repositories": 80, "signature": "c895…" } }
+            "benchmark": { "repositories": 80, "signature": "c895…" },
+            "config": { "file": "pyproject.toml", "sha256": "ecf3…" },
+            "discovery": { "method": "git" } }
 }
 ```
 
@@ -235,27 +238,55 @@ the Tablet shares.
 
 ## Configuration
 
-`[tool.moses]` in `pyproject.toml`, or `moses.toml`, discovered upward from
-the judged path to the repository root. `--config FILE` overrides discovery.
+One format, TOML: a `[tool.moses]` table in `pyproject.toml`, or a
+`moses.toml` whose top level is the table. It is discovered upward from the
+judged path (a `pyproject.toml` without the table is passed over), stopping
+at the git root or the filesystem root; both a configured `pyproject.toml`
+and a `moses.toml` in one directory is an error. `--config FILE` overrides
+discovery. The **project root** is the directory holding the config, else
+the git root, else the judged path; every path in the Verdict is relative to
+it.
 
 ```toml
 [tool.moses]
-source = ["src"]
-tests = ["tests"]
-exclude = ["scripts/legacy/*"]
+source = ["src"]                  # default: everything discovered
+tests = ["tests"]                 # default: the test-file guess
+exclude = ["scripts/legacy"]
 disable = [28]
 
 [tool.moses.rules.C12]
-budget = 15
+violation_threshold = 25          # any RuleConfig field, type-checked
 ```
 
-Unknown keys are errors. Without config, source roots (`src/` layout), test
-paths and excludes are detected by convention.
+Globs follow gitignore: `*` and `?` stay within a path segment, `**` spans
+any number of segments; a glob without `/` matches a name at any depth, one
+with `/` matches from the project root; a glob matching a directory matches
+everything below it. Absolute globs and `..` are refused.
 
-**Discovery.** Inside a git repository only tracked and unignored files are
-loaded. Always excluded: virtualenvs, build output, caches, migrations,
-vendored trees, and files marked generated. Files that fail to parse or
-decode are listed in `skipped_files`, never silently dropped.
+**Tests.** With `tests` declared, a file is a test only if it matches, and
+judging a sub-path (`moses judge src/pkg`) brings in the project's matching
+test files as tests. Without it, a file is a test by name: `test_*.py`,
+`*_test.py`, `conftest.py`, or anything under a `tests` or `test` directory.
+When no test file is found the reports say so beside the Tests Tablet.
+
+Unknown keys, unknown rules, unknown fields and wrong types are errors that
+name the key and the file (`judge` exits 2).
+
+**Discovery.** Inside a git work tree the candidates are the files `git
+ls-files --cached --others --exclude-standard` lists (tracked, and untracked
+but not ignored); `.gitignore` decides what is build output or a
+virtualenv. Outside git, a walk that skips the usual names (`build`,
+`.venv`, caches, …). Always left out and counted in
+`overview.excluded_file_count`: numbered migrations
+(`**/migrations/[0-9]*.py`), vendored trees (`vendor`, `_vendor`,
+`third_party`, `site-packages`), files outside `source`, and `exclude`.
+Left out and listed in `skipped_files` with the reason: generated files
+(`*_pb2.py`, `*_pb2_grpc.py`, "DO NOT EDIT" or "@generated" in the first five
+lines, "generated by" on a comment line there), files that are not UTF-8,
+unreadable files, and syntax errors. A module left out is still a module:
+imports of it resolve to it, not to its package. `meta.discovery` says how
+files were found (`git`, `walk`, `file`, and the git error when it fell
+back).
 
 ## CLI surface
 

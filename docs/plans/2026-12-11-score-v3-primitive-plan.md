@@ -35,7 +35,7 @@ primitive".
 
 ---
 
-### Task 1: CodeIndex
+### Task 1: CodeIndex ✅
 **Depends on:** none
 
 **Files:** Create `src/moses/code_index.py`; modify `_ast_helpers.py`
@@ -53,7 +53,7 @@ extra walks; #2's per-class walks; `statement_share` per row); Test
 - Target: the django package with its tests judged in under 60 s (98 s at
   the end of plan 2c). Report the profile before and after.
 
-### Task 2: `[tool.moses]`
+### Task 2: `[tool.moses]` ✅
 **Depends on:** none
 
 **Files:** `src/moses/config.py`, `cli.py`; delete the YAML path and the
@@ -83,7 +83,7 @@ extra walks; #2's per-class walks; `statement_share` per row); Test
   declared configuration closes the residual (the undeclared default keeps
   the guess and stays a pinned residual).
 
-### Task 3: Discovery
+### Task 3: Discovery ✅
 **Depends on:** Task 2
 
 **Files:** `src/moses/loader.py`; Test `tests/unit/test_discovery.py`.
