@@ -78,6 +78,45 @@ def test_a_deleted_tracked_file_is_not_looked_for(tmp_path):
     assert _judged(load_codebase(root)) == ["a.py"]
 
 
+def test_inside_git_a_package_named_like_a_build_directory_is_judged(tmp_path):
+    # Git already says what the project's code is; a name-based ignore list
+    # on top of it dropped packit-service's real `worker/helpers/build`
+    # package, and would drop any service's `build` package without a word.
+    root = _repository(tmp_path / "repo", {
+        ".gitignore": "/build/\n",
+        "pkg/build/core.py": CODE,
+        "pkg/dist/__init__.py": CODE,
+        "build/lib/pkg/core.py": CODE,  # setuptools' output: ignored by git
+    })
+    _git(root, "add", "pkg", ".gitignore")
+    _git(root, "commit", "-q", "-m", "one")
+    assert _judged(load_codebase(root)) == ["pkg/build/core.py", "pkg/dist/__init__.py"]
+
+
+def test_inside_git_a_virtualenv_is_never_judged_even_when_committed(tmp_path):
+    # A virtualenv (it holds `pyvenv.cfg`) is installed code whatever it is
+    # called and whether or not git tracks it.
+    root = _repository(tmp_path / "repo", {
+        "pkg/a.py": CODE,
+        "env/pyvenv.cfg": "home = /usr/bin\n",
+        "env/lib/python3.12/site-packages/dep/x.py": CODE,
+        "env/lib/python3.12/helper.py": CODE,
+        "tools/.venv/pyvenv.cfg": "home = /usr/bin\n",  # untracked, not ignored
+        "tools/.venv/bin/activate_this.py": CODE,
+    })
+    _git(root, "add", "pkg", "env")
+    _git(root, "commit", "-q", "-m", "one")
+    codebase = load_codebase(root)
+    assert _judged(codebase) == ["pkg/a.py"]
+    assert not any(relpath.startswith(("env/", "tools/")) for relpath in codebase.unjudged)
+
+
+def test_outside_git_build_directories_are_still_skipped(tmp_path):
+    # Without git nothing tells built output from source but the name.
+    _write(tmp_path, {"pkg/a.py": CODE, "build/lib/pkg/a.py": CODE, "pkg/build/b.py": CODE})
+    assert _judged(load_codebase(tmp_path)) == ["pkg/a.py"]
+
+
 def test_outside_git_the_tree_is_walked(tmp_path):
     _write(tmp_path, {"pkg/a.py": CODE, ".venv/lib/b.py": CODE, "pkg/__pycache__/c.py": CODE})
     codebase = load_codebase(tmp_path)

@@ -6,9 +6,11 @@ when the configuration declares its tests, the test files anywhere in the
 project: judging ``src/pkg`` still sees the tests that speak for it.
 
 Inside a git work tree the candidates are what git tracks or would track
-(never what it ignores); outside one, or when git cannot say, the tree is
-walked. Migrations and vendored trees are excluded and counted; generated
-files, and files that cannot be decoded, are listed in ``Codebase.skipped``.
+(never what it ignores), whatever their directories are called; outside one,
+or when git cannot say, the tree is walked, skipping directories by name
+(``build``, ``dist``, ``.venv``...). Either way a virtualenv is never judged.
+Migrations and vendored trees are excluded and counted; generated files, and
+files that cannot be decoded, are listed in ``Codebase.skipped``.
 """
 
 from __future__ import annotations
@@ -22,6 +24,9 @@ from pathlib import Path
 from .config import Config
 from .models import Codebase, SourceFile, guessed_test
 
+# Directories a walk skips by name: built output, caches, environments. Only
+# a walk: inside git, what git lists is the project's, so a package named
+# `build` (packit-service's `worker/helpers/build`) is judged.
 DEFAULT_IGNORE_DIRS = {
     ".venv",
     "venv",
@@ -162,6 +167,23 @@ def _walked_files(start: Path) -> list[Path]:
     return found
 
 
+def _outside_environments(files: list[Path], start: Path) -> list[Path]:
+    """``files`` less those below ``start`` in git's own directory or in a
+    virtualenv (a directory holding ``pyvenv.cfg``, whatever its name):
+    installed code is never the project's, even when git lists it."""
+    installed: dict[Path, bool] = {}
+
+    def is_installed(directory: Path) -> bool:
+        if directory not in installed:
+            installed[directory] = directory.name == ".git" or (directory / "pyvenv.cfg").is_file()
+        return installed[directory]
+
+    return [
+        f for f in files
+        if not any(is_installed(start / above) for above in f.relative_to(start).parents if above.parts)
+    ]
+
+
 def _listed(start: Path) -> tuple[list[Path], dict]:
     """The candidate ``*.py`` files under ``start``, sorted, and how they were
     found, for the Verdict."""
@@ -171,7 +193,8 @@ def _listed(start: Path) -> tuple[list[Path], dict]:
         discovery = {"method": "walk"} | ({"git_error": git_error} if git_error else {})
     else:
         discovery = {"method": "git"}
-    return sorted(f for f in files if f.suffix == ".py" and f.is_file()), discovery
+    files = [f for f in files if f.suffix == ".py" and f.is_file()]
+    return sorted(_outside_environments(files, start)), discovery
 
 
 def load_codebase(path: str | Path, config: Config | None = None) -> Codebase:
@@ -181,9 +204,10 @@ def load_codebase(path: str | Path, config: Config | None = None) -> Codebase:
     (the guess from its path, when none are declared), and is judged as
     source when it matches ``source`` (every file, when none is declared).
     With ``tests`` declared, the matching test files outside ``path`` join
-    the Codebase too. Files in ignored directories, migrations, vendored
-    trees and ``excludes`` are left out and counted; generated files and
-    files that cannot be read are listed in ``Codebase.skipped``."""
+    the Codebase too. Migrations, vendored trees and ``excludes`` are left
+    out and counted; generated files and files that cannot be read are
+    listed in ``Codebase.skipped``. A walk (outside git) skips ignored
+    directories, and no listing returns a virtualenv's files."""
     config = config or Config()
     judged = Path(path).resolve()
     root = (config.root or (judged.parent if judged.is_file() else judged)).resolve()
@@ -206,8 +230,7 @@ def load_codebase(path: str | Path, config: Config | None = None) -> Codebase:
         if not (candidate.is_relative_to(judged) or test):
             continue  # neither judged nor a test of what is
         if candidate != judged and (
-            any(_is_ignored_dir(part) for part in relpath.split("/")[:-1])
-            or matches(relpath, excludes)
+            matches(relpath, excludes)
             or (not test and config.source and not matches(relpath, config.source))
         ):
             excluded += 1
