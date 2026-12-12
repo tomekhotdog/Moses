@@ -211,3 +211,112 @@ def test_a_relative_import_above_the_top_package_reaches_nothing():
     assert resolved("from ..base import x", "fields") is None
     codebase = _cb({"pkg/__init__.py": "", "pkg/a.py": "from ..b import y\nfrom .c import z\n", "pkg/c.py": "", "b.py": ""})
     assert build_rooted_graph(codebase)["pkg.a"] == {"pkg.c"}
+
+
+# --- Namespace packages (PEP 420) ---------------------------------------------
+# A directory without ``__init__.py`` is a package to Python when the
+# directory above it is on the path: many services lay out ``app/`` that way
+# and import ``app.core`` from their tests. Such a directory is also a path
+# entry of its own when a script in it runs, or pytest puts a test directory
+# first on the path, so a sibling import inside it must keep reaching.
+
+
+def test_a_flat_namespace_package_is_reached_by_its_dotted_name():
+    codebase = _cb({
+        "app/core.py": "def price(amount):\n    return amount\n",
+        "app/api.py": "from app.core import price\nimport app.core\n",
+        "tests/test_core.py": "from app.core import price\n",
+    })
+    graph = build_rooted_graph(codebase)
+    core = _name_of(codebase, "app/core.py")
+    assert graph[_name_of(codebase, "app/api.py")] == {core}
+    assert graph[_name_of(codebase, "tests/test_core.py")] == {core}
+
+
+def test_a_flat_layout_of_scripts_keeps_reaching_its_siblings():
+    # `python scripts/run.py` puts `scripts/` first on the path: `import
+    # helper` means `scripts/helper.py`. Naming the scripts by their path
+    # from the top only must not cut that edge.
+    codebase = _cb({
+        "scripts/run.py": "import helper\nfrom tools import build\n",
+        "scripts/helper.py": "",
+        "scripts/tools.py": "build = 1\n",
+        "setup.py": "",
+    })
+    graph = build_rooted_graph(codebase)
+    assert graph["run"] == {"helper", "tools"}
+    assert rooted_module_name("scripts/run.py", source_roots(codebase)) == "run"
+
+
+def test_a_namespace_package_in_a_src_layout_is_reached_from_src_and_from_the_tests():
+    codebase = _cb({
+        "src/app/core.py": "price = 1\n",
+        "src/app/service.py": "from app.core import price\n",
+        "tests/test_service.py": "from app.service import price\nfrom app import core\n",
+    })
+    graph = build_rooted_graph(codebase)
+    core, service = _name_of(codebase, "src/app/core.py"), _name_of(codebase, "src/app/service.py")
+    assert graph[service] == {core}
+    assert graph[_name_of(codebase, "tests/test_service.py")] == {service, core}
+
+
+def test_regular_and_namespace_packages_reach_each_other():
+    codebase = _cb({
+        "src/pkg/__init__.py": "",
+        "src/pkg/a.py": "from ns.m import y\n",
+        "src/ns/m.py": "from pkg.a import x\nfrom pkg import a\n",
+        # a regular package inside a namespace one (google.cloud.storage)
+        "src/google/cloud/storage/__init__.py": "from google.cloud.storage.blob import Blob\n",
+        "src/google/cloud/storage/blob.py": "class Blob:\n    pass\n",
+        "src/google/cloud/client.py": "from google.cloud import storage\n",
+    })
+    graph = build_rooted_graph(codebase)
+    m = _name_of(codebase, "src/ns/m.py")
+    assert graph["pkg.a"] == {m}
+    assert graph[m] == {"pkg.a"}
+    storage = _name_of(codebase, "src/google/cloud/storage/__init__.py")
+    blob = _name_of(codebase, "src/google/cloud/storage/blob.py")
+    assert graph[storage] == {blob}
+    assert graph[_name_of(codebase, "src/google/cloud/client.py")] == {storage}
+
+
+def test_a_module_two_directories_deep_in_a_namespace_package_is_reached():
+    codebase = _cb({
+        "app/api/v1/routes.py": "route = 1\n",
+        "tests/test_routes.py": "from app.api.v1.routes import route\nimport app.api.v1.routes as r\n",
+    })
+    graph = build_rooted_graph(codebase)
+    assert graph[_name_of(codebase, "tests/test_routes.py")] == {_name_of(codebase, "app/api/v1/routes.py")}
+
+
+def test_relative_imports_climb_a_namespace_package():
+    # `app.api.routes` importing `..core` means `app.core`: Python allows it
+    # whenever the module was imported by its dotted name.
+    codebase = _cb({
+        "app/core.py": "price = 1\n",
+        "app/api/routes.py": "from ..core import price\nfrom .schemas import Item\nfrom . import deps\n",
+        "app/api/schemas.py": "Item = 1\n",
+        "app/api/deps.py": "",
+    })
+    graph = build_rooted_graph(codebase)
+    assert graph[_name_of(codebase, "app/api/routes.py")] == {
+        _name_of(codebase, "app/core.py"),
+        _name_of(codebase, "app/api/schemas.py"),
+        _name_of(codebase, "app/api/deps.py"),
+    }
+
+
+def test_a_module_whose_name_another_took_is_reached_by_its_dotted_name():
+    # `one/util.py` and `two/util.py` are both `util` from their own
+    # directories; `two.util` names only the second.
+    codebase = _cb({
+        "one/util.py": "",
+        "two/util.py": "",
+        "main.py": "import two.util\nfrom one import util\n",
+    })
+    assert build_rooted_graph(codebase)["main"] == {"util", "./two/util.py"}
+
+
+def _name_of(codebase, relpath: str) -> str:
+    (name,) = [name for name, source in rooted_modules(codebase).items() if source.relpath == relpath]
+    return name

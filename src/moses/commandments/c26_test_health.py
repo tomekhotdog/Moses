@@ -49,7 +49,7 @@ from dataclasses import dataclass
 
 from ..models import Violation
 from ._ast_helpers import decorator_names, is_string_statement, parse_file, statement_lines, walk
-from ._import_graph import absolute_module, is_package_file, rooted_imports, rooted_modules
+from ._import_graph import ModuleNames, is_package_file, rooted_imports
 from .base import Commandment
 
 NUMBER = 26
@@ -181,10 +181,12 @@ def _attribute_chain(node: ast.Attribute) -> list[str] | None:
     return parts[::-1]
 
 
-def _imported_names(module: str, source, tree: ast.Module, listed, known: set[str]):
+def _imported_names(module: str, tree: ast.Module, listed, names: ModuleNames):
     """What one test file imports: the modules it reaches, and the (module,
     name) pairs it takes from them, by ``from m import name`` or as
-    ``m.name`` after binding ``m`` by an import."""
+    ``m.name`` after binding ``m`` by an import. Modules are rooted names,
+    however the imports spell them."""
+    known = names.spelled
     reached: set[str] = set()
     taken: set[tuple[str, str]] = set()
     bound: dict[str, str] = {}  # local name -> the module it is
@@ -195,7 +197,7 @@ def _imported_names(module: str, source, tree: ast.Module, listed, known: set[st
                 local = alias.asname or alias.name.partition(".")[0]
                 bound[local] = alias.name if alias.asname else local
         else:
-            origin = absolute_module(node, module, is_package_file(source))
+            origin = names.origin(node, module)
             for alias in node.names:
                 if origin is None or alias.name == "*":
                     continue
@@ -203,7 +205,7 @@ def _imported_names(module: str, source, tree: ast.Module, listed, known: set[st
                 if full in known:
                     bound[alias.asname or alias.name] = full
                 elif origin in known:
-                    taken.add((origin, alias.name))
+                    taken.add((known[origin], alias.name))
     for node in walk(tree):
         if isinstance(node, ast.Attribute):
             parts = _attribute_chain(node)
@@ -211,13 +213,13 @@ def _imported_names(module: str, source, tree: ast.Module, listed, known: set[st
                 parts = bound[parts[0]].split(".") + parts[1:]
                 stop = _longest_module(parts, known)
                 if stop and stop < len(parts):
-                    taken.add((".".join(parts[:stop]), parts[stop]))
+                    taken.add((known[".".join(parts[:stop])], parts[stop]))
         elif isinstance(node, ast.Call) and _callee(node)[1] == "import_module" and node.args:
             first = node.args[0]
             if isinstance(first, ast.Constant) and isinstance(first.value, str):
                 stop = _longest_module(first.value.split("."), known)
                 if stop:
-                    reached.add(".".join(first.value.split(".")[:stop]))
+                    reached.add(known[".".join(first.value.split(".")[:stop])])
     return reached, taken
 
 
@@ -244,48 +246,47 @@ def _star_exports(tree: ast.Module | None) -> set[str]:
     return {name for name in names if not name.startswith("_")}
 
 
-def _handed_on(module: str, listed, modules: dict) -> dict[str, str]:
+def _handed_on(module: str, listed, names: ModuleNames) -> dict[str, str]:
     """The names a package's ``__init__`` imports from modules of the
-    Codebase, each with the module it has it from."""
-    known = set(modules)
-    names: dict[str, str] = {}
+    Codebase, each with the (rooted) module it has it from."""
+    known = names.spelled
+    handed: dict[str, str] = {}
     for node, _targets in listed:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.asname and alias.name in known:
-                    names.setdefault(alias.asname, alias.name)
+                    handed.setdefault(alias.asname, known[alias.name])
             continue
-        origin = absolute_module(node, module, True)
+        origin = names.origin(node, module)
         for alias in node.names:
             if alias.name == "*" and origin in known:
-                for name in _star_exports(parse_file(modules[origin])):
-                    names.setdefault(name, origin)
+                for name in _star_exports(parse_file(names.modules[known[origin]])):
+                    handed.setdefault(name, known[origin])
             if origin is None or alias.name == "*":
                 continue
             full = f"{origin}.{alias.name}"
-            owner = full if full in known else origin if origin in known else None
+            owner = known[full] if full in known else known[origin] if origin in known else None
             if owner:
-                names.setdefault(alias.asname or alias.name, owner)
-    return names
+                handed.setdefault(alias.asname or alias.name, owner)
+    return handed
 
 
-def _tested(modules: dict, imports: dict, idle: set[str]) -> set[str]:
+def _tested(names: ModuleNames, imports: dict, idle: set[str]) -> set[str]:
     """The modules the test files import, directly or by one hop of
     re-export through a package's ``__init__``. A test file in ``idle`` has
     tests and none of them asserts: it runs what it imports but checks
     nothing, so its imports speak for nothing. A test file without tests
     (``conftest.py``, helpers) serves the tests that use it, and counts."""
-    known = set(modules)
     tested: set[str] = set()
     taken: set[tuple[str, str]] = set()
-    for name, source in modules.items():
+    for name, source in names.modules.items():
         tree = parse_file(source) if source.is_test and source.relpath not in idle else None
         if tree is not None:
-            reached, names = _imported_names(name, source, tree, imports[name], known)
+            reached, pairs = _imported_names(name, tree, imports[name], names)
             tested |= reached
-            taken |= names
-    packages = {name for name, source in modules.items() if is_package_file(source)}
-    handed_on = {package: _handed_on(package, imports[package], modules) for package in packages}
+            taken |= pairs
+    packages = {name for name, source in names.modules.items() if is_package_file(source)}
+    handed_on = {package: _handed_on(package, imports[package], names) for package in packages}
     for package, name in taken:
         owner = handed_on.get(package, {}).get(name)
         if owner:
@@ -312,8 +313,9 @@ def _idle_files(tests, lazy: list[Violation]) -> set[str]:
 
 def _untested_modules(codebase, has_tests: bool, idle: set[str]) -> list[Violation]:
     """Source modules no asserting test imports. Without a single test, every one."""
-    modules = rooted_modules(codebase)
-    tested = _tested(modules, rooted_imports(codebase), idle) if has_tests else set()
+    names = ModuleNames(codebase)
+    modules = names.modules
+    tested = _tested(names, rooted_imports(codebase), idle) if has_tests else set()
     found = []
     for name, source in modules.items():
         statements = statement_lines(source) if not source.is_test else []

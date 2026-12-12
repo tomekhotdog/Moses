@@ -1,8 +1,9 @@
 """Cross-file import graph for in-codebase modules.
 
 A module is named as Python imports it: from the source root it lies under
-(``src/`` layouts, a package judged on its own). Only edges between
-in-codebase modules are kept.
+(``src/`` layouts, a package judged on its own). An import may also spell it
+through the namespace packages (directories without ``__init__.py``) above
+that root (``ModuleNames``). Only edges between in-codebase modules are kept.
 """
 
 from __future__ import annotations
@@ -102,42 +103,99 @@ def source_roots(codebase) -> set[str]:
     return {_root_of(_directory(f.relpath), packages) for f in codebase.files}
 
 
+def _rooted(relpath: str, roots: set[str], top: str) -> tuple[str | None, list[str]]:
+    """The root ``relpath`` is named from (``None`` for ``".."``) and its
+    path below that root, by parts, ``.py`` stripped."""
+    path = relpath.replace("\\", "/")[:-3]  # strip .py
+    inside = [r for r in roots if r != OUTSIDE and (not r or path.startswith(f"{r}/"))]
+    root = max(inside, key=len) if inside else None
+    if root:
+        path = path[len(root) + 1 :]
+    elif root is None and top:
+        path = f"{top}/{path}"
+    return root, path.split("/")
+
+
+def _dotted(parts: list[str]) -> str:
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
 def rooted_module_name(relpath: str, roots: set[str], top: str = "") -> str:
     """The dotted name ``relpath`` is imported by: its path from its root (the
     longest of ``roots`` above it). ``top`` is the name of the Codebase's top
     directory, which leads the name of a module whose root is ``".."``."""
-    path = relpath.replace("\\", "/")[:-3]  # strip .py
-    inside = [r for r in roots if r != OUTSIDE and (not r or path.startswith(f"{r}/"))]
-    if inside:
-        root = max(inside, key=len)
-        path = path[len(root) + 1 :] if root else path
-    elif top:
-        path = f"{top}/{path}"
-    parts = path.split("/")
-    if parts[-1] == "__init__":
-        parts = parts[:-1]
-    return ".".join(parts)
+    return _dotted(_rooted(relpath, roots, top)[1])
+
+
+def _spellings(relpath: str, roots: set[str], top: str) -> list[str]:
+    """Every dotted name ``relpath`` can be imported by, its rooted name
+    first, then one per directory above its root, nearest first. The
+    directories between the top of the Codebase and a root hold no
+    ``__init__.py``: each is a namespace package (PEP 420) to Python when the
+    directory above it is on the path, so ``app/core.py`` is ``core`` to a
+    script in ``app/`` and ``app.core`` to a test, and ``src/app/core.py``
+    is also ``app.core``. The last name is the module's path from the top."""
+    root, below = _rooted(relpath, roots, top)
+    above = root.split("/") if root else []
+    return [_dotted(above[start:] + below) for start in range(len(above), -1, -1)]
+
+
+class ModuleNames:
+    """How the modules of a Codebase are named and how imports spell them.
+
+    ``modules`` maps each rooted name to its file: the identity rules key
+    modules by. ``spelled`` maps every dotted name an import may use for a
+    module of the Codebase to its rooted name: the rooted names themselves,
+    then the names through the namespace packages above each root. Where
+    two modules share a spelling the rooted name wins, then the file listed
+    first. Relative imports climb a module's path from the top of the
+    Codebase, so ``from ..core import x`` in ``app/api/routes.py`` reaches
+    ``app/core.py`` though ``app`` has no ``__init__.py``."""
+
+    def __init__(self, codebase) -> None:
+        roots = source_roots(codebase)
+        top = ""
+        if OUTSIDE in roots:
+            root = codebase.root.resolve()
+            top = (root.parent if root.suffix == ".py" else root).name  # a file judged alone
+        self.modules: dict = {}
+        self._full: dict[str, str] = {}
+        others: list[tuple[str, list[str]]] = []
+        for source in codebase.files:
+            spellings = _spellings(source.relpath, roots, top)
+            name = spellings[0]
+            if name in self.modules:
+                name = "./" + source.relpath.replace("\\", "/")
+            self.modules[name] = source
+            self._full[name] = spellings[-1]
+            others.append((name, spellings[1:]))
+        self.spelled: dict[str, str] = {name: name for name in self.modules}
+        for name, spellings in others:
+            for spelling in spellings:
+                self.spelled.setdefault(spelling, name)
+        # files discovery found and left out (generated, vendored, excluded):
+        # an import of one reaches that module, which is not judged, rather
+        # than the package above it
+        self.unjudged: dict[str, str] = {}
+        for relpath in getattr(codebase, "unjudged", ()) or ():
+            spellings = _spellings(relpath, roots, top)
+            for spelling in spellings:
+                self.unjudged.setdefault(spelling, spellings[0])
+
+    def origin(self, imp: ast.ImportFrom, module: str) -> str | None:
+        """The dotted name of the module ``imp`` in ``module`` imports from,
+        as spelled (``None`` above the top package): see ``absolute_module``."""
+        return absolute_module(imp, self._full[module], is_package_file(self.modules[module]))
 
 
 def rooted_modules(codebase) -> dict:
     """Map each rooted module name to its SourceFile. When two files claim one
     name (under two roots, or ``a.py`` beside ``a/__init__.py``), the first
     keeps it and the other goes by ``./`` and its path, ``.py`` and all: a
-    name no import can spell and no other file can claim, since a rooted
-    name holds no ``/`` and paths are unique. It stays in the graph, and
-    nothing is said to import it."""
-    roots = source_roots(codebase)
-    top = ""
-    if OUTSIDE in roots:
-        root = codebase.root.resolve()
-        top = (root.parent if root.suffix == ".py" else root).name  # a file judged alone
-    modules: dict = {}
-    for source in codebase.files:
-        name = rooted_module_name(source.relpath, roots, top)
-        if name in modules:
-            name = "./" + source.relpath.replace("\\", "/")
-        modules[name] = source
-    return modules
+    name no other file can claim, since a rooted name holds no ``/`` and
+    paths are unique. Imports reach it only by a longer spelling
+    (``ModuleNames``), such as its path from the top."""
+    return dict(ModuleNames(codebase).modules)
 
 
 def is_package_file(source) -> bool:
@@ -164,29 +222,30 @@ def absolute_module(imp: ast.ImportFrom, current: str, is_package: bool) -> str 
     return ".".join(base[: len(base) - climb] + ([imp.module] if imp.module else []))
 
 
-def _longest_known(name: str, known: set[str]) -> str | None:
+def _longest_known(name: str, known) -> str | None:
     while name and name not in known:
         name = name.rpartition(".")[0]
     return name or None
 
 
-def _rooted_targets(imp: ast.stmt, current: str, known: set[str], is_package: bool) -> set[str]:
-    """The modules of the Codebase one import statement reaches. ``from p
-    import x`` reaches the module ``p.x`` when there is one and ``p`` when
-    ``x`` is a name inside it: it does not also charge ``p`` for handing
-    out its submodule, which would close a cycle between
-    every package and the modules it gathers."""
+def _rooted_targets(imp: ast.stmt, current: str, names: ModuleNames, known: dict[str, str]) -> set[str]:
+    """The modules of the Codebase one import statement reaches, by rooted
+    name; ``known`` maps the spellings to look for. ``from p import x``
+    reaches the module ``p.x`` when there is one and ``p`` when ``x`` is a
+    name inside it: it does not also charge ``p`` for handing out its
+    submodule, which would close a cycle between every package and the
+    modules it gathers."""
     if isinstance(imp, ast.Import):
         candidates = [alias.name for alias in imp.names]
     else:
-        prefix = absolute_module(imp, current, is_package)
+        prefix = names.origin(imp, current)
         if prefix is None:
             return set()
         candidates = [
             f"{prefix}.{alias.name}" if prefix and f"{prefix}.{alias.name}" in known else prefix
             for alias in imp.names
         ]
-    return {target for name in candidates if (target := _longest_known(name, known))}
+    return {known[target] for name in candidates if (target := _longest_known(name, known))}
 
 
 def _is_type_checking(test: ast.expr) -> bool:
@@ -214,33 +273,19 @@ def _runtime_imports(tree: ast.Module) -> list[ast.stmt]:
     return sorted(found, key=lambda node: (node.lineno, node.col_offset))
 
 
-def _unjudged_modules(codebase) -> set[str]:
-    """The rooted names of the files discovery found and left out (generated,
-    vendored, excluded): an import of one reaches that module, which is not
-    judged, rather than the package above it."""
-    unjudged = getattr(codebase, "unjudged", ())
-    if not unjudged:
-        return set()
-    roots = source_roots(codebase)
-    top = ""
-    if OUTSIDE in roots:
-        root = codebase.root.resolve()
-        top = (root.parent if root.suffix == ".py" else root).name
-    return {rooted_module_name(relpath, roots, top) for relpath in unjudged}
-
-
 def rooted_imports(codebase) -> dict[str, list[tuple[ast.stmt, set[str]]]]:
     """For each rooted module, its import statements that reach another module
     of the Codebase, each with the modules it reaches. Imports made only for
     the type checker are left out, and so is a module's import of itself."""
-    modules = rooted_modules(codebase)
-    known = set(modules) | _unjudged_modules(codebase)
+    names = ModuleNames(codebase)
+    modules = names.modules
+    known = {**names.unjudged, **names.spelled}
     imports: dict[str, list[tuple[ast.stmt, set[str]]]] = {}
     for name, source in modules.items():
         tree = parse_file(source)
         listed = []
         for node in _runtime_imports(tree) if tree is not None else ():
-            targets = (_rooted_targets(node, name, known, is_package_file(source)) & modules.keys()) - {name}
+            targets = (_rooted_targets(node, name, names, known) & modules.keys()) - {name}
             if targets:
                 listed.append((node, targets))
         imports[name] = listed

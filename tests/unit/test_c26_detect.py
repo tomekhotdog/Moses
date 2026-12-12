@@ -86,6 +86,47 @@ def test_relative_imports_from_a_test_package_reach_the_source(make_codebase):
     }) == ["pkg/b.py"]
 
 
+def test_a_namespace_package_is_tested_by_the_tests_that_import_it(make_codebase):
+    # Services lay out `app/` without `__init__.py` and their tests import
+    # `app.core`; reading such a test as importing nothing scored a tested
+    # service 0 on the Tests Tablet.
+    assert _untested(make_codebase, {
+        "app/core.py": TWO_FUNCTIONS,
+        "app/api/v1/routes.py": TWO_FUNCTIONS,
+        "app/api/v1/unused.py": TWO_FUNCTIONS,
+        "tests/test_app.py": (
+            "from app.core import add\nimport app.api.v1.routes\n\n"
+            "def test_add():\n    assert add(1, 2) == app.api.v1.routes.sub(5, 2)\n"
+        ),
+    }) == ["app/api/v1/unused.py"]
+
+
+def test_a_name_handed_on_by_a_package_inside_a_namespace_package_tests_its_module(make_codebase):
+    # `from google.cloud.storage import Blob`: one hop of re-export, with
+    # the package reached through the namespace above it.
+    assert _untested(make_codebase, {
+        "src/google/cloud/storage/__init__.py": "from .blob import Blob\n",
+        "src/google/cloud/storage/blob.py": "class Blob:\n    def size(self):\n        return 1\n",
+        "tests/test_blob.py": "from google.cloud.storage import Blob\n\ndef test_size():\n    assert Blob().size() == 1\n",
+    }) == []
+
+
+def test_a_tested_namespace_package_scores_the_tests_tablet_as_a_regular_one(tmp_path):
+    # The reported case, through `moses.judge` and a declared `tests` glob.
+    from moses import judge
+
+    for relpath, text in {
+        "pyproject.toml": '[tool.moses]\ntests = ["tests"]\n',
+        "app/core.py": "def price(amount):\n    return amount * 2\n",
+        "tests/test_core.py": "from app.core import price\n\n\ndef test_price():\n    assert price(2) == 4\n",
+    }.items():
+        (tmp_path / relpath).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / relpath).write_text(text, encoding="utf-8")
+    verdict = judge(tmp_path)
+    assert [v.file for v in verdict.violations if v.commandment == 26] == []
+    assert [t.score for t in verdict.tablets if t.name == "Tests"] == [100.0]
+
+
 REEXPORTING = {
     "pkg/__init__.py": "from .sessions import Session\nfrom .api import get\n",
     "pkg/sessions.py": "class Session:\n    def send(self):\n        return 1\n",

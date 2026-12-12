@@ -18,8 +18,8 @@ Three detectors over the graph, each tagging its Violations with a reason:
 A module can appear under several reasons. How the graph is read:
 
 - Modules are named as Python imports them (``_import_graph.rooted_modules``),
-  so absolute imports in a ``src/`` layout, or in a package judged on its own,
-  are edges. Imports under ``if TYPE_CHECKING:`` are not: they never run.
+  so absolute imports in a ``src/`` layout, in a package judged on its own,
+  or through a namespace package (``app/`` without ``__init__.py``) are edges. Imports under ``if TYPE_CHECKING:`` are not: they never run.
   ``from pkg import mod`` reaches ``pkg.mod`` and does not also charge ``pkg``.
   An import put off into a function is still an edge: the two modules still
   need each other.

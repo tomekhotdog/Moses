@@ -69,6 +69,20 @@ def test_a_class_is_found_through_an_absolute_import_in_a_src_layout(make_codeba
     assert _resolve(index, views, "pkg.models.User") == ("pkg.models", "User")
 
 
+def test_a_class_is_found_through_a_namespace_package(make_codebase):
+    # `app/` has no `__init__.py`; `from app.models import Base` still names
+    # the class in app/models.py, and so does a relative import climbing it.
+    index, files = _index(make_codebase, {
+        "app/models.py": "class Base:\n    pass\n",
+        "app/api/users.py": "from app.models import Base\nimport app.models\nfrom ..models import Base as B\n",
+    })
+    users, base = files["app/api/users.py"], index.defined(files["app/models.py"], "Base")
+    assert base is not None
+    assert _resolve(index, users, "Base") == base
+    assert _resolve(index, users, "app.models.Base") == base
+    assert _resolve(index, users, "B") == base
+
+
 def test_a_relative_import_inside_a_package_init_resolves(make_codebase):
     index, files = _index(make_codebase, {
         "pkg/__init__.py": "from .base import Thing\nfrom . import base\n",

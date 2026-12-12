@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from ..models import Codebase, SourceFile
 from ._ast_helpers import code_index, parse_file, walk
-from ._import_graph import absolute_module, is_package_file, rooted_modules
+from ._import_graph import ModuleNames
 
 ClassKey = tuple[str, str]  # (rooted module name, qualified name)
 
@@ -57,9 +57,10 @@ def _dotted(node: ast.AST) -> list[str] | None:
     return parts[::-1]
 
 
-def _imports(tree: ast.Module, module: str, is_package: bool) -> dict[str, tuple[str, str | None]]:
-    """The names ``tree`` binds by importing. A name imported twice means what
-    the import nearest the top of the module says."""
+def _imports(tree: ast.Module, module: str, names: ModuleNames) -> dict[str, tuple[str, str | None]]:
+    """The names ``tree`` binds by importing, each with the module it comes
+    from as the import spells it. A name imported twice means what the
+    import nearest the top of the module says."""
     bound: dict[str, tuple[str, str | None]] = {}
     for node in walk(tree):  # breadth first: outer statements come first
         if isinstance(node, ast.Import):
@@ -70,7 +71,7 @@ def _imports(tree: ast.Module, module: str, is_package: bool) -> dict[str, tuple
                     top = alias.name.partition(".")[0]
                     bound.setdefault(top, (top, None))
         elif isinstance(node, ast.ImportFrom):
-            origin = absolute_module(node, module, is_package)
+            origin = names.origin(node, module)
             for alias in node.names:
                 if origin and alias.name != "*":
                     bound.setdefault(alias.asname or alias.name, (origin, alias.name))
@@ -96,16 +97,17 @@ class ClassIndex:
     """Every class of a Codebase, and what a name in one of its files refers to."""
 
     def __init__(self, classes: list[ClassEntry], namespaces: dict[str, _Namespace],
-                 module_of: dict[str, str]) -> None:
+                 module_of: dict[str, str], spelled: dict[str, str]) -> None:
         self.classes = classes
         self._namespaces = namespaces
         self._module_of = module_of  # relpath -> rooted module name
+        self._spelled = spelled  # every spelling of a module -> its rooted name
         self._by_key: dict[ClassKey, ClassEntry] = {}
         for entry in classes:
             self._by_key.setdefault(entry.key, entry)  # a redefinition is listed, not indexed
         self._module_like = {
             ".".join(parts[: stop + 1])
-            for parts in (name.split(".") for name in namespaces)
+            for parts in (name.split(".") for name in self._spelled)
             for stop in range(len(parts))
         }
         self._split: dict[ClassKey, tuple[list[ClassKey], list[str]]] = {}
@@ -130,7 +132,8 @@ class ClassIndex:
         classes: list[ClassEntry] = []
         namespaces: dict[str, _Namespace] = {}
         module_of: dict[str, str] = {}
-        for module, source in rooted_modules(codebase).items():
+        spelling = ModuleNames(codebase)
+        for module, source in spelling.modules.items():
             module_of[source.relpath] = module
             tree = parse_file(source)
             if tree is None:
@@ -154,8 +157,8 @@ class ClassIndex:
                 for qualified, key in defined.items()
                 if names[qualified.rpartition(".")[2]] == 1
             }
-            namespaces[module] = _Namespace(defined, lone, _imports(tree, module, is_package_file(source)))
-        return cls(classes, namespaces, module_of)
+            namespaces[module] = _Namespace(defined, lone, _imports(tree, module, spelling))
+        return cls(classes, namespaces, module_of, spelling.spelled)
 
     def _lookup(self, module: str, name: str) -> tuple[str, object] | None:
         """What ``name`` means at the top of ``module``: a class, a module, or
@@ -164,7 +167,7 @@ class ClassIndex:
         seen: set[tuple[str, str]] = set()
         while (module, name) not in seen:
             seen.add((module, name))
-            namespace = self._namespaces.get(module)
+            namespace = self._namespaces.get(self._spelled.get(module, module))
             if namespace is None:
                 return None
             if name in namespace.classes:
