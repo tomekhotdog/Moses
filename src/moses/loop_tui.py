@@ -25,7 +25,6 @@ from textual.widgets import DataTable, Footer, Header, Log, Static
 
 from . import prompts
 from .commandments.descriptions import DESCRIPTIONS
-from .config import WEIGHTS
 from .loop_watch import (
     CampaignState,
     CurrentIteration,
@@ -35,6 +34,7 @@ from .loop_watch import (
     read_state,
 )
 from .models import grade_for
+from .tablets import tablet_of
 
 _SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
@@ -107,22 +107,29 @@ def breakdown_text(s: CampaignState) -> str:
     return "\n".join(lines)
 
 
+def _tablet_name(number: int | None) -> str | None:
+    try:
+        return tablet_of(number).name
+    except KeyError:
+        return None
+
+
 def commandment_detail(number: int | None, name: str, score: float,
                        baseline: float | None = None) -> str:
     """A full reference card for one Commandment: its live score and Δ-vs-baseline
     over the curated brief — heuristic, description, ideal/smell shapes,
     anti-patterns, and interactions. Every word is drawn from the packaged
-    content (``descriptions`` + ``commandment_prompts.yaml`` + ``WEIGHTS``); none
+    content (``descriptions`` + ``commandment_prompts.yaml`` + the Tablets); none
     is authored here. Pure markup string, testable without an event loop."""
     brief = prompts.brief_for(number) if number is not None else {}
     source = DESCRIPTIONS.get(number, ("", ""))[1] if number is not None else ""
-    weight = WEIGHTS.get(number) if number is not None else None
+    tablet = _tablet_name(number)
     heuristic = prompts.hint_for(number) if number is not None else ""
 
     cno = f"C{number}" if number is not None else "C?"
     meta = source or "—"
-    if weight is not None:
-        meta = f"{meta}    ·    weight {weight}"
+    if tablet is not None:
+        meta = f"{meta}    ·    Tablet {tablet}"
 
     if baseline is None:
         score_line = f"  [b]{score:.1f}[/] / 100"

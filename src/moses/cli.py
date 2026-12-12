@@ -2,7 +2,8 @@
 
 Commands:
   moses judge <path> ...        run the scorer, print/emit a Verdict
-  moses prompt <N>              print the per-Commandment refactoring brief
+  moses prompt <N> [path]       print the per-Commandment refactoring brief,
+                                and its Violations in the tree at path
   moses loop init|run|check|status ...
 """
 
@@ -20,7 +21,7 @@ from . import __version__
 from .config import Config
 from .engine import run as engine_run
 
-# Exit codes by Grade: 0 for A/B/C, 1 for D/E, 2 for F.
+# Exit codes by Grade: 0 for A/B/C, 1 for D/E, 2 for F and for nothing measured.
 _EXIT_BY_GRADE = {"A": 0, "B": 0, "C": 0, "D": 1, "E": 1, "F": 2}
 
 
@@ -33,7 +34,7 @@ def main() -> None:
 @main.command()
 @click.argument("path", type=click.Path(exists=True))
 @click.option("--config", "config_file", type=click.Path(exists=True), help="YAML config file.")
-@click.option("--enable", "enable", multiple=True, type=int, help="Enable Commandment N.")
+@click.option("--enable", "enable", multiple=True, type=int, help="Re-enable Commandment N, disabled in the config file.")
 @click.option("--disable", "disable", multiple=True, type=int, help="Disable Commandment N.")
 @click.option("--exclude", "exclude", multiple=True, help="Glob to exclude from the scan.")
 @click.option("--json", "json_out", type=click.Path(), help="Write Verdict JSON here.")
@@ -85,11 +86,13 @@ def judge(
 
 @main.command()
 @click.argument("number", type=int)
-def prompt(number: int) -> None:
-    """Print the curated refactoring brief for Commandment NUMBER."""
+@click.argument("path", required=False, type=click.Path(exists=True))
+def prompt(number: int, path: str | None) -> None:
+    """Print the curated refactoring brief for Commandment NUMBER; with PATH,
+    also its score and Violations in the tree at PATH."""
     from .prompts import prompt_for
 
-    click.echo(prompt_for(number))
+    click.echo(prompt_for(number, engine_run(path, Config()) if path else None))
 
 
 class _LoopGroup(click.Group):

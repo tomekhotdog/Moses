@@ -10,12 +10,11 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Iterable, Sequence
+from typing import Iterable, Iterator, Sequence
 
-from .commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
+from .commandments import ALL_COMMANDMENTS
 from .commandments._ast_helpers import statement_columns, statement_lines
 from .commandments._complexity import function_masses
-from .commandments.base import UNMIGRATED
 from .models import Codebase, FunctionMass, SourceFile, TabletResult, Violation, fingerprinted
 from .normalisation import load_benchmark, score_from_share
 
@@ -78,11 +77,21 @@ def statement_share(
     A Span with a column names one statement, the one beginning there, and
     flags it alone: lines cannot tell apart statements that share one.
     """
-    spans = _spans_by_file(violations)
     total = flagged = 0
+    for _file, hit, count in _flagged_statements(violations, population):
+        flagged += hit
+        total += count
+    return flagged / total if total else None
+
+
+def _flagged_statements(
+    violations: Iterable[Violation], population: Sequence[SourceFile]
+) -> Iterator[tuple[str, int, int]]:
+    """(file, flagged statements, statements) for every file of
+    ``population``, counted as ``statement_share`` says."""
+    spans = _spans_by_file(violations)
     for f in population:
         statements = statement_lines(f)
-        total += len(statements)
         firsts = [first for first, _last in statements]
         lasts = [last for _first, last in statements]
         columns = statement_columns(f)
@@ -106,9 +115,7 @@ def statement_share(
                 index += 1
             (on_code if index > at else on_comments).append((start, end))
         comments = _comment_lines(f, on_comments) - _comment_lines(f, on_code)
-        flagged += len(touched) + len(comments)
-        total += len(comments)
-    return flagged / total if total else None
+        yield f.relpath, len(touched) + len(comments), len(statements) + len(comments)
 
 
 def mass_share(violations: Iterable[Violation], masses: Sequence[FunctionMass]) -> float | None:
@@ -121,13 +128,41 @@ def mass_share(violations: Iterable[Violation], masses: Sequence[FunctionMass]) 
     total = sum(m.mass for m in masses)
     if total == 0:
         return None
+    flagged = sum(m.mass for m in _flagged_masses(violations, masses))
+    return flagged / total
+
+
+def _flagged_masses(violations: Iterable[Violation], masses: Sequence[FunctionMass]) -> list[FunctionMass]:
     spans = _spans_by_file(violations)
-    flagged = sum(
-        m.mass
+    return [
+        m
         for m in masses
         if any(start <= line <= end for start, end, _column in spans.get(m.file, ()) for line in m.lines)
-    )
-    return flagged / total
+    ]
+
+
+def _measure_tablet(
+    tablet: Tablet, violations: list[Violation], population: Codebase, masses
+) -> tuple[float | None, dict[str, float]]:
+    """The Tablet's FlaggedShare, as ``_share`` computes it, and each file's
+    part of it (the parts sum to the share): what that file's flagged
+    statements, or flagged mass, weigh in the whole."""
+    parts: dict[str, float] = defaultdict(float)
+    if tablet.by_mass:
+        share = mass_share(violations, masses)
+        if share is not None:
+            total = sum(m.mass for m in masses)
+            for m in _flagged_masses(violations, masses):
+                parts[m.file] += m.mass / total
+        return share, dict(parts)
+    counts = list(_flagged_statements(violations, population.files))
+    total = sum(count for _file, _hit, count in counts)
+    if not total:
+        return None, {}
+    for file, hit, _count in counts:
+        if hit:
+            parts[file] += hit / total
+    return sum(hit for _file, hit, _count in counts) / total, dict(parts)
 
 
 def _run_detector(commandment, view: Codebase, config) -> tuple[str, list[Violation], str]:
@@ -139,8 +174,6 @@ def _run_detector(commandment, view: Codebase, config) -> tuple[str, list[Violat
         found = commandment.detect(view, rule_config)
     except Exception as exc:  # noqa: BLE001 - one bad rule must not crash the run
         return "error", [], f"{type(exc).__name__}: {exc}"
-    if found is UNMIGRATED:
-        return "unmigrated", [], ""
     if found is None:
         return "not_measured", [], ""
     return "measured", list(found), ""
@@ -158,16 +191,17 @@ def _share(tablet: Tablet, violations: list[Violation], population: Codebase, ma
 
 
 def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[Violation]]:
-    """Run every migrated, enabled Commandment and score its Tablet.
+    """Run every enabled Commandment and score its Tablet.
 
     Source Tablets see the Codebase without its test files; the Tests Tablet
-    sees all of it, and like every Tablet is shared over the source. A Tablet with no migrated Commandment is omitted. A
-    Commandment that raises is reported on its row and left out of the share;
-    a Tablet none of whose Commandments could run is itself an ``error``.
+    sees all of it, and like every Tablet is shared over the source. A Tablet
+    with no enabled Commandment is omitted. A Commandment that raises is
+    reported on its row and left out of the share; a Tablet none of whose
+    Commandments could run is itself an ``error``.
     """
     benchmark = load_benchmark()
     source = codebase.without_tests()
-    by_number = {c.number: c for c in (*ALL_COMMANDMENTS, *PREVIEW_COMMANDMENTS)}
+    by_number = {c.number: c for c in ALL_COMMANDMENTS}
     results: list[TabletResult] = []
     violations: list[Violation] = []
     for tablet in TABLETS:
@@ -177,14 +211,13 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
         found_here: list[Violation] = []
         for number in tablet.commandments:
             commandment = by_number.get(number)
-            if commandment is None or not config.detects(number):
+            if commandment is None or not config.is_enabled(number):
                 continue
             status, found, error = _run_detector(commandment, view, config)
-            if status == "unmigrated":
-                continue
             share = _share(tablet, found, source, masses) if status == "measured" else None
             row = {
                 "number": number,
+                "name": commandment.name,
                 "status": status,
                 "flagged_share": None if share is None else round(share, 4),
                 "score": None
@@ -203,11 +236,12 @@ def judge_tablets(codebase: Codebase, config) -> tuple[list[TabletResult], list[
         if "measured" not in statuses and "error" in statuses:
             result.status = "error"
         if "measured" in statuses:
-            share = _share(tablet, found_here, source, masses)
+            share, parts = _measure_tablet(tablet, found_here, source, masses)
             if share is not None:
                 result.status = "measured"
                 result.flagged_share = share
                 result.score = score_from_share(share, benchmark.tablet(tablet.name))
+                result.file_shares = parts
         results.append(result)
         violations.extend(found_here)
     return results, fingerprinted(violations)

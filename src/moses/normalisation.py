@@ -7,6 +7,7 @@ maps to 95 and the worst to 5, leaving headroom at both ends; nothing flagged is
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import warnings
@@ -66,10 +67,14 @@ def score_from_share(share: float, quantiles: Sequence[float] = ()) -> float:
 @dataclass(frozen=True)
 class Benchmark:
     """Quantiles of the Benchmark repositories' FlaggedShares, per Tablet and
-    per Commandment. An empty Benchmark puts every score on the linear scale."""
+    per Commandment. An empty Benchmark puts every score on the linear scale.
+    ``signature`` is the digest of the detectors that judged it (empty when
+    the table records none); ``repositories`` counts what it judged."""
 
     tablets: Mapping[str, tuple[float, ...]] = MappingProxyType({})
     commandments: Mapping[str, tuple[float, ...]] = MappingProxyType({})
+    signature: str = ""
+    repositories: int = 0
 
     def tablet(self, name: str) -> tuple[float, ...]:
         return self.tablets.get(name, ())
@@ -81,7 +86,22 @@ class Benchmark:
     def from_table(cls, table: dict) -> Benchmark:
         """Read a table written by ``evals.benchmark.build``. Raises
         ``ValueError`` or ``TypeError`` when it is not one."""
-        return cls(_section(table, "tablets"), _section(table, "commandments"))
+        signed = table.get("signature")
+        return cls(
+            _section(table, "tablets"),
+            _section(table, "commandments"),
+            signature=signature_digest(signed) if signed else "",
+            repositories=len(table.get("repositories", ())),
+        )
+
+    def describe(self) -> dict:
+        """What a Verdict records of the Benchmark it was scored against."""
+        return {"repositories": self.repositories, "signature": self.signature}
+
+
+def signature_digest(signature: dict) -> str:
+    """The digest of a detector signature (``evals.benchmark.build``)."""
+    return hashlib.sha256(json.dumps(signature, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def _section(table: dict, name: str) -> Mapping[str, tuple[float, ...]]:

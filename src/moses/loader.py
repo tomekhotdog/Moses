@@ -70,10 +70,12 @@ def load_codebase(
 
     With ``include``, only the files under those directories of ``root`` are
     loaded (a repository's package and its tests); relpaths stay relative to
-    ``root``, so that imports resolve as they do from the repository."""
+    ``root``, so that imports resolve as they do from the repository. A file
+    that cannot be read is listed in ``Codebase.skipped``, not loaded."""
     root_path = Path(root).resolve()
     excludes = excludes or []
     files: list[SourceFile] = []
+    skipped: list[dict] = []
 
     if root_path.is_file():
         candidates = [root_path]
@@ -94,8 +96,12 @@ def load_codebase(
             continue
         try:
             text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+        except UnicodeDecodeError:
+            skipped.append({"file": relpath, "reason": "not UTF-8"})
+            continue
+        except OSError as error:
+            skipped.append({"file": relpath, "reason": f"unreadable: {error.strerror or error}"})
             continue
         files.append(SourceFile(path=path, relpath=relpath, text=text))
 
-    return Codebase(root=root_path, files=files)
+    return Codebase(root=root_path, files=files, skipped=skipped)

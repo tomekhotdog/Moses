@@ -3,7 +3,7 @@ the checks bury the path that matters and hide the failures worth seeing."""
 
 from __future__ import annotations
 
-from moses.commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
+from moses.commandments import ALL_COMMANDMENTS
 from moses.commandments.c32_defensive_noise import DefensiveNoise
 from moses.config import Config
 from moses.engine import run
@@ -133,17 +133,16 @@ def _tablet_rows(verdict, name):
     return [row["number"] for row in tablet.commandments]
 
 
-def test_a_preview_commandment_joins_its_tablet_and_stays_out_of_the_v2_score(tmp_path):
-    # The Score in use must not move while Score v3 is a preview.
+def test_a_commandment_minted_for_v3_joins_its_tablet(tmp_path):
     (tmp_path / "a.py").write_text(TRY_HEAVY, encoding="utf-8")
     verdict = run(tmp_path)
     assert 32 in _tablet_rows(verdict, "ErrorHandling")
     assert [v.reason for v in verdict.violations if v.commandment == 32] == ["try_heavy"]
-    assert 32 not in {result.number for result in verdict.commandments}
-    assert not {c.number for c in ALL_COMMANDMENTS} & {c.number for c in PREVIEW_COMMANDMENTS}
+    assert [c["tablet"] for c in verdict.commandments if c["number"] == 32] == ["ErrorHandling"]
+    assert 32 in {c.number for c in ALL_COMMANDMENTS}
 
 
-def test_a_preview_commandment_can_be_disabled(tmp_path):
+def test_a_commandment_minted_for_v3_can_be_disabled(tmp_path):
     (tmp_path / "a.py").write_text(TRY_HEAVY, encoding="utf-8")
     verdict = run(tmp_path, Config().with_overrides(disable=[32]))
     assert 32 not in _tablet_rows(verdict, "ErrorHandling")
@@ -152,9 +151,9 @@ def test_a_preview_commandment_can_be_disabled(tmp_path):
 def test_an_explicit_enabled_list_in_a_config_file_is_the_whole_list(tmp_path):
     config_file = tmp_path / "moses.yaml"
     config_file.write_text("enabled: [18]\n", encoding="utf-8")
-    assert Config.from_file(config_file).detects(32) is False
+    assert Config.from_file(config_file).is_enabled(32) is False
     config_file.write_text("enabled: [18, 32]\n", encoding="utf-8")
-    assert Config.from_file(config_file).detects(32) is True
+    assert Config.from_file(config_file).is_enabled(32) is True
     config_file.write_text("disabled: [32]\n", encoding="utf-8")
     config = Config.from_file(config_file)
-    assert (config.detects(32), config.detects(18)) == (False, True)
+    assert (config.is_enabled(32), config.is_enabled(18)) == (False, True)

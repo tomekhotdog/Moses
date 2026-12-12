@@ -29,12 +29,13 @@ behaviour.
 ## The seven steps
 
 1. **Read the verdict.** A fresh `verdict.json` sits in the state dir. Open it.
-   Identify the lowest-scoring *enabled, measured* Commandments and the worst
-   `hotspots` (files dragging the Score down).
-2. **Pick one target.** Choose the Commandment with the best
-   weight × deficit per unit of effort. Prefer a hotspot file you can fix
-   cleanly. Run `moses prompt <N>` to get the curated refactoring brief for that
-   Commandment.
+   The Score is the mean of seven `tablets`; identify the lowest-scoring
+   Tablets, their lowest-scoring measured `commandments`, and the worst
+   `hotspots` (files whose flagged code weighs most in the Tablets).
+2. **Pick one target.** Choose the Commandment with the largest deficit
+   (100 − score) in a low Tablet per unit of effort. Prefer a hotspot file you
+   can fix cleanly. Run `moses prompt <N> <target-path>` to get the curated
+   refactoring brief for that Commandment and its Violations, file by file.
 3. **Plan the minimal change.** Decide the smallest edit that removes real
    violations of that Commandment. Write the plan down in one or two sentences.
 4. **Make the edit.** Apply the refactor to the target file(s) only.
@@ -50,9 +51,12 @@ behaviour.
 
 ## How to choose between Commandments
 
-- A high **weight** with a large **deficit** (100 − score) is the biggest lever.
-- A Commandment that shows concrete `violations` with file/line is easier to fix
-  than an abstract whole-file metric.
+- A low **Tablet** with a large **deficit** (100 − score) is the biggest lever:
+  every Tablet weighs the same in the Score.
+- A statement flagged by several Commandments of one Tablet is charged once;
+  clearing one of them does not clear it.
+- A Commandment whose `violations` span a few statements is easier to fix than
+  one that spans whole modules.
 - Structural wins (extract a function, name a constant, remove a pass-through,
   flatten nesting) are usually safe and high-value.
 

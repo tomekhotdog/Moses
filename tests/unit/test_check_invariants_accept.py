@@ -16,10 +16,12 @@ from moses.loop_template.check_invariants import (
 
 
 def _verdict(score, viol_by_rule):
+    """A schema-2 Verdict, as far as the Loop reads it."""
     return {
+        "schema_version": 2,
         "score": score,
         "commandments": [
-            {"number": n, "status": "measured", "violations": [{}] * v}
+            {"number": n, "status": "measured", "violation_count": v}
             for n, v in viol_by_rule.items()
         ],
     }
@@ -48,16 +50,35 @@ def test_reject_on_violation_rise():
     assert not ok
 
 
+def test_reject_when_nothing_is_measured():
+    # Deleting every source file must not pass for an improvement.
+    ok, reason = accept_decision(_verdict(50.0, {3: 1}), _verdict(None, {}))
+    assert not ok and "nothing measured" in reason
+
+
+def test_the_loop_reads_what_the_engine_writes(tmp_path):
+    # The Loop reads the Score, the violation counts and the MeasuredSet of a
+    # real schema-2 Verdict, not of a hand-made one.
+    from moses.engine import run
+
+    (tmp_path / "a.py").write_text("def f(a, b, c, d, e):\n    return 42 * a\n", encoding="utf-8")
+    verdict = json.loads(json.dumps(run(tmp_path).to_dict()))
+    rows = [c for c in verdict["commandments"] if c["status"] == "measured"]
+    assert measured_rules_of(verdict) == sorted(c["number"] for c in rows)
+    assert measured_violations_of(verdict) == len(verdict["violations"]) > 0
+    assert accept_decision(verdict, verdict) == (True, "")
+
+
 def test_non_measured_rules_do_not_count():
     # A rule with status not_measured/error/skipped contributes to neither the
     # measured set nor the violation count.
     verdict = {
         "score": 50.0,
         "commandments": [
-            {"number": 3, "status": "measured", "violations": [{}]},
-            {"number": 5, "status": "not_measured", "violations": [{}, {}]},
-            {"number": 7, "status": "error", "violations": [{}]},
-            {"number": 9, "status": "skipped", "violations": [{}]},
+            {"number": 3, "status": "measured", "violation_count": 1},
+            {"number": 5, "status": "not_measured", "violation_count": 2},
+            {"number": 7, "status": "error", "violation_count": 1},
+            {"number": 9, "status": "skipped", "violation_count": 1},
         ],
     }
     assert measured_rules_of(verdict) == [3]

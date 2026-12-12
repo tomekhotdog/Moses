@@ -7,23 +7,9 @@ from pathlib import Path
 import pytest
 
 from moses.commandments import ALL_COMMANDMENTS
-from moses.config import Config, MVP_COMMANDMENTS, WEIGHTS
+from moses.config import Config
 from moses.loader import load_codebase
 from moses.models import SourceFile
-
-
-def test_weights_sum_to_100():
-    assert sum(WEIGHTS.values()) == 100
-    assert len(WEIGHTS) == 31
-
-
-def test_mvp_excludes_unimplemented_via_engine(fixtures_dir):
-    # Mutation #20 is in MVP but only runs under --deep.
-    assert 20 in MVP_COMMANDMENTS
-    cfg = Config()
-    assert not cfg.is_enabled(20)
-    cfg_deep = Config(deep=True)
-    assert cfg_deep.is_enabled(20)
 
 
 def test_loader_ignores_venv_and_git(tmp_path: Path):
@@ -122,8 +108,27 @@ def test_config_from_file(tmp_path: Path):
 
 
 def test_rule_tables_are_consistent():
-    from moses.commandments import ALL_COMMANDMENTS
+    # Every Commandment is described, belongs to one Tablet and is listed once.
     from moses.commandments.descriptions import DESCRIPTIONS
-    assert set(WEIGHTS) == set(DESCRIPTIONS)
-    assert {c.number for c in ALL_COMMANDMENTS} <= set(DESCRIPTIONS)
-    assert MVP_COMMANDMENTS <= {c.number for c in ALL_COMMANDMENTS}
+    from moses.tablets import TABLETS, tablet_of
+
+    numbers = [c.number for c in ALL_COMMANDMENTS]
+    assert numbers == sorted(set(numbers))
+    assert set(DESCRIPTIONS) == set(range(1, 35))
+    assert set(numbers) == set(DESCRIPTIONS) - {19}  # #19 (test isolation) is planned
+    assert sorted(n for t in TABLETS for n in t.commandments) == sorted(DESCRIPTIONS)
+    assert all(tablet_of(n) for n in numbers)
+
+
+def test_config_from_file_enabled_list_is_the_whole_list(tmp_path: Path):
+    cfg_file = tmp_path / "moses.yaml"
+    cfg_file.write_text("enabled: [11, 13]\n")
+    cfg = Config.from_file(cfg_file)
+    assert [c.number for c in ALL_COMMANDMENTS if cfg.is_enabled(c.number)] == [11, 13]
+
+
+def test_enable_re_enables_a_rule_the_config_file_disabled(tmp_path: Path):
+    cfg_file = tmp_path / "moses.yaml"
+    cfg_file.write_text("disabled: [11, 13]\n")
+    cfg = Config.from_file(cfg_file).with_overrides(enable=[13], disable=[25])
+    assert (cfg.is_enabled(11), cfg.is_enabled(13), cfg.is_enabled(25)) == (False, True, False)

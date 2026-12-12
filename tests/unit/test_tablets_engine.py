@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-from dataclasses import replace
 
 from rich.console import Console
 
@@ -51,7 +50,7 @@ def test_verdict_carries_the_complexity_tablet(tmp_path):
     assert 0.0 < tablet.flagged_share < 1.0
     assert 0.0 < tablet.score < 100.0
     assert all(v.fingerprint for v in verdict.violations)
-    payload = verdict.to_dict()["v3"]
+    payload = verdict.to_dict()
     assert payload["tablets"][0]["name"] == "Complexity"
     assert payload["violations"][0]["symbol"] == "long_one"
 
@@ -126,12 +125,6 @@ def test_a_tablet_with_every_commandment_disabled_is_left_out(tmp_path):
     config = Config().with_overrides(disable=list(tablet_of(11).commandments))
     verdict = run(_write(tmp_path, {"pkg/a.py": LONG}), config)
     assert [t for t in verdict.tablets if t.name == "Complexity"] == []
-
-
-def test_a_verdict_without_tablets_keeps_the_v2_shape(tmp_path):
-    verdict = run(_write(tmp_path, {"pkg/a.py": SHORT}))
-    assert "v3" in verdict.to_dict()
-    assert "v3" not in replace(verdict, tablets=[]).to_dict()
 
 
 def test_a_long_closure_and_its_holder_are_charged_once(tmp_path):

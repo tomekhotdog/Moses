@@ -353,7 +353,7 @@ def test_a_judged_repository_records_its_units_and_is_not_judged_again(tmp_path,
     stored = json.loads((cache / "units" / "demo.json").read_text(encoding="utf-8"))
     assert stored["metrics"] == first["metrics"]
     assert stored["units"]["budgets"]["11.statement_budget"] == [[0, 1, 2, 2, [0]]]
-    assert set(stored["seconds"]) == {"fetch", "judge", "tablets", "units"}
+    assert set(stored["seconds"]) == {"fetch", "judge", "units"}
 
     monkeypatch.setattr(build_module, "measure", lambda *_: pytest.fail("judged again"))
     (again,), failures = build([repo], cache)

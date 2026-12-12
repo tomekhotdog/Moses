@@ -27,7 +27,7 @@ from typing import Callable, Iterable, Iterator
 
 from evals.benchmark.build import CACHE_DIR
 from evals.benchmark.units import BUDGETS, Budget, share_at
-from moses.commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
+from moses.commandments import ALL_COMMANDMENTS
 
 UNITS_DIR = CACHE_DIR / "units"
 LEVELS = (0.7, 0.8, 0.9)
@@ -82,7 +82,7 @@ def budget_at(budget: Budget, pairs: Iterable[tuple[float, float]], level: float
 
 
 def default_of(budget: Budget) -> float:
-    (detector,) = [c for c in (*ALL_COMMANDMENTS, *PREVIEW_COMMANDMENTS) if c.number == budget.rule]
+    (detector,) = [c for c in ALL_COMMANDMENTS if c.number == budget.rule]
     (default,) = [f.default for f in fields(detector.RuleConfig) if f.name == budget.field]
     return default
 

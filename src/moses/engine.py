@@ -1,8 +1,9 @@
-"""The scorer: iterates ALL_COMMANDMENTS over a Codebase and builds a Verdict.
+"""The scorer: judges a Codebase by its Tablets and builds a Verdict.
 
-Pure-Python, deterministic, no network calls. Each rule is wrapped in its own
-try/except: a rule that raises is downgraded to ``status="error"`` rather than
-crashing the run. The Score averages only over **enabled, measured** rules.
+Pure-Python, deterministic, no network calls (#20 shells out to mutmut, only
+under --deep). The Score is the unweighted mean of the measured Tablets'
+scores; each Tablet is scored by the Normalisation of its FlaggedShare against
+the Benchmark.
 """
 
 from __future__ import annotations
@@ -13,12 +14,11 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 from . import __version__
-from .commandments import ALL_COMMANDMENTS
-from .commandments.base import not_measured
-from .commandments.descriptions import DESCRIPTIONS
+from .commandments._ast_helpers import parse_file
 from .config import Config
 from .loader import load_codebase
-from .models import Codebase, CommandmentResult, Verdict, grade_for
+from .models import Codebase, TabletResult, Verdict, Violation, grade_for
+from .normalisation import load_benchmark
 from .tablets import judge_tablets
 
 HOTSPOT_LIMIT = 15
@@ -40,58 +40,49 @@ def _git_commit(root) -> str | None:
     return None
 
 
-def _sharpen(s: float, g: float) -> float:
-    """Apply the global sharpening exponent γ to a single rule score."""
-    return 100.0 * (max(0.0, min(100.0, s)) / 100.0) ** g
+def tablet_mean(tablets: list[TabletResult]) -> float | None:
+    """The Score: the unweighted mean of the measured Tablets' scores; ``None``
+    when no Tablet is measured."""
+    scores = [t.score for t in tablets if t.status == "measured" and t.score is not None]
+    return sum(scores) / len(scores) if scores else None
 
 
-def _weighted_score(results: list[CommandmentResult], config: Config) -> float:
-    """Q = Σ (wᵢ · sharpen(Sᵢ, γ)) / Σ wᵢ over enabled, measured rules only."""
-    gamma = config.commandments.gamma
-    num = 0.0
-    den = 0
-    for r in results:
-        if r.status != "measured":
-            continue
-        if not config.is_enabled(r.number):
-            continue
-        w = config.commandments.weight_for(r.number)
-        num += w * _sharpen(r.score_contribution, gamma)
-        den += w
-    if den == 0:
-        return 100.0
-    return num / den
-
-
-def _build_hotspots(results: list[CommandmentResult], config: Config) -> list[dict]:
-    """Aggregate per-file Score-drag from violations, weighted by rule Weight.
-
-    Severity for a file = Σ over rules of weight · (100 - score) · share_of_violations.
-    A simpler proxy: weight · violation_count, accumulated per file.
-    """
-    drag: dict[str, float] = defaultdict(float)
+def hotspots(tablets: list[TabletResult], violations: list[Violation]) -> list[dict]:
+    """Files ranked by their contribution to the Tablets' FlaggedShares. A
+    file's part of a Tablet's share is what its flagged statements (or flagged
+    mass) weigh in the Tablet's population; its contribution is the mean of its
+    parts over the measured Tablets, as the Score is their mean: the share the
+    Tablets would lose, on average, were the file clean."""
+    measured = [t for t in tablets if t.status == "measured"]
+    contribution: dict[str, float] = defaultdict(float)
+    by_tablet: dict[str, dict[str, float]] = defaultdict(dict)
+    for tablet in measured:
+        for file, part in tablet.file_shares.items():
+            contribution[file] += part / len(measured)
+            by_tablet[file][tablet.name] = round(part, 4)
     hits: dict[str, Counter] = defaultdict(Counter)
-    for r in results:
-        if r.status != "measured" or not r.violations:
-            continue
-        deficit = max(0.0, 100.0 - r.score_contribution)
-        per_v = (config.commandments.weight_for(r.number) * deficit) / max(1, len(r.violations))
-        for v in r.violations:
-            f = v.get("file")
-            if not f:
-                continue
-            drag[f] += per_v
-            hits[f][r.number] += 1
-    hotspots = [
+    for v in violations:
+        if not v.suppressed and v.file in contribution:
+            hits[v.file][v.commandment] += 1
+    ranked = sorted(contribution.items(), key=lambda item: (-item[1], item[0]))
+    return [
         {
-            "file": f,
-            "severity": round(sev, 2),
-            "commandment_hits": dict(hits[f]),
+            "file": file,
+            "contribution": round(share, 4),
+            "tablets": by_tablet[file],
+            "commandment_hits": dict(sorted(hits[file].items())),
         }
-        for f, sev in drag.items()
+        for file, share in ranked[:HOTSPOT_LIMIT]
     ]
-    hotspots.sort(key=lambda h: h["severity"], reverse=True)
-    return hotspots[:HOTSPOT_LIMIT]
+
+
+def _skipped_files(codebase: Codebase) -> list[dict]:
+    """Files the loader could not read, and files that do not parse: no
+    Commandment sees inside either."""
+    unparsed = [
+        {"file": f.relpath, "reason": "does not parse"} for f in codebase.files if parse_file(f) is None
+    ]
+    return sorted(codebase.skipped + unparsed, key=lambda entry: entry["file"])
 
 
 def _overview(codebase: Codebase) -> dict:
@@ -104,63 +95,26 @@ def _overview(codebase: Codebase) -> dict:
 
 
 def run(root, config: Config | None = None, include: list[str] | None = None) -> Verdict:
-    """Run all Commandments over the tree at ``root`` and return a Verdict.
-    ``include`` limits the tree to those directories (``load_codebase``)."""
+    """Judge the tree at ``root`` and return its Verdict. ``include`` limits
+    the tree to those directories (``load_codebase``)."""
     config = config or Config()
     codebase = load_codebase(root, excludes=config.excludes, include=include)
-
-    implemented = {c.number: c for c in ALL_COMMANDMENTS}
-    results: list[CommandmentResult] = []
-
-    for number in sorted(DESCRIPTIONS.keys()):
-        name = DESCRIPTIONS[number][0]
-        cmd = implemented.get(number)
-        if not config.is_enabled(number) or cmd is None:
-            # Disabled/unimplemented rules still appear, but with not_measured
-            # status so they never count toward the Score.
-            result = not_measured(number, name)
-        else:
-            rule_config = config.commandments.config_for(number)
-            if rule_config is None:
-                rule_config = cmd.RuleConfig()
-            try:
-                result = cmd.evaluate(codebase, rule_config)
-            except Exception as exc:  # noqa: BLE001 - deliberately broad; one bad rule must not crash the run
-                result = CommandmentResult(
-                    number=number,
-                    name=name,
-                    metric=None,
-                    score_contribution=100.0,
-                    status="error",
-                    detail={"error": f"{type(exc).__name__}: {exc}"},
-                    violations=[],
-                )
-        # The one place Weight is written: reports can never show a different
-        # weight than scoring used.
-        result.weight = config.commandments.weight_for(number)
-        results.append(result)
-
-    score = _weighted_score(results, config)
-    grade = grade_for(score)
-    hotspots = _build_hotspots(results, config)
-    overview = _overview(codebase)
-    meta = {
-        "tool_version": __version__,
-        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "commit": _git_commit(codebase.root),
-        "platform": platform.platform(),
-        "deep": config.deep,
-    }
-
     tablets, violations = judge_tablets(codebase, config)
-
+    score = tablet_mean(tablets)
     return Verdict(
         score=score,
-        grade=grade,
-        commandments=results,
-        hotspots=hotspots,
-        overview=overview,
-        meta=meta,
+        grade=None if score is None else grade_for(score),
         tablets=tablets,
         violations=violations,
+        hotspots=hotspots(tablets, violations),
+        skipped_files=_skipped_files(codebase),
+        overview=_overview(codebase),
+        meta={
+            "tool_version": __version__,
+            "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "commit": _git_commit(codebase.root),
+            "platform": platform.platform(),
+            "deep": config.deep,
+            "benchmark": load_benchmark().describe(),
+        },
     )

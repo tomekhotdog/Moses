@@ -111,7 +111,7 @@ viol_of()   {
   "${MOSES_PYTHON}" -P - "$1" <<'PY'
 import json, sys
 v = json.load(open(sys.argv[1]))
-print(sum(len(c.get("violations", [])) for c in v["commandments"] if c.get("status") == "measured"))
+print(sum(c.get("violation_count", 0) for c in v["commandments"] if c.get("status") == "measured"))
 PY
 }
 measured_of() {

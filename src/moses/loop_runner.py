@@ -115,13 +115,12 @@ def _score_of(target: Path, target_path: str, deep: bool = False) -> dict:
     if not judged.exists():
         judged = target
     verdict = engine_run(judged, Config(deep=deep))
-    measured = [c for c in verdict.commandments if c.status == "measured"]
-    violations = sum(len(c.violations) for c in measured)
+    measured = [c for c in verdict.commandments if c["status"] == "measured"]
     return {
-        "score": round(verdict.score, 2),
+        "score": None if verdict.score is None else round(verdict.score, 2),
         "grade": verdict.grade,
-        "violations": violations,
-        "commandments": {str(c.number): round(c.score_contribution, 2) for c in measured},
+        "violations": sum(c["violation_count"] for c in measured),
+        "commandments": {str(c["number"]): c["score"] for c in measured},
         "commit": _head_commit(target),
         "timestamp": _now(),
     }

@@ -35,7 +35,7 @@ def _fixture(tmp_path: Path) -> Path:
     }), encoding="utf-8")
     (sd / "loop.log").write_text("hello\nworld\n", encoding="utf-8")
     (sd / "verdict.json").write_text(json.dumps({"commandments": [
-        {"number": 16, "name": "DRY", "score_contribution": 0.0, "status": "measured"},
+        {"number": 16, "name": "DRY", "score": 0.0, "status": "measured"},
     ]}), encoding="utf-8")
     return sd
 
@@ -80,8 +80,8 @@ def test_breakdown_shows_delta_and_target(tmp_path):
     campaign = json.loads((_fixture(tmp_path) / "campaign.json").read_text())
     campaign["baseline"]["commandments"] = {"16": 0.0, "12": 100.0}
     verdict = {"commandments": [
-        {"number": 16, "name": "DRY", "score_contribution": 10.0, "status": "measured"},
-        {"number": 12, "name": "Cog", "score_contribution": 100.0, "status": "measured"},
+        {"number": 16, "name": "DRY", "score": 10.0, "status": "measured"},
+        {"number": 12, "name": "Cog", "score": 100.0, "status": "measured"},
     ]}
     (sd / "campaign.json").write_text(json.dumps(campaign), encoding="utf-8")
     (sd / "verdict.json").write_text(json.dumps(verdict), encoding="utf-8")
@@ -133,7 +133,7 @@ def test_commandment_detail_includes_score_heuristic_and_theory():
     assert "70.0" in out and "+8.0" in out          # live score + Δ vs baseline
     assert "base 62.0" in out
     assert "SonarSource" in out                       # theory / source attribution
-    assert "weight" in out                            # weight from config
+    assert "Tablet Complexity" in out                 # its Tablet
     assert "Rule of thumb" in out                     # the terse heuristic
     assert "cognitive complexity" in out.lower()      # description (YAML summary)
     assert "Ideal shape" in out and "Smell" in out    # target/violation shapes
@@ -177,9 +177,9 @@ def _cmd_fixture(tmp_path: Path) -> Path:
         ],
     }), encoding="utf-8")
     (sd / "verdict.json").write_text(json.dumps({"commandments": [
-        {"number": 16, "name": "DRY", "score_contribution": 40.0, "status": "measured"},
+        {"number": 16, "name": "DRY", "score": 40.0, "status": "measured"},
         {"number": 12, "name": "Low cognitive complexity",
-         "score_contribution": 70.0, "status": "measured"},
+         "score": 70.0, "status": "measured"},
     ]}), encoding="utf-8")
     return sd
 
@@ -224,8 +224,8 @@ def _summary_fixture(tmp_path: Path) -> Path:
         ],
     }), encoding="utf-8")
     (sd / "verdict.json").write_text(json.dumps({"commandments": [
-        {"number": 16, "name": "DRY", "score_contribution": 40.0, "status": "measured"},
-        {"number": 25, "name": "No magic numbers", "score_contribution": 55.0,
+        {"number": 16, "name": "DRY", "score": 40.0, "status": "measured"},
+        {"number": 25, "name": "No magic numbers", "score": 55.0,
          "status": "measured"},
     ]}), encoding="utf-8")
     (sd / "status.json").write_text(json.dumps({"phase": "done"}), encoding="utf-8")

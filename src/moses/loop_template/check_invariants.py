@@ -63,7 +63,7 @@ def measured_rules_of(verdict: dict) -> list[int]:
 
 def measured_violations_of(verdict: dict) -> int:
     return sum(
-        len(c.get("violations", []))
+        c.get("violation_count", 0)
         for c in verdict.get("commandments", [])
         if c.get("status") == "measured"
     )
@@ -74,6 +74,8 @@ def accept_decision(before: dict, after: dict) -> tuple[bool, str]:
     drop, violations must not rise, and the set of measured Commandments must
     not shrink (dropping a rule from the denominator is the cheapest way to
     fake an improvement)."""
+    if before.get("score") is None or after.get("score") is None:
+        return False, "nothing measured: there is no Score to compare"
     if float(after["score"]) < float(before["score"]):
         return False, f"score dropped {before['score']} -> {after['score']}"
     vb, va = measured_violations_of(before), measured_violations_of(after)

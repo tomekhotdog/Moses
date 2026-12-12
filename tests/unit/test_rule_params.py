@@ -79,20 +79,3 @@ def test_default_rule_params_covers_all_implemented():
     params = default_rule_configs()
     for cmd in ALL_COMMANDMENTS:
         assert cmd.number in params  # every implemented rule has default RuleConfig
-
-
-def test_engine_threads_overridden_params(fixtures_dir):
-    from moses.commandments.c13_few_parameters import RuleConfig
-    from moses.config import Config
-    from moses.engine import run
-
-    base = run(fixtures_dir / "bad_example", Config(enabled={13}))
-    strict = Config(enabled={13})
-    strict.commandments = strict.commandments.with_config(
-        13, RuleConfig(param_budget=0, slope=99.0)
-    )
-    tuned = run(fixtures_dir / "bad_example", strict)
-
-    c13_base = next(c for c in base.commandments if c.number == 13)
-    c13_tuned = next(c for c in tuned.commandments if c.number == 13)
-    assert c13_tuned.score_contribution <= c13_base.score_contribution

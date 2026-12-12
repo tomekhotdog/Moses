@@ -1,7 +1,7 @@
 """Core domain models for Moses.
 
-Canonical PascalCase terms: Commandment, Score, ScoreContribution, Grade,
-Metric, Normalisation, Weight, Verdict, Hotspot, Codebase, Violation, Span,
+Canonical PascalCase terms: Commandment, Tablet, Score, Grade, Metric,
+FlaggedShare, Normalisation, Verdict, Hotspot, Codebase, Violation, Span,
 Fingerprint.
 """
 
@@ -92,10 +92,12 @@ class SourceFile:
 
 @dataclass
 class Codebase:
-    """A loaded source tree."""
+    """A loaded source tree. ``skipped`` lists the files the loader could not
+    read, each with its reason."""
 
     root: Path
     files: list[SourceFile] = field(default_factory=list)
+    skipped: list[dict] = field(default_factory=list)
 
     @property
     def total_loc(self) -> int:
@@ -221,13 +223,16 @@ class CommandmentResult:
 @dataclass
 class TabletResult:
     """One Tablet's outcome: its FlaggedShare, its score, and a row per
-    Commandment that ran (number, status, flagged_share, score, violation_count)."""
+    Commandment that ran (number, name, status, flagged_share, score,
+    violation_count, and error when it raised). ``file_shares`` holds each
+    file's part of the FlaggedShare: what the Hotspots rank."""
 
     name: str
     status: str = "not_measured"
     flagged_share: float | None = None
     score: float | None = None
     commandments: list[dict] = field(default_factory=list)
+    file_shares: dict[str, float] = field(default_factory=dict, repr=False)
 
     def to_dict(self) -> dict:
         return {
@@ -241,35 +246,40 @@ class TabletResult:
 
 @dataclass
 class Verdict:
-    """The full result object for a single Moses run."""
+    """The full result of judging a Codebase. ``score`` and ``grade`` are
+    ``None`` when no Tablet could be measured: no score is better than a
+    perfect one computed from nothing."""
 
-    score: float
-    grade: str
-    commandments: list[CommandmentResult]
-    hotspots: list[dict] = field(default_factory=list)
-    overview: dict = field(default_factory=dict)
-    meta: dict = field(default_factory=dict)
+    score: float | None
+    grade: str | None
     tablets: list[TabletResult] = field(default_factory=list)
     violations: list[Violation] = field(default_factory=list)
-    schema_version: int = 1
+    hotspots: list[dict] = field(default_factory=list)
+    skipped_files: list[dict] = field(default_factory=list)
+    overview: dict = field(default_factory=dict)
+    meta: dict = field(default_factory=dict)
+    schema_version: int = 2
+
+    @property
+    def commandments(self) -> list[dict]:
+        """Every Commandment row of every Tablet, by number, each naming its
+        Tablet: per-rule data for readers that do not think in Tablets."""
+        rows = [{"tablet": t.name} | row for t in self.tablets for row in t.commandments]
+        return sorted(rows, key=lambda row: row["number"])
 
     def to_dict(self) -> dict:
-        payload = {
+        return {
             "schema_version": self.schema_version,
-            "score": round(self.score, 2),
+            "score": None if self.score is None else round(self.score, 2),
             "grade": self.grade,
-            "commandments": [c.to_dict() for c in self.commandments],
+            "tablets": [t.to_dict() for t in self.tablets],
+            "commandments": self.commandments,
+            "violations": [v.to_dict() for v in self.violations],
             "hotspots": self.hotspots,
+            "skipped_files": self.skipped_files,
             "overview": self.overview,
             "meta": self.meta,
         }
-        if self.tablets:
-            # Score v3 preview: becomes the top level when the Score is flipped.
-            payload["v3"] = {
-                "tablets": [t.to_dict() for t in self.tablets],
-                "violations": [v.to_dict() for v in self.violations],
-            }
-        return payload
 
 
 # Grade thresholds: A >= 80, B >= 65, C >= 50, D >= 35, E >= 20, F < 20

@@ -29,18 +29,18 @@ import sys
 import tomllib
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from time import perf_counter
 
 import moses
-from moses import __version__, engine
-from moses.commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
+from moses import __version__
+from moses.commandments import ALL_COMMANDMENTS
 from moses.config import Config
 from moses.engine import run
 from moses.loader import load_codebase
+from moses.normalisation import signature_digest
 
 from . import units as units_module
 
@@ -153,26 +153,6 @@ def fetch(repo: Repo, cache: Path = CACHE_DIR) -> Path:
     return checkout
 
 
-@contextmanager
-def _timing_tablets(seconds: list[float]):
-    """Time ``judge_tablets`` inside ``engine.run``: the rest of ``run`` is
-    loading the files and the v2 score, which the switch to v3 removes."""
-    original = engine.judge_tablets
-
-    def timed(*args, **kwargs):
-        started = perf_counter()
-        try:
-            return original(*args, **kwargs)
-        finally:
-            seconds.append(perf_counter() - started)
-
-    engine.judge_tablets = timed
-    try:
-        yield
-    finally:
-        engine.judge_tablets = original
-
-
 def measure(repo: Repo, checkout: Path) -> dict:
     """Judge the package together with its tests, from the repository root,
     so that a test's ``import package`` reaches the package."""
@@ -242,13 +222,9 @@ def detector_signature(root: Path = MOSES_SOURCE) -> dict:
     }
     defaults = {
         str(c.number): {key: _plain(value) for key, value in asdict(c.RuleConfig()).items()}
-        for c in sorted((*ALL_COMMANDMENTS, *PREVIEW_COMMANDMENTS), key=lambda c: c.number)
+        for c in sorted(ALL_COMMANDMENTS, key=lambda c: c.number)
     }
     return {"sources": sources, "defaults": defaults}
-
-
-def signature_digest(signature: dict) -> str:
-    return hashlib.sha256(json.dumps(signature, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def _source_named(path: str, change: str) -> str:
@@ -322,9 +298,7 @@ def judge(repo: Repo, cache: Path = CACHE_DIR) -> dict:
     started = perf_counter()
     checkout = fetch(repo, cache)
     fetched = perf_counter()
-    tablets: list[float] = []
-    with _timing_tablets(tablets):
-        entry = measure(repo, checkout)
+    entry = measure(repo, checkout)
     judged = perf_counter()
     units = units_module.measure_units(load_codebase(checkout, include=[repo.path, *repo.tests]))
     done = perf_counter()
@@ -335,7 +309,6 @@ def judge(repo: Repo, cache: Path = CACHE_DIR) -> dict:
         "seconds": {
             "fetch": round(fetched - started, 2),
             "judge": round(judged - fetched, 2),
-            "tablets": round(sum(tablets), 2),
             "units": round(done - judged, 2),
         },
         "peak_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * scale / 2**20),
@@ -445,17 +418,16 @@ def build_table(metrics: list[dict], signature: dict | None = None) -> dict:
 
 
 def _report(records: list[dict], failures: list[tuple[str, str]], wall: float) -> str:
-    lines = [f"{'repository':<28}{'fetch':>8}{'judge':>8}{'tablets':>9}{'units':>8}{'peak MB':>9}"]
+    lines = [f"{'repository':<28}{'fetch':>8}{'judge':>8}{'units':>8}{'peak MB':>9}"]
     for record in records:
         s = record["seconds"]
         lines.append(
-            f"{record['name']:<28}{s['fetch']:>8.1f}{s['judge']:>8.1f}{s['tablets']:>9.1f}{s['units']:>8.1f}"
+            f"{record['name']:<28}{s['fetch']:>8.1f}{s['judge']:>8.1f}{s['units']:>8.1f}"
             f"{record['peak_rss_mb']:>9}"
         )
-    totals = {key: sum(r["seconds"][key] for r in records) for key in ("fetch", "judge", "tablets", "units")}
+    totals = {key: sum(r["seconds"][key] for r in records) for key in ("fetch", "judge", "units")}
     lines.append(
-        f"{'total (summed)':<28}{totals['fetch']:>8.1f}{totals['judge']:>8.1f}{totals['tablets']:>9.1f}"
-        f"{totals['units']:>8.1f}"
+        f"{'total (summed)':<28}{totals['fetch']:>8.1f}{totals['judge']:>8.1f}{totals['units']:>8.1f}"
     )
     lines.append(f"wall time {wall:.0f} s; {len(records)} judged, {len(failures)} left out")
     lines.extend(f"LEFT OUT {name}: {error}" for name, error in failures)

@@ -217,7 +217,7 @@ def _measured_rules(state_dir: Path) -> tuple[RuleScore, ...]:
     if not verdict:
         return ()
     measured = [
-        RuleScore(c.get("number"), c.get("name", "?"), c.get("score_contribution") or 0.0)
+        RuleScore(c.get("number"), c.get("name", "?"), c.get("score") or 0.0)
         for c in verdict.get("commandments", [])
         if c.get("status") == "measured"
     ]

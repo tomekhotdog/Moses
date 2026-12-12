@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from evals.benchmark.units import BUDGETS, measure_units, share_at
-from moses.commandments import ALL_COMMANDMENTS, PREVIEW_COMMANDMENTS
+from moses.commandments import ALL_COMMANDMENTS
 from moses.commandments._complexity import function_masses
 from moses.loader import load_codebase
 from moses.tablets import mass_share, statement_share
@@ -20,7 +20,7 @@ from moses.tablets import mass_share, statement_share
 # Moses itself: sixty modules with classes, closures, helpers, ladders
 # and an import graph, so that every Budget has units on both sides of a cut.
 SOURCE = Path(__file__).parents[2] / "src" / "moses"
-DETECTORS = {c.number: c for c in (*ALL_COMMANDMENTS, *PREVIEW_COMMANDMENTS)}
+DETECTORS = {c.number: c for c in ALL_COMMANDMENTS}
 REASONS = {
     "1.depth_budget": "shallow_module",
     "2.floor": "high_coupling",

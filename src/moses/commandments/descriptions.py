@@ -1,8 +1,5 @@
-"""Static metadata for all 31 Commandments: names and source links.
-
-Used by reports and to construct ``not_measured`` placeholders for rules that
-have no implementation yet.
-"""
+"""Static metadata for all 34 Commandments: names and source links, for the
+reports and the Dashboard."""
 
 from __future__ import annotations
 
@@ -39,6 +36,9 @@ DESCRIPTIONS: dict[int, tuple[str, str]] = {
     29: ("Composition over inheritance", "GoF, Design Patterns"),
     30: ("Pattern parsimony", "GoF; Ousterhout"),
     31: ("Contain class complexity", "Martin (WMC); McConnell"),
+    32: ("Defensive noise", "Ousterhout, APoSD ch.10; Martin"),
+    33: ("Dead code", "Fowler, Refactoring; Martin"),
+    34: ("Comments earn their place", "Martin, Clean Code ch.4; Ousterhout ch.12"),
 }
 
 

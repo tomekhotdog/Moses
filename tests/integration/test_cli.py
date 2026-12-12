@@ -29,10 +29,12 @@ def test_judge_writes_json(tmp_path, fixtures_dir):
     )
     assert result.exit_code in (0, 1, 2)
     data = json.loads(out.read_text())
-    assert data["schema_version"] == 1
+    assert data["schema_version"] == 2
     assert 0 <= data["score"] <= 100
     assert data["grade"] in {"A", "B", "C", "D", "E", "F"}
+    assert len(data["tablets"]) == 7
     assert any(c["number"] == 3 for c in data["commandments"])
+    assert data["violations"] and all(v["fingerprint"] for v in data["violations"])
 
 
 def test_judge_writes_html(tmp_path, fixtures_dir):
@@ -44,6 +46,9 @@ def test_judge_writes_html(tmp_path, fixtures_dir):
     html = out.read_text()
     assert "<html" in html.lower()
     assert "Score" in html
+    for tablet in ("COMPLEXITY", "DUPLICATION", "ERRORHANDLING", "MODULEDESIGN", "CLARITY", "HYGIENE", "TESTS"):
+        assert tablet in html
+    assert "HOTSPOTS" in html and "WORST VIOLATIONS" in html
 
 
 def test_judge_disable_changes_score(tmp_path, fixtures_dir):
@@ -64,6 +69,21 @@ def test_prompt_renders_brief():
     result = CliRunner().invoke(main, ["prompt", "3"])
     assert result.exit_code == 0
     assert "pass-through" in result.output.lower()
+
+
+def test_prompt_targets_the_commandment_violations_in_a_tree(fixtures_dir):
+    result = CliRunner().invoke(main, ["prompt", "25", str(fixtures_dir / "bad_example")])
+    assert result.exit_code == 0
+    assert "## In this Codebase" in result.output
+    assert "Tablet Clarity" in result.output
+    assert "bad.py:14 magic_number (process_everything)" in result.output
+    assert "more" in result.output  # listed up to a limit, the rest counted
+
+
+def test_prompt_for_a_rule_not_run_says_so(fixtures_dir):
+    result = CliRunner().invoke(main, ["prompt", "20", str(fixtures_dir / "bad_example")])
+    assert result.exit_code == 0
+    assert "Not run" in result.output
 
 
 def test_prompt_unknown_falls_back():

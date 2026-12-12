@@ -66,9 +66,9 @@ def test_summary_counts_improving(tmp_path):
 def test_weakest_rules_from_verdict(tmp_path):
     sd = tmp_path / ".moses"
     verdict = {"commandments": [
-        {"number": 16, "name": "DRY", "score_contribution": 0.0, "status": "measured"},
-        {"number": 12, "name": "Low cognitive complexity", "score_contribution": 100.0, "status": "measured"},
-        {"number": 4, "name": "Layers", "score_contribution": None, "status": "not_measured"},
+        {"number": 16, "name": "DRY", "score": 0.0, "status": "measured"},
+        {"number": 12, "name": "Low cognitive complexity", "score": 100.0, "status": "measured"},
+        {"number": 4, "name": "Layers", "score": None, "status": "not_measured"},
     ]}
     _write(sd, _campaign(), verdict=verdict)
     s = read_state(sd)
@@ -161,9 +161,9 @@ def test_all_rules_and_baseline_rules(tmp_path):
     campaign = _campaign()
     campaign["baseline"]["commandments"] = {"16": 0.0, "12": 90.0, "11": 100.0}
     verdict = {"commandments": [
-        {"number": 16, "name": "DRY", "score_contribution": 10.0, "status": "measured"},
-        {"number": 12, "name": "Cog", "score_contribution": 100.0, "status": "measured"},
-        {"number": 11, "name": "Small", "score_contribution": 100.0, "status": "measured"},
+        {"number": 16, "name": "DRY", "score": 10.0, "status": "measured"},
+        {"number": 12, "name": "Cog", "score": 100.0, "status": "measured"},
+        {"number": 11, "name": "Small", "score": 100.0, "status": "measured"},
     ]}
     _write(sd, campaign, verdict=verdict)
     s = read_state(sd)

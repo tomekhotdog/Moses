@@ -85,19 +85,13 @@ def sign_test(wins: int, losses: int) -> float:
     return min(1.0, 2 * tail / 2**decided)
 
 
-def _tablet_mean(verdict) -> float | None:
-    scores = [t.score for t in verdict.tablets if t.score is not None]
-    return sum(scores) / len(scores) if scores else None
-
-
 def _flagged(verdict) -> float | None:
     shares = [t.flagged_share for t in verdict.tablets if t.flagged_share is not None]
     return -sum(shares) / len(shares) if shares else None
 
 
 MEASURES = {
-    "Tablets (v3 preview)": _tablet_mean,
-    "Score (v2)": lambda v: v.score,
+    "Score": lambda v: v.score,
     "mean FlaggedShare, lower is better": _flagged,
     "fewer LOC is better": lambda v: -v.overview["non_blank_loc"],
     "more LOC is better": lambda v: v.overview["non_blank_loc"],
@@ -119,9 +113,9 @@ def beats_size(corpus: Path = CORPUS) -> CheckResult:
     }
     right = {name: sum(1 for outcome in each if outcome > 0) for name, each in outcomes.items()}
     size_name = max(SIZE, key=lambda name: sum(outcomes[name]))
-    preview, size = outcomes["Tablets (v3 preview)"], outcomes[size_name]
-    wins = sum(1 for ours, theirs in zip(preview, size) if ours > theirs)
-    losses = sum(1 for ours, theirs in zip(preview, size) if ours < theirs)
+    score, size = outcomes["Score"], outcomes[size_name]
+    wins = sum(1 for ours, theirs in zip(score, size) if ours > theirs)
+    losses = sum(1 for ours, theirs in zip(score, size) if ours < theirs)
     chance = sign_test(wins, losses)
     if chance < SIGNIFICANT:
         passed, reading = wins > losses, "more than chance"
@@ -130,9 +124,9 @@ def beats_size(corpus: Path = CORPUS) -> CheckResult:
     return CheckResult(
         "Beats size",
         passed,
-        f"Tablets order {right['Tablets (v3 preview)']} of {len(verdicts)} pairs correctly, "
+        f"The Score orders {right['Score']} of {len(verdicts)} pairs correctly, "
         f"'{size_name}' {right[size_name]}; they differ on {wins + losses} "
-        f"({wins} for Tablets, {losses} for size; p = {chance:.2f}: {reading})",
+        f"({wins} for the Score, {losses} for size; p = {chance:.2f}: {reading})",
         rows=[
             (name, f"{right[name]} right", f"{each.count(0)} tied", f"{each.count(-1)} wrong")
             for name, each in outcomes.items()

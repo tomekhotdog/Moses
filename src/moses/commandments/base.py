@@ -7,10 +7,6 @@ from typing import ClassVar
 
 from ..models import CommandmentResult
 
-# Returned by ``detect`` on a rule not yet moved to Score v3. Removed, with
-# ``evaluate``, when the last rule has moved.
-UNMIGRATED = object()
-
 
 class Commandment(ABC):
     """Every rule subclasses this. Set ``number``, ``name``, ``RuleConfig``;
@@ -31,8 +27,8 @@ class Commandment(ABC):
             value = getattr(cls, attr, None)
             if not isinstance(value, kind):
                 raise TypeError(f"{cls.__name__} must define {attr!r} as a {kind.__name__}")
-        if cls.evaluate is Commandment.evaluate and cls.detect is Commandment.detect:
-            raise TypeError(f"{cls.__name__} must implement evaluate or detect")
+        if cls.detect is Commandment.detect:
+            raise TypeError(f"{cls.__name__} must implement detect")
 
     def evaluate(self, codebase, config) -> CommandmentResult:
         """The v2 result. A Commandment minted for Score v3 has none: it only
@@ -46,14 +42,8 @@ class Commandment(ABC):
         ``None`` means there was nothing to look at. Each Violation names a file
         of ``codebase`` and spans the whole unit judged — for a function, from
         its ``def`` line to its last line.
-
-        Until Budgets are set from the Benchmark, a rule flags what its
-        ``evaluate`` lists unless the design changed the rule for Score v3 (its
-        module docstring then says how): the RuleConfig field that decides it
-        (mostly ``violation_threshold``) is the provisional Budget, and the
-        ``*_budget`` fields are parameters of the retiring score curve.
         """
-        return UNMIGRATED
+        raise NotImplementedError
 
     def not_measured(self) -> CommandmentResult:
         """Early-exit result when the rule's population is empty."""

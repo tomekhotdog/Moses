@@ -259,7 +259,7 @@ def _grade(score: float) -> str:
 
 def _verdict(scores: dict[int, float]) -> dict:
     return {"commandments": [
-        {"number": n, "name": nm, "score_contribution": round(scores[n], 1),
+        {"number": n, "name": nm, "score": round(scores[n], 1),
          "status": "measured"}
         for n, nm, _ in _RULES
     ]}

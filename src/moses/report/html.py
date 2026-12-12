@@ -6,6 +6,9 @@ import html as _html
 
 from ..models import Verdict
 from ..prompts import hint_for
+from . import worst_violations
+
+VIOLATION_ROWS = 50
 
 _GRADE_BG = {
     "A": "#bde8c4",
@@ -50,65 +53,104 @@ def _bar(score: float) -> str:
     return f'<div class="bar"><span style="width:{pct:.0f}%"></span></div>'
 
 
+def _score(score: float | None) -> str:
+    return "—" if score is None else f"{score:.1f}"
+
+
+def _percent(share: float | None) -> str:
+    return "—" if share is None else f"{100 * share:.1f}%"
+
+
+def _tablet_section(tablet) -> str:
+    rows = "".join(
+        f"<tr><td class='num'>{row['number']}</td>"
+        f"<td>{_esc(row['name'])}<div class='viol'>{_esc(row.get('error') or hint_for(row['number']))}</div></td>"
+        f"<td class='num'>{row['violation_count']}</td>"
+        f"<td class='num'>{_percent(row['flagged_share'])}</td>"
+        f"<td class='r'>{_score(row['score'])}</td>"
+        f"<td>{_bar(row['score'] or 0.0)}</td>"
+        f"<td>{_esc(row['status'])}</td></tr>"
+        for row in tablet.commandments
+    )
+    return (
+        f"<div class='sec'><h2>{_esc(tablet.name.upper())} · {_score(tablet.score)}</h2>"
+        f"{_bar(tablet.score or 0.0)}"
+        f"<div class='meta'>{_percent(tablet.flagged_share)} flagged · {_esc(tablet.status)}</div>"
+        "<table><tr><th>#</th><th>Commandment</th><th>Violations</th><th>Flagged</th>"
+        f"<th>Score</th><th></th><th>Status</th></tr>{rows}</table></div>"
+    )
+
+
+def _hotspot_section(verdict: Verdict) -> str:
+    if not verdict.hotspots:
+        return ""
+    rows = "".join(
+        f"<tr><td>{_esc(h['file'])}</td>"
+        f"<td class='num'>{_percent(h['contribution'])}</td>"
+        "<td>"
+        + "".join(
+            f"<span class='pill'>{_esc(name)} {_percent(part)}</span>"
+            for name, part in sorted(h["tablets"].items(), key=lambda item: -item[1])
+        )
+        + "</td><td>"
+        + "".join(f"<span class='pill'>#{n}×{count}</span>" for n, count in h["commandment_hits"].items())
+        + "</td></tr>"
+        for h in verdict.hotspots
+    )
+    return (
+        "<div class='sec'><h2>HOTSPOTS</h2><table>"
+        "<tr><th>File</th><th>Share</th><th>Tablets</th><th>Commandments hit</th></tr>"
+        f"{rows}</table></div>"
+    )
+
+
+def _violation_section(verdict: Verdict) -> str:
+    worst = worst_violations(verdict, VIOLATION_ROWS)
+    if not worst:
+        return ""
+    rows = "".join(
+        f"<tr><td class='num'>{v.commandment}</td><td>{_esc(v.reason)}</td>"
+        f"<td>{_esc(v.file)}:{v.line}{'' if v.line == v.end_line else f'-{v.end_line}'}</td>"
+        f"<td>{_esc(v.symbol)}</td></tr>"
+        for v in worst
+    )
+    return (
+        f"<div class='sec'><h2>WORST VIOLATIONS · {len(worst)} OF {len(verdict.violations)}</h2>"
+        "<table><tr><th>#</th><th>Reason</th><th>Where</th><th>Symbol</th></tr>"
+        f"{rows}</table></div>"
+    )
+
+
+def _skipped_section(verdict: Verdict) -> str:
+    if not verdict.skipped_files:
+        return ""
+    items = "".join(f"<li>{_esc(s['file'])}: {_esc(s['reason'])}</li>" for s in verdict.skipped_files)
+    return f"<div class='sec'><h2>SKIPPED FILES</h2><ul>{items}</ul></div>"
+
+
 def render_html(verdict: Verdict) -> str:
-    grade_bg = _GRADE_BG.get(verdict.grade, "#eee")
+    grade_bg = _GRADE_BG.get(verdict.grade or "", "#eee")
     ov = verdict.overview
     meta = verdict.meta
-
-    rows = []
-    for c in verdict.commandments:
-        if c.status == "not_measured":
-            continue
-        metric = "—" if c.metric is None else f"{c.metric:.2f}"
-        rows.append(
-            f"<tr><td class='num'>{c.number}</td>"
-            f"<td>{_esc(c.name)}<div class='viol'>{_esc(hint_for(c.number))}</div></td>"
-            f"<td class='num'>{c.weight}</td>"
-            f"<td class='num'>{metric}</td>"
-            f"<td class='r'>{c.score_contribution:.1f}</td>"
-            f"<td>{_bar(c.score_contribution)}</td>"
-            f"<td>{_esc(c.status)}</td></tr>"
-        )
-
-    hotspot_rows = []
-    for h in verdict.hotspots:
-        hits = "".join(
-            f"<span class='pill'>#{n}×{cnt}</span>"
-            for n, cnt in h.get("commandment_hits", {}).items()
-        )
-        hotspot_rows.append(
-            f"<tr><td>{_esc(h['file'])}</td>"
-            f"<td class='num'>{h['severity']:.1f}</td>"
-            f"<td>{hits}</td></tr>"
-        )
-
-    hotspot_section = ""
-    if hotspot_rows:
-        hotspot_section = (
-            "<div class='sec'><h2>HOTSPOTS</h2><table>"
-            "<tr><th>File</th><th>Severity</th><th>Rules hit</th></tr>"
-            + "".join(hotspot_rows)
-            + "</table></div>"
-        )
+    grade = verdict.grade or "—"
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moses Report — Grade {verdict.grade}</title>
+<title>Moses Report — Grade {_esc(grade)}</title>
 <style>{_CSS}</style></head>
 <body><div class="wrap">
 <div class="hero" style="background:{grade_bg}">
   <h1>M O S E S</h1>
-  <span class="score">{verdict.score:.1f}</span>
-  <span class="grade">{verdict.grade}</span>
-  <div class="meta">{ov.get('file_count', 0)} files · {ov.get('loc', 0)} LOC ·
+  <span class="score">{_score(verdict.score)}</span>
+  <span class="grade">{_esc(grade)}</span>
+  <div class="meta">Score: the mean of the Tablets ·
+    {ov.get('file_count', 0)} files · {ov.get('loc', 0)} LOC ·
     v{_esc(meta.get('tool_version',''))} · {_esc(meta.get('timestamp',''))}</div>
 </div>
-<div class="sec"><h2>COMMANDMENTS</h2>
-<table>
-<tr><th>#</th><th>Commandment</th><th>W</th><th>Metric</th><th>Score</th><th></th><th>Status</th></tr>
-{''.join(rows)}
-</table></div>
-{hotspot_section}
+{''.join(_tablet_section(t) for t in verdict.tablets)}
+{_hotspot_section(verdict)}
+{_violation_section(verdict)}
+{_skipped_section(verdict)}
 </div></body></html>
 """

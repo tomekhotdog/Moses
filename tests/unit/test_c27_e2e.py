@@ -20,8 +20,6 @@ def test_fixture_ranking():
 
 
 def test_engine_includes_c27_measured():
-    cfg = Config(enabled={27})
-    verdict = run(FIXTURES / "well_modelled", cfg)
-    c27 = next(c for c in verdict.commandments if c.number == 27)
-    assert c27.status == "measured"
-    assert c27.detail["target_ratio"] == 0.6
+    verdict = run(FIXTURES / "well_modelled", Config())
+    c27 = next(c for c in verdict.commandments if c["number"] == 27)
+    assert (c27["status"], c27["tablet"]) == ("measured", "Clarity")

@@ -1,11 +1,7 @@
 """Registry of implemented Commandment instances.
 
-``ALL_COMMANDMENTS`` holds one instance per implemented rule. Rules not present
-here are filled in by the engine as ``not_measured`` placeholders.
-
-``PREVIEW_COMMANDMENTS`` holds the rules minted for Score v3. They only detect:
-the Tablets judge them, and the v2 engine, its Weights and its reports never
-see them.
+``ALL_COMMANDMENTS`` holds one instance per implemented rule, in number order.
+#19 (test isolation) is planned and has none.
 """
 
 from __future__ import annotations
@@ -75,10 +71,6 @@ ALL_COMMANDMENTS: list = [
     Composition(),
     PatternParsimony(),
     ClassComplexity(),
-]
-
-
-PREVIEW_COMMANDMENTS: list = [
     DefensiveNoise(),
     DeadCode(),
     CommentsEarnTheirPlace(),

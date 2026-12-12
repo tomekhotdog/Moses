@@ -83,7 +83,7 @@ def test_beats_size_passes_when_quality_and_size_part_ways_often_enough(tmp_path
     pairs = [(TIDY + PADDING, TANGLED)] * 6 + [(TIDY, TANGLED + PADDING)] * 6
     result = beats_size(_corpus(tmp_path, pairs))
     assert result.passed is True, result.summary
-    assert "12 of 12 pairs" in result.summary and "6 for Tablets, 0 for size" in result.summary
+    assert "12 of 12 pairs" in result.summary and "6 for the Score, 0 for size" in result.summary
 
 
 def test_beats_size_does_not_claim_a_win_on_a_handful_of_pairs(tmp_path):
@@ -243,12 +243,12 @@ def test_detail_tables_have_the_header_and_delimiter_rows_markdown_needs():
     # Without a header row and a delimiter row of the same width, Markdown
     # renders the detail rows as one paragraph of pipes, not as a table.
     report = render_report([
-        CheckResult("Beats size", True, "0.96 vs 0.88", rows=[("Score (v2)", "0.96")]),
+        CheckResult("Beats size", True, "0.96 vs 0.88", rows=[("Score", "0.96")]),
         CheckResult("Spread", None, "seed Benchmark", rows=[("#12", "5 of 5", "0.4 to 0.7")]),
     ])
     lines = report.splitlines()
     for heading, data_row in [
-        ("## Beats size", "| Score (v2) | 0.96 |"),
+        ("## Beats size", "| Score | 0.96 |"),
         ("## Spread", "| #12 | 5 of 5 | 0.4 to 0.7 |"),
     ]:
         blank, header, delimiter, first = lines[lines.index(heading) + 1 :][:4]
