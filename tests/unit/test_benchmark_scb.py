@@ -4,6 +4,7 @@ a reading, would make agreement (or disagreement) meaningless."""
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import subprocess
 import tomllib
@@ -20,6 +21,7 @@ OUTPUT = {
     "total_loc": 3588,
     "clone_loc": 136,
     "total_functions": 241,
+    "files_scanned": 52,
 }
 
 
@@ -52,6 +54,8 @@ def test_a_reading_keeps_the_fields_compared_and_the_commit_they_were_read_on(tm
         "cog_erosion": 0.723,
         "clone_loc": 136,
         "total_loc": 3588,
+        "files_scanned": 52,
+        "judged_files": 0,
     }
     (command, kwargs), = calls
     assert command[-6:-2] == ["check", str(cache / "demo" / "pkg"), "--output-format", "json"]
@@ -95,27 +99,73 @@ def test_every_repository_is_either_read_or_listed_as_a_failure(tmp_path, monkey
     assert table["tool"] == scb.TOOL
 
 
-def test_scb_check_reads_only_the_python_files_moses_judges(tmp_path, monkeypatch):
-    # scb-check also parses JavaScript, TypeScript, C++, Rust...: a package
-    # shipping a bundled frontend would be measured on code Moses never sees.
+def _scb_check_excludes(path: Path, patterns: list[str]) -> bool:
+    """scb-check 0.2.0's ``_is_user_excluded`` for a file outside its
+    configuration's directory: the absolute path, segment by segment."""
+
+    def segments(parts: tuple, pattern: tuple) -> bool:
+        if not pattern:
+            return not parts
+        head, tail = pattern[0], pattern[1:]
+        if head == "**":
+            return any(segments(parts[index:], tail) for index in range(len(parts) + 1))
+        return bool(parts) and fnmatch.fnmatch(parts[0], head) and segments(parts[1:], tail)
+
+    parts = tuple(part for part in path.as_posix().split("/") if part)
+    return any(segments(parts, tuple(part for part in p.split("/") if part)) for p in patterns)
+
+
+PACKAGE = {
+    "pkg/core.py": "def f(x):\n    return x\n",
+    "pkg/tests/helpers.py": "X = 1\n",  # judged: the build declares only the root `tests` and test-named files
+    "pkg/tests/test_core.py": "def test_f():\n    assert True\n",
+    "pkg/core_test.py": "def test_g():\n    assert True\n",
+    "pkg/migrations/0001_initial.py": "X = 1\n",
+    "pkg/_vendor/six.py": "X = 1\n",
+    "pkg/api_pb2.py": "X = 1\n",
+    "pkg/[a].py": "def oops(:\n",  # does not parse; read as a glob, its name would match a.py
+    "pkg/a.py": "A = 1\n",
+    "pkg/legacy.pyw": "X = 1\n",
+    "pkg/static/app.js": "var x = 1;\n",
+    "pkg/ui/main.ts": "let x = 1;\n",
+    "pkg/ui/view.py": "V = 1\n",
+}
+
+
+def test_scb_check_reads_exactly_the_files_moses_judges_as_source(tmp_path, monkeypatch):
+    # Convergent compares two readings of the same code: scb-check must not
+    # read tests, migrations, vendored, generated or unparsable files, nor
+    # the JavaScript, TypeScript or .pyw files Moses never sees, and must
+    # read every file Moses judges.
     cache = _checkout(tmp_path, monkeypatch)
+    for relpath, text in PACKAGE.items():
+        (cache / "demo" / relpath).parent.mkdir(parents=True, exist_ok=True)
+        (cache / "demo" / relpath).write_text(text, encoding="utf-8")
     run, calls = _runner()
-    scb.read(REPO, cache, tmp_path / "empty", runner=run)
+    reading, error = scb.read(REPO, cache, tmp_path / "empty", runner=run)
+    assert error is None
     (command, _kwargs), = calls
     assert command[-2] == "--config"
     config = Path(command[-1])
     assert config.parent == tmp_path / "empty"  # ours, never one found in the checkout
     excluded = tomllib.loads(config.read_text(encoding="utf-8"))["exclude"]
-    assert {"**/*.js", "**/*.ts", "**/*.rs", "**/*.cpp"} <= set(excluded)
-    assert not any(pattern.endswith(("/*.py", "/*.pyw")) for pattern in excluded)
+    package = (cache / "demo" / "pkg").resolve()
+    read = sorted(
+        path.relative_to(package).as_posix()
+        for path in package.rglob("*")
+        if path.is_file() and not _scb_check_excludes(path, excluded)
+    )
+    assert read == ["a.py", "core.py", "tests/helpers.py", "ui/view.py"]
+    assert reading["judged_files"] == 4  # beside scb-check's files_scanned, so a gap shows
 
 
-def test_scb_check_reads_no_test_file_the_source_tablets_leave_out(tmp_path, monkeypatch):
-    # 39 Benchmark packages hold their tests inside the package (saleor 1754
-    # of 4385 files); Moses judges the source without them, so scb-check must.
-    cache = _checkout(tmp_path, monkeypatch)
-    run, calls = _runner()
-    scb.read(REPO, cache, tmp_path / "empty", runner=run)
-    (command, _kwargs), = calls
-    excluded = tomllib.loads(Path(command[-1]).read_text(encoding="utf-8"))["exclude"]
-    assert {"**/tests/**", "**/test/**", "**/test_*.py", "**/*_test.py", "**/conftest.py"} <= set(excluded)
+def test_the_files_judged_are_found_as_the_build_finds_them(tmp_path, monkeypatch):
+    # Inside git, git says what is source: a package named `build` is read.
+    checkout = tmp_path / "demo"
+    for relpath in ("pkg/core.py", "pkg/build/helper.py", "pkg/scratch.py"):
+        (checkout / relpath).parent.mkdir(parents=True, exist_ok=True)
+        (checkout / relpath).write_text("X = 1\n", encoding="utf-8")
+    (checkout / ".gitignore").write_text("scratch.py\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=checkout, check=True)
+    judged = scb.judged_source(REPO, checkout)
+    assert sorted(p.relative_to(checkout).as_posix() for p in judged) == ["pkg/build/helper.py", "pkg/core.py"]

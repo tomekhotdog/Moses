@@ -8,11 +8,11 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 |---|---|---|
 | Beats size | REPORTED | The Score orders 24 of 24 pairs correctly, 'more LOC is better' 21; they differ on 3 (3 for the Score, 0 for size; p = 0.25: too few to tell them apart) |
 | Helper-split invariance | PASS | Complexity FlaggedShare 1.000 before, 1.000 after the split |
-| Reformat invariance | PASS | largest FlaggedShare change 0.000 (Tests in report/terminal.py) over 107 files; tolerance 0.01 |
+| Reformat invariance | PASS | largest FlaggedShare change 0.000 (Tests in report/terminal.py) over 108 files; tolerance 0.01 |
 | Injection | PASS | 8 of 8 injected smells lower their own Tablet and move no other by more than 1 point |
 | Idioms | PASS | 14 of 14 idiom fixtures have no ModuleDesign Violation |
-| Spread | PASS | 80 repositories, median 15,584 source statements; Tablets whose q1–q3 FlaggedShare width is under 20 statements: none; Commandments reported, not gated |
-| Convergent | PASS | Spearman over 80 repositories against scb-check==0.2.0: Complexity vs erosion 0.89, Duplication vs clone ratio 0.76, Complexity vs cog_erosion 0.87 (reported); criterion at least 0.6 |
+| Spread | PASS | 80 repositories, median 15,167 source statements; Tablets whose q1–q3 FlaggedShare width is under 20 statements: none; Commandments reported, not gated |
+| Convergent | PASS | Spearman over 80 repositories against scb-check==0.2.0: Complexity vs erosion 0.88, Duplication vs clone ratio 0.75, Complexity vs cog_erosion 0.87 (reported); criterion at least 0.6 |
 
 ## Beats size
 
@@ -27,23 +27,23 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 
 |  |  |  |
 |---|---|---|
-| comments removed | largest change 0.000 | 0 of 107 files over |
-| re-printed from the AST | largest change 0.000 | 0 of 107 files over |
-| a blank line before every statement | largest change 0.000 | 0 of 107 files over |
-| a comment before every statement | largest change 0.000 | 0 of 107 files over |
+| comments removed | largest change 0.000 | 0 of 108 files over |
+| re-printed from the AST | largest change 0.000 | 0 of 108 files over |
+| a blank line before every statement | largest change 0.000 | 0 of 108 files over |
+| a comment before every statement | largest change 0.000 | 0 of 108 files over |
 
 ## Injection
 
 |  |  |  |
 |---|---|---|
 | a clone | Duplication 100.0 to 4.3 | largest move elsewhere 0.0 (Complexity) |
-| a swallowed failure | ErrorHandling 100.0 to 67.0 | largest move elsewhere 0.0 (Complexity) |
+| a swallowed failure | ErrorHandling 100.0 to 69.3 | largest move elsewhere 0.0 (Complexity) |
 | dead code | Hygiene 100.0 to 5.0 | largest move elsewhere 0.0 (Complexity) |
 | a narration comment | Hygiene 100.0 to 10.8 | largest move elsewhere 0.0 (Complexity) |
 | a train wreck | ModuleDesign 100.0 to 79.9 | largest move elsewhere 0.0 (Complexity) |
-| a class of unrelated methods | ModuleDesign 100.0 to 4.3 | largest move elsewhere 0.0 (Complexity) |
+| a class of unrelated methods | ModuleDesign 100.0 to 4.4 | largest move elsewhere 0.0 (Complexity) |
 | magic numbers | Clarity 100.0 to 95.0 | largest move elsewhere 0.0 (Complexity) |
-| a mixed command and query | Clarity 100.0 to 67.1 | largest move elsewhere 0.0 (Complexity) |
+| a mixed command and query | Clarity 100.0 to 67.3 | largest move elsewhere 0.0 (Complexity) |
 
 ## Idioms
 
@@ -68,43 +68,43 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 
 |  |  |  |
 |---|---|---|
-| Clarity | FlaggedShare q1 0.1275 to q3 0.1817 | 843.8 statements at the median size (15,584), 131.6 at the smallest (2,430) |
-| Complexity | FlaggedShare q1 0.4355 to q3 0.6628 | 3541.0 statements at the median size (15,584), 552.1 at the smallest (2,430) |
-| Duplication | FlaggedShare q1 0.0166 to q3 0.0495 | 512.6 statements at the median size (15,584), 79.9 at the smallest (2,430) |
-| ErrorHandling | FlaggedShare q1 0.0305 to q3 0.0677 | 580.1 statements at the median size (15,584), 90.5 at the smallest (2,430) |
-| Hygiene | FlaggedShare q1 0.0063 to q3 0.0151 | 136.9 statements at the median size (15,584), 21.3 at the smallest (2,430) |
-| ModuleDesign | FlaggedShare q1 0.0435 to q3 0.0962 | 822.4 statements at the median size (15,584), 128.2 at the smallest (2,430) |
-| Tests | FlaggedShare q1 0.1279 to q3 0.4289 | 4690.1 statements at the median size (15,584), 731.3 at the smallest (2,430) |
+| Clarity | FlaggedShare q1 0.1276 to q3 0.1817 | 820.0 statements at the median size (15,167), 131.4 at the smallest (2,430) |
+| Complexity | FlaggedShare q1 0.4355 to q3 0.6628 | 3446.2 statements at the median size (15,167), 552.1 at the smallest (2,430) |
+| Duplication | FlaggedShare q1 0.0170 to q3 0.0491 | 486.4 statements at the median size (15,167), 77.9 at the smallest (2,430) |
+| ErrorHandling | FlaggedShare q1 0.0310 to q3 0.0667 | 542.0 statements at the median size (15,167), 86.8 at the smallest (2,430) |
+| Hygiene | FlaggedShare q1 0.0065 to q3 0.0151 | 131.1 statements at the median size (15,167), 21.0 at the smallest (2,430) |
+| ModuleDesign | FlaggedShare q1 0.0435 to q3 0.0966 | 805.4 statements at the median size (15,167), 129.0 at the smallest (2,430) |
+| Tests | FlaggedShare q1 0.1252 to q3 0.4041 | 4230.0 statements at the median size (15,167), 677.7 at the smallest (2,430) |
 | #1 | fires in 80 of 80 | FlaggedShare min 0.001, median 0.008, max 0.051 |
-| #2 | fires in 70 of 80 | FlaggedShare min 0.000, median 0.023, max 0.138 |
+| #2 | fires in 70 of 80 | FlaggedShare min 0.000, median 0.024, max 0.138 |
 | #3 | fires in 79 of 80 | FlaggedShare min 0.000, median 0.002, max 0.011 |
 | #4 | fires in 6 of 80 | FlaggedShare min 0.000, median 0.000, max 0.002 |
 | #5 | fires in 80 of 80 | FlaggedShare min 0.000, median 0.001, max 0.006 |
-| #6 | fires in 78 of 80 | FlaggedShare min 0.000, median 0.020, max 0.094 |
+| #6 | fires in 78 of 80 | FlaggedShare min 0.000, median 0.022, max 0.094 |
 | #7 | fires in 80 of 80 | FlaggedShare min 0.000, median 0.002, max 0.015 |
-| #8 | fires in 76 of 80 | FlaggedShare min 0.000, median 0.009, max 0.082 |
+| #8 | fires in 76 of 80 | FlaggedShare min 0.000, median 0.009, max 0.092 |
 | #9 | fires in 77 of 80 | FlaggedShare min 0.000, median 0.001, max 0.006 |
-| #10 | fires in 79 of 80 | FlaggedShare min 0.000, median 0.001, max 0.004 |
-| #11 | fires in 80 of 80 | FlaggedShare min 0.035, median 0.308, max 0.854 |
-| #12 | fires in 80 of 80 | FlaggedShare min 0.013, median 0.272, max 0.820 |
-| #13 | fires in 80 of 80 | FlaggedShare min 0.030, median 0.157, max 0.664 |
-| #14 | fires in 80 of 80 | FlaggedShare min 0.005, median 0.208, max 0.810 |
-| #15 | fires in 80 of 80 | FlaggedShare min 0.019, median 0.065, max 0.249 |
+| #10 | fires in 78 of 80 | FlaggedShare min 0.000, median 0.001, max 0.004 |
+| #11 | fires in 80 of 80 | FlaggedShare min 0.035, median 0.312, max 0.854 |
+| #12 | fires in 80 of 80 | FlaggedShare min 0.013, median 0.273, max 0.820 |
+| #13 | fires in 80 of 80 | FlaggedShare min 0.030, median 0.159, max 0.664 |
+| #14 | fires in 80 of 80 | FlaggedShare min 0.005, median 0.206, max 0.810 |
+| #15 | fires in 80 of 80 | FlaggedShare min 0.020, median 0.065, max 0.249 |
 | #16 | fires in 80 of 80 | FlaggedShare min 0.003, median 0.029, max 0.124 |
-| #17 | fires in 62 of 80 | FlaggedShare min 0.000, median 0.001, max 0.007 |
+| #17 | fires in 60 of 80 | FlaggedShare min 0.000, median 0.001, max 0.007 |
 | #18 | fires in 80 of 80 | FlaggedShare min 0.000, median 0.004, max 0.021 |
 | #21 | fires in 61 of 80 | FlaggedShare min 0.000, median 0.006, max 0.058 |
 | #22 | fires in 75 of 80 | FlaggedShare min 0.000, median 0.002, max 0.015 |
 | #23 | fires in 80 of 80 | FlaggedShare min 0.011, median 0.028, max 0.063 |
 | #24 | fires in 80 of 80 | FlaggedShare min 0.008, median 0.023, max 0.059 |
-| #25 | fires in 80 of 80 | FlaggedShare min 0.004, median 0.013, max 0.067 |
-| #26 | fires in 80 of 80 | FlaggedShare min 0.007, median 0.245, max 0.994 |
+| #25 | fires in 80 of 80 | FlaggedShare min 0.003, median 0.012, max 0.067 |
+| #26 | fires in 80 of 80 | FlaggedShare min 0.007, median 0.229, max 0.994 |
 | #27 | fires in 80 of 80 | FlaggedShare min 0.000, median 0.022, max 0.072 |
 | #28 | fires in 55 of 58 | FlaggedShare min 0.000, median 0.006, max 0.073 |
-| #29 | fires in 55 of 80 | FlaggedShare min 0.000, median 0.000, max 0.017 |
-| #30 | fires in 43 of 80 | FlaggedShare min 0.000, median 0.000, max 0.051 |
+| #29 | fires in 55 of 80 | FlaggedShare min 0.000, median 0.000, max 0.018 |
+| #30 | fires in 42 of 80 | FlaggedShare min 0.000, median 0.000, max 0.051 |
 | #31 | fires in 65 of 80 | FlaggedShare min 0.000, median 0.116, max 0.534 |
-| #32 | fires in 80 of 80 | FlaggedShare min 0.000, median 0.020, max 0.193 |
+| #32 | fires in 80 of 80 | FlaggedShare min 0.000, median 0.021, max 0.193 |
 | #33 | fires in 59 of 80 | FlaggedShare min 0.000, median 0.000, max 0.007 |
 | #34 | fires in 79 of 80 | FlaggedShare min 0.000, median 0.007, max 0.062 |
 
@@ -112,6 +112,6 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 
 |  |  |  |  |
 |---|---|---|---|
-| Complexity vs erosion | Spearman 0.89 over 80 | at least 0.6 | largest rank gaps (Moses vs scb-check): hummingbot (0.602 vs 0.286), freqtrade (0.673 vs 0.415), anitya (0.407 vs 0.438), werkzeug (0.402 vs 0.430), tox (0.524 vs 0.273) |
-| Duplication vs clone ratio | Spearman 0.76 over 80 | at least 0.6 | largest rank gaps (Moses vs scb-check): fastapi (0.027 vs 0.309), ha-supervisor (0.010 vs 0.072), freqtrade (0.044 vs 0.045), alembic (0.014 vs 0.075), werkzeug (0.016 vs 0.080) |
-| Complexity vs cog_erosion | Spearman 0.87 over 80 | reported | largest rank gaps (Moses vs scb-check): werkzeug (0.402 vs 0.765), freqtrade (0.673 vs 0.696), tox (0.524 vs 0.566), anitya (0.407 vs 0.758), hummingbot (0.602 vs 0.672) |
+| Complexity vs erosion | Spearman 0.88 over 80 | at least 0.6 | largest rank gaps (Moses vs scb-check): hummingbot (0.602 vs 0.286), freqtrade (0.673 vs 0.415), packit-service (0.506 vs 0.243), anitya (0.407 vs 0.438), tox (0.524 vs 0.273) |
+| Duplication vs clone ratio | Spearman 0.75 over 80 | at least 0.6 | largest rank gaps (Moses vs scb-check): fastapi (0.027 vs 0.309), ha-supervisor (0.010 vs 0.074), freqtrade (0.044 vs 0.045), alembic (0.014 vs 0.075), werkzeug (0.016 vs 0.080) |
+| Complexity vs cog_erosion | Spearman 0.87 over 80 | reported | largest rank gaps (Moses vs scb-check): werkzeug (0.402 vs 0.765), freqtrade (0.673 vs 0.696), tox (0.524 vs 0.566), anitya (0.407 vs 0.758), packit-service (0.506 vs 0.541) |
