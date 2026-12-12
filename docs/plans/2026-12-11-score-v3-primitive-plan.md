@@ -69,6 +69,19 @@ extra walks; #2's per-class walks; `statement_share` per row); Test
   name the key and the file.
 - The Verdict records the config file used and a hash of its content (part
   of comparability in Task 5).
+- Judging a path inside the project (`moses judge src/pkg`) still finds the
+  project's tests: `tests` globs resolve from the project root (the
+  directory holding the config, else the git root), and the test files they
+  match join the Codebase as tests. Today Moses judged as `src/moses` scores
+  65.2 with Tests 0, and 78.0 with its `tests/` (plan 3 verification). When
+  no test file is found the terminal and HTML reports say so next to the
+  Tests Tablet.
+- With `tests` declared, only matching files are tests: renaming
+  `pkg/bad.py` to `pkg/bad_test.py` no longer hides it from the source
+  Tablets. `test_renaming_a_flagged_module_as_a_test_is_a_known_residual`
+  in `tests/unit/test_adversarial_gaming.py` becomes a test that the
+  declared configuration closes the residual (the undeclared default keeps
+  the guess and stays a pinned residual).
 
 ### Task 3: Discovery
 **Depends on:** Task 2
@@ -120,7 +133,9 @@ extra walks; #2's per-class walks; `statement_share` per row); Test
 **Files:** `src/moses/cli.py`; Test `tests/integration/test_cli.py`.
 
 - `moses judge PATH [--json F] [--html F] [--fail-under N] [--config F]`:
-  exit 0, 1 when the Score is under N, 2 on usage errors.
+  exit 0, 1 when the Score is under N, 2 on usage errors or when nothing is
+  measured. The Grade-based exit codes pinned in `tests/integration/
+  test_cli.py` (review fix 91699b9) are replaced by these.
 - `moses compare BEFORE AFTER [--json F]`: exit 1 when Violations are new or
   a Tablet's score is worse, 0 otherwise; prints the Delta; refuses (exit 2)
   when not comparable unless `--force`.
@@ -142,5 +157,10 @@ with `[tool.moses]`); Test `tests/integration/test_e2e_service.py`.
 - [ ] Final verification passed
 
 ## Findings for plan 5
+
+Carried from plan 3: `moses prompt N` has no brief for #4, #19, #27, #30,
+#32–34; pinning `mutmut<3` in the `mutation` extra needs a networked
+re-lock, and #20 has not run against a real mutmut; Beats size cannot
+decide on 24 AoC pairs.
 
 Filled in at verification.
