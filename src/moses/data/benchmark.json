@@ -1027,9 +1027,10 @@
       "commandments/c34_comments.py": "599e8626ca918242bde87ced370ca4fd26e65cc49622de84da860fb242da3f75",
       "commandments/descriptions.py": "5e4e3fcfa7eedc5b1e578fb356d730e7085e2bf74de19b265558c4efad2f63a8",
       "code_index.py": "26bccfa9d6293aee1dbb6f023aea320be87bfe2d96765a9ff153c7b7bbffca6c",
-      "tablets.py": "bbdde489244cac57c45e2a3363e4ddead9dc374253e3c66972f97ed23decd3d7",
+      "tablets.py": "36a65c572188b7db7c03829ec9a85286f57430970bcc146454046698db170d36",
+      "suppressions.py": "b46f97b2d6015432316383e11a630d9c81a930f9975b140e31a831219dc2c0f4",
       "loader.py": "4e5fcdaba254650283892addd6c9e8ab6b79e26164e7b481ecc82e3b4ad4d445",
-      "models.py": "0acdbe56647aa3f5102b3396d97d7783700e10dde8c1bd7269852b4e8997c85e",
+      "models.py": "c5d6e003fb32ab1633f4c175da4d99cd11a26e1f01bfd7dd1fdbbcfe207f8326",
       "config.py": "e7dfd3db4cd3d0698869877654045e7632bc1fdeef20f852b05435b5030a648b"
     },
     "defaults": {
