@@ -19,7 +19,7 @@ No signed source changes; no Benchmark rebuild.
 
 ---
 
-### Task 1: a Tablet is worse only when its score fell and its flagged amount grew
+### Task 1: a Tablet is worse only when its score fell and its flagged amount grew ✅
 **Depends on:** none
 
 **Files:** `src/moses/compare.py` (`Delta.worse_tablets`), `tests/unit/test_compare.py`
