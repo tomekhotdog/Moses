@@ -36,18 +36,16 @@
       </figure>
 
       <div class="hero-text">
-        <div>
           <h1>Moses</h1>
           <p class="lead">Moses reads a Python codebase, finds the places that break well-known design rules, and tells you how the code compares with 80 maintained open-source projects.</p>
           <p>It is a program, not a model: the standard library's <code>ast</code> and plain Python, with no LLM, no network and no randomness. The same code always gets the same Verdict, which is what lets it serve as a check in CI and as the judge an AI coding agent works against.</p>
-        </div>
+      </div>
 
-        <div class="terminal" aria-label="Moses judging its own source code">
+      <div class="terminal" aria-label="Moses judging its own source code">
           <div><span class="prompt">$</span> moses judge src/moses</div>
           <div class="verdict-score" data-self="headline">Score —</div>
           <table data-self="tablets" aria-label="Tablet scores"></table>
           <div class="note" data-self="meta">Moses judging its own source. Filled in when the site is published.</div>
-        </div>
       </div>
 
       <div class="claims">

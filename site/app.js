@@ -126,7 +126,7 @@ function drawBenchmark(repos, verdict) {
   chart.innerHTML = "";
   const tip = tooltipFor(chart);
   const width = widthOf(chart);
-  const STRIP = { width, label: narrow(width) ? 100 : 128, right: narrow(width) ? 40 : 74, row: 62, top: 14 };
+  const STRIP = { width, label: narrow(width) ? 100 : 128, right: narrow(width) ? 40 : 74, row: 52, top: 14 };
   const self = verdict ? Object.fromEntries(verdict.tablets.map((t) => [t.name, t])) : {};
   const plotLeft = STRIP.label;
   const plotRight = STRIP.width - STRIP.right;
@@ -143,14 +143,14 @@ function drawBenchmark(repos, verdict) {
 
     el("text", { x: 0, y: y + 5, class: "row-label" }, svg).textContent = name;
     el("line", { x1: plotLeft, x2: plotRight, y1: y, y2: y, class: "baseline" }, svg);
-    el("text", { x: plotLeft, y: y + 26, class: "axis-label" }, svg).textContent = "0%";
-    el("text", { x: plotRight, y: y + 26, "text-anchor": "end", class: "axis-label" }, svg).textContent = pct(max);
+    el("text", { x: plotLeft, y: y + 24, class: "axis-label" }, svg).textContent = "0%";
+    el("text", { x: plotRight, y: y + 24, "text-anchor": "end", class: "axis-label" }, svg).textContent = pct(max);
 
     const points = repos
       .filter((r) => r.tablets[name] !== null && r.tablets[name] !== undefined)
       .map((r) => ({ x: x(r.tablets[name]), repo: r }));
-    for (const p of beeswarm(points, 4.5)) {
-      const dot = el("circle", { cx: p.x, cy: y + p.dy, r: 4.5, class: "repo" }, svg);
+    for (const p of beeswarm(points, 4)) {
+      const dot = el("circle", { cx: p.x, cy: y + p.dy, r: 4, class: "repo" }, svg);
       const hit = el("circle", { cx: p.x, cy: y + p.dy, r: 9, class: "hit" }, svg);
       const html = `<b>${p.repo.name}</b>, a ${p.repo.kind}<br>${name}: ${pct(p.repo.tablets[name])} flagged`;
       hit.addEventListener("pointerenter", () => { dot.classList.add("hot"); tip.show(dot, html); });
@@ -195,7 +195,7 @@ function drawBenchmark(repos, verdict) {
 function drawExample(rows) {
   const chart = document.getElementById("example-chart");
   const tip = tooltipFor(chart);
-  const width = widthOf(chart), label = narrow(widthOf(chart)) ? 100 : 128, right = 92, row = 34, top = 26;
+  const width = widthOf(chart), label = narrow(widthOf(chart)) ? 100 : 128, right = 92, row = 28, top = 24;
   const height = top + rows.length * row + 4;
   const x = (score) => label + (score / 100) * (width - label - right);
   const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, role: "img",
