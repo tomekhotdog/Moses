@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moses: a deterministic judge of Python code quality</title>
+  <meta name="description" content="Moses reads a Python codebase, finds where it breaks 34 well-known design rules, and scores it against 80 real open-source projects. No LLM, no network: the same code always gets the same Verdict.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,700;0,800;1,500&family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="frame">
+
+  <nav class="contents" aria-label="Contents">
+    <ol>
+      <li><a href="#overview">What it is</a></li>
+      <li><a href="#pipeline">How a Score is made</a></li>
+      <li><a href="#tablets">The seven Tablets</a></li>
+      <li><a href="#benchmark">The Benchmark</a></li>
+      <li><a href="#evidence">Is the Score right?</a></li>
+      <li><a href="#usage">Using it</a></li>
+      <li><a href="#example">A worked example</a></li>
+      <li><a href="#repository">Inside the repository</a></li>
+      <li><a href="#glossary">Glossary</a></li>
+    </ol>
+    <a class="repo-link" href="https://github.com/tomekhotdog/Moses">Source on GitHub</a>
+  </nav>
+
+  <main>
+    <header class="hero" id="overview">
+      <figure>
+        <img src="img/moses.jpg" width="1600" height="1068"
+             alt="Moses on a rock holding up two stone tablets of coding commandments, such as 'Thou shalt keep functions small' and 'Thou shalt not catch and ignore', above developers wading through a swamp of global state, god objects and tabs-versus-spaces arguments.">
+      </figure>
+
+      <div class="hero-text">
+        <div>
+          <h1>Moses</h1>
+          <p class="lead">Moses reads a Python codebase, finds the places that break well-known design rules, and tells you how the code compares with 80 maintained open-source projects.</p>
+          <p>It is a program, not a model: the standard library's <code>ast</code> and plain Python, with no LLM, no network and no randomness. The same code always gets the same Verdict, which is what lets it serve as a check in CI and as the judge an AI coding agent works against.</p>
+        </div>
+
+        <div class="terminal" aria-label="Moses judging its own source code">
+          <div><span class="prompt">$</span> moses judge src/moses</div>
+          <div class="verdict-score" data-self="headline">Score —</div>
+          <table data-self="tablets" aria-label="Tablet scores"></table>
+          <div class="note" data-self="meta">Moses judging its own source. Filled in when the site is published.</div>
+        </div>
+      </div>
+
+      <div class="claims">
+        <div>
+          <h3>It finds evidence, not opinions</h3>
+          <p>Every finding is a <b>Violation</b> pointing at the exact lines that show the problem: the 40-line function, the swallowed exception, the copy-pasted block.</p>
+        </div>
+        <div>
+          <h3>It grades against real code</h3>
+          <p>A share of flagged code means little on its own. Moses ranks yours against the same measure taken on 80 projects such as requests, pydantic, django and synapse.</p>
+        </div>
+        <div>
+          <h3>It measures design, not behaviour</h3>
+          <p>Moses cannot tell whether code works. Your tests still decide that; Moses tells you whether the code will be easy to change.</p>
+        </div>
+        <div>
+          <h3>It is hard to game</h3>
+          <p>Shares count statements, not lines. Tests cannot dilute the source. Splitting a function into helpers does not hide it. Suppressed findings still count in the strict Score.</p>
+        </div>
+      </div>
+    </header>
+
+    <section id="pipeline" aria-labelledby="pipeline-title">
+      <h2 id="pipeline-title">How a Score is made</h2>
+      <p>Seven steps turn a folder of Python into one number. The right-hand column follows one Tablet, Clarity, through them, using Moses judged on its own source.</p>
+
+      <ol class="pipeline wide">
+        <li>
+          <div>
+            <h3>Find the files</h3>
+            <p>Inside a git repository Moses judges the files git knows about, honouring <code>.gitignore</code>. It separates source from tests, reads any <code>[tool.moses]</code> settings, and skips generated, vendored and migration files.</p>
+          </div>
+          <div class="example"><strong data-self="files">—</strong> files found</div>
+        </li>
+        <li>
+          <div>
+            <h3>Parse each file once</h3>
+            <p>Every file becomes a syntax tree and an index of its functions, classes and names, the <b>CodeIndex</b>, which every rule then reads.</p>
+          </div>
+          <div class="example"><strong data-self="statements">—</strong> source statements</div>
+        </li>
+        <li>
+          <div>
+            <h3>Look for Violations</h3>
+            <p>Each of 33 <b>Commandments</b> looks for one kind of problem and reports a Violation with a <b>Span</b>: the lines that are the evidence, not the whole class around them.</p>
+          </div>
+          <div class="example"><strong data-self="violations">—</strong> Violations in all</div>
+        </li>
+        <li>
+          <div>
+            <h3>Group them into Tablets</h3>
+            <p>The Commandments fall into seven <b>Tablets</b>, one per kind of quality. A line flagged by two rules of the same Tablet is counted once.</p>
+          </div>
+          <div class="example">Clarity holds <strong>8</strong> Commandments</div>
+        </li>
+        <li>
+          <div>
+            <h3>Measure the flagged share</h3>
+            <p>A Tablet's <b>FlaggedShare</b> is the statements its Violations cover divided by all source statements. Complexity weighs functions by size instead, so one huge function outweighs a small one.</p>
+          </div>
+          <div class="example"><strong data-self="clarity-flagged">—</strong> of <strong data-self="clarity-size">—</strong> statements, a share of <strong data-self="clarity-share">—</strong></div>
+        </li>
+        <li>
+          <div>
+            <h3>Rank against the Benchmark</h3>
+            <p>The share is placed among the same Tablet's shares in 80 real projects. The best project's share scores 95 and the worst 5; a share of zero scores 100.</p>
+          </div>
+          <div class="example">Lower than <strong data-self="clarity-beats">—</strong> of 80 projects, so Clarity scores <strong data-self="clarity-score">—</strong></div>
+        </li>
+        <li>
+          <div>
+            <h3>Average the Tablets</h3>
+            <p>The <b>Score</b> is the plain mean of the measured Tablets, and the Grade follows from it.</p>
+          </div>
+          <div class="example">Seven Tablets average to <strong data-self="score">—</strong>, Grade <strong data-self="grade">—</strong></div>
+        </li>
+      </ol>
+
+      <div class="grades" aria-label="Grade thresholds">
+        <div class="grade-band">
+          <span>F</span><span>E</span><span>D</span><span>C</span><span>B</span><span>A</span>
+          <div class="grade-marker" data-self="grade-marker" hidden><b data-self="grade-marker-label"></b></div>
+        </div>
+        <div class="grade-axis" aria-hidden="true">
+          <i style="left:0%">0</i><i style="left:20%">20</i><i style="left:35%">35</i><i style="left:50%">50</i><i style="left:65%">65</i><i style="left:80%">80</i><i style="left:100%">100</i>
+        </div>
+      </div>
+      <p class="aside">Thresholds are fixed: A from 80, B from 65, C from 50, D from 35, E from 20. Because Tablets are ranked against real projects, a B means "better than most maintained code on most Tablets", not "flawless".</p>
+    </section>
+
+    <section id="tablets" aria-labelledby="tablets-title">
+      <h2 id="tablets-title">The seven Tablets</h2>
+      <p>Each Commandment comes from a well-known book or practice: Ousterhout's <i>A Philosophy of Software Design</i>, Martin's <i>Clean Code</i>, McConnell's <i>Code Complete</i>, Fowler's <i>Refactoring</i>, the Gang of Four. Their numbers are identifiers, kept stable so a finding like "#12" always means the same thing.</p>
+
+      <div class="tablets">
+        <article class="tablet" style="--tablet: var(--t-complexity)">
+          <h3>Complexity</h3>
+          <p class="thou">Thou shalt keep functions small and flat</p>
+          <p>Functions that are too long, too tangled, too deeply nested or take too many parameters, and classes that carry too much.</p>
+          <ul>
+            <li><b>11</b> Small functions</li>
+            <li><b>12</b> Low cognitive complexity</li>
+            <li><b>13</b> Few parameters</li>
+            <li><b>14</b> Shallow nesting</li>
+            <li><b>31</b> Contain class complexity</li>
+          </ul>
+          <p class="unit">Weighed by function size. A private helper used by one function counts as part of it, so splitting a function does not hide it.</p>
+        </article>
+
+        <article class="tablet" style="--tablet: var(--t-duplication)">
+          <h3>Duplication</h3>
+          <p class="thou">Thou shalt not repeat thyself</p>
+          <p>Copy-pasted blocks, methods that only hand a call on, layers that add nothing, and commented-out code.</p>
+          <ul>
+            <li><b>3</b> No pass-through methods</li>
+            <li><b>4</b> Layers add abstraction</li>
+            <li><b>16</b> DRY</li>
+            <li><b>17</b> No commented-out code</li>
+          </ul>
+        </article>
+
+        <article class="tablet" style="--tablet: var(--t-errorhandling)">
+          <h3>ErrorHandling</h3>
+          <p class="thou">Thou shalt not catch and ignore</p>
+          <p>Swallowed exceptions, functions that return a value on one path and nothing on another, and defensive checks that guard nothing.</p>
+          <ul>
+            <li><b>6</b> Define errors out of existence</li>
+            <li><b>18</b> No empty catch blocks</li>
+            <li><b>32</b> Defensive noise</li>
+          </ul>
+        </article>
+
+        <article class="tablet" style="--tablet: var(--t-moduledesign)">
+          <h3>ModuleDesign</h3>
+          <p class="thou">Thou shalt write deep modules</p>
+          <p>Shallow modules, tangled or cyclic imports, classes whose methods share nothing, reaching through objects, and inheritance where composition fits.</p>
+          <ul>
+            <li><b>1</b> Deep modules</li>
+            <li><b>2</b> Loose coupling</li>
+            <li><b>8</b> Dependency architecture</li>
+            <li><b>21</b> Cohesive classes</li>
+            <li><b>22</b> Law of Demeter</li>
+            <li><b>28</b> Program to interfaces</li>
+            <li><b>29</b> Composition over inheritance</li>
+            <li><b>30</b> Pattern parsimony</li>
+          </ul>
+        </article>
+
+        <article class="tablet" style="--tablet: var(--t-clarity)">
+          <h3>Clarity</h3>
+          <p class="thou">Thou shalt name thy variables with intent</p>
+          <p>Cryptic names, two names for one idea, variables that live too long or keep being reassigned, magic numbers, and bare strings and dicts where a type belongs.</p>
+          <ul>
+            <li><b>5</b> Pull complexity downward</li>
+            <li><b>9</b> Meaningful names</li>
+            <li><b>10</b> One name per concept</li>
+            <li><b>15</b> Command-query separation</li>
+            <li><b>23</b> Narrow variable scope</li>
+            <li><b>24</b> Prefer immutability</li>
+            <li><b>25</b> No magic numbers</li>
+            <li><b>27</b> Data over primitives</li>
+          </ul>
+        </article>
+
+        <article class="tablet" style="--tablet: var(--t-hygiene)">
+          <h3>Hygiene</h3>
+          <p class="thou">Thou shalt leave no dead code</p>
+          <p>Unreachable and unused code, unused imports, <code>eval</code>, work done at import time, and comments that repeat the code, shout banners or silence a linter without saying why.</p>
+          <ul>
+            <li><b>7</b> Code hygiene</li>
+            <li><b>33</b> Dead code</li>
+            <li><b>34</b> Comments earn their place</li>
+          </ul>
+        </article>
+
+        <article class="tablet" style="--tablet: var(--t-tests)">
+          <h3>Tests</h3>
+          <p class="thou">Thou shalt test what thou shippest</p>
+          <p>Source modules that no asserting test imports, and tests that assert nothing. Mutation testing is available as a slow, opt-in extra.</p>
+          <ul>
+            <li><b>26</b> Test health</li>
+            <li class="off"><b>20</b> Mutation kill rate, opt-in</li>
+            <li class="off"><b>19</b> Test isolation, planned</li>
+          </ul>
+        </article>
+      </div>
+      <p class="aside" style="margin-top:1.5rem">The full rule book, with what each rule flags and the thresholds it uses, is in <a href="https://github.com/tomekhotdog/Moses/blob/main/docs/commandments.md">docs/commandments.md</a>.</p>
+    </section>
+
+    <section id="benchmark" aria-labelledby="benchmark-title">
+      <h2 id="benchmark-title">The Benchmark</h2>
+      <p>Is 10% of statements flagged for Clarity good or bad? Moses answers by measuring the same thing in 80 maintained, popular Python projects (49 services, 20 libraries and 11 tools), each pinned to a fixed commit. Each dot below is one of them; the diamond is Moses itself. Further left is better.</p>
+
+      <div class="chart" id="benchmark-chart">
+        <p class="chart-status">The chart is drawn from the Benchmark data when the site is published.</p>
+      </div>
+      <ul class="legend" aria-hidden="true">
+        <li><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#8e89a6"/></svg>A Benchmark project</li>
+        <li><svg viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z" fill="#2a2540"/></svg>Moses, judged on itself</li>
+      </ul>
+      <details>
+        <summary>Show the numbers as a table</summary>
+        <table class="data" id="benchmark-table"></table>
+      </details>
+
+      <h3>Thresholds come from the Benchmark too</h3>
+      <p>When a rule needs a limit, such as how long a function may be, Moses does not pick one by taste. It takes the 80th percentile of that measure across the Benchmark's functions, classes or modules. The limit for a function's length, 30 statements, is where 80% of the Benchmark's functions stop. These limits are called <b>Budgets</b>.</p>
+      <p>The Benchmark is signed: a test fails if any rule changes without the Benchmark being rebuilt, so a Score is never computed by rules other than the ones that ranked the 80 projects.</p>
+    </section>
+
+    <section id="evidence" aria-labelledby="evidence-title">
+      <h2 id="evidence-title">Is the Score right?</h2>
+      <p>A quality score is only useful if it tracks quality. Moses carries a ValiditySuite that checks this on every change; the gated checks must all pass before anything ships.</p>
+
+      <ul class="checks">
+        <li>
+          <div class="result">ρ 0.88</div>
+          <div>
+            <h3>It agrees with an independent measure</h3>
+            <p>Across the 80 projects, Moses's Complexity ranks them almost as <a href="https://github.com/gabeorlanski/scb-check">scb-check</a>'s erosion measure does (Spearman 0.88), and its Duplication tracks scb-check's clone ratio (0.75). scb-check comes from <a href="https://arxiv.org/abs/2603.24755">SlopCodeBench</a>, a study of how code written by AI agents decays over long tasks.</p>
+          </div>
+        </li>
+        <li>
+          <div class="result">8 of 8</div>
+          <div>
+            <h3>It catches planted problems</h3>
+            <p>Eight known problems are planted in clean code, among them a copy-pasted block, a swallowed failure, dead code and a chain of calls reaching through objects. Each must lower its own Tablet's score.</p>
+          </div>
+        </li>
+        <li>
+          <div class="result">14 of 14</div>
+          <div>
+            <h3>It leaves idiomatic Python alone</h3>
+            <p>Code written the way its framework expects, such as a Django model, a FastAPI router, a pydantic model or a Protocol, must not be flagged.</p>
+          </div>
+        </li>
+        <li>
+          <div class="result">110 files</div>
+          <div>
+            <h3>Formatting changes nothing</h3>
+            <p>Reformatting code leaves every share unchanged, because Moses counts statements, not lines.</p>
+          </div>
+        </li>
+        <li>
+          <div class="result">Unchanged</div>
+          <div>
+            <h3>Splitting a function hides nothing</h3>
+            <p>Moving a long function's body into private helpers that only it calls leaves its Complexity where it was.</p>
+          </div>
+        </li>
+        <li>
+          <div class="result">7 of 7</div>
+          <div>
+            <h3>Every Tablet tells projects apart</h3>
+            <p>Each Tablet's shares spread wide enough across the Benchmark to separate real projects, rather than giving everyone the same number.</p>
+          </div>
+        </li>
+      </ul>
+      <p class="aside" style="margin-top:1.25rem">Known ways to raise a Score without improving the code are pinned by tests that fail if one reopens. Run the suite with <code>python -m evals.validity --gate</code>.</p>
+    </section>
+
+    <section id="usage" aria-labelledby="usage-title">
+      <h2 id="usage-title">Using it</h2>
+      <p>Install it as a command-line tool, then use it in any of four ways. Each builds on the first: a judgement of the code as it stands.</p>
+      <pre class="code">uv tool install git+https://github.com/tomekhotdog/Moses</pre>
+
+      <div class="uses">
+        <div>
+          <h3>Audit a codebase</h3>
+          <p>Judge a project and read where it is weakest. The report lists each Tablet, its worst Commandments and the files with the most Violations.</p>
+          <pre class="code">moses judge .
+moses judge . --json verdict.json --html report.html</pre>
+          <p>Add <code>--fail-under 65</code> to fail a build when the Score drops below a floor.</p>
+        </div>
+        <div>
+          <h3>Gate a pull request</h3>
+          <p>Judge the base and the change, then compare. It fails when the change adds a Violation or makes a Tablet worse.</p>
+          <pre class="code">moses judge . --json before.json   <span class="c"># on the base</span>
+moses judge . --json after.json    <span class="c"># on the change</span>
+moses compare before.json after.json</pre>
+        </div>
+        <div>
+          <h3>Brief an agent</h3>
+          <p>Get a refactoring brief for one Commandment, with its Violations in your code, to hand to a person or an AI coding agent.</p>
+          <pre class="code">moses prompt 12 .</pre>
+        </div>
+        <div>
+          <h3>Let an agent improve the code</h3>
+          <p>The Loop runs an agent in a separate git worktree and keeps a change only if Moses scores it higher. It is experimental: it cannot yet run your tests, so review its commits.</p>
+          <pre class="code">moses loop init . --target-path src
+moses loop run --worktree ../project-moses-loop</pre>
+        </div>
+      </div>
+
+      <h3>Configure it</h3>
+      <p>Settings live in <code>pyproject.toml</code> (or a <code>moses.toml</code>). Unknown keys are an error, so a typo never silently changes the judgement.</p>
+      <pre class="code">[tool.moses]
+source  = ["src"]
+tests   = ["tests"]
+exclude = ["scripts/**"]
+disable = [27]
+
+[tool.moses.rules.C25]
+allowed = [0, 1, -1, 100]       <span class="c"># numbers that are not "magic" here</span></pre>
+
+      <h3>Silence one finding, honestly</h3>
+      <p>Put <code># moses: ignore[C18]</code> on the line a Violation starts. The Score stops counting it, but the strict Score still does, and <code>compare</code> lists it as suppressed, never as fixed.</p>
+
+      <h3>Exit codes</h3>
+      <table class="exits">
+        <thead><tr><th>Command</th><th>0</th><th>1</th><th>2</th></tr></thead>
+        <tbody>
+          <tr><td><code>judge</code></td><td>Judged, whatever the Grade</td><td>The Score is under <code>--fail-under</code></td><td>Bad usage or configuration, or nothing to measure</td></tr>
+          <tr><td><code>compare</code></td><td>Nothing got worse</td><td>A Violation is new, or a Tablet got worse</td><td>The two Verdicts were made differently, or a file is not a Verdict</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="example" aria-labelledby="example-title">
+      <h2 id="example-title">A worked example: Moses improves Moses</h2>
+      <p>Moses was judged on its own source, then an AI agent made two improvements, each aimed at a different Tablet. Each change had to pass the full test suite, leave fewer Violations, and raise the strict Score before it was committed.</p>
+
+      <div class="chart" id="example-chart"></div>
+      <ul class="legend" aria-hidden="true">
+        <li><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#eeedf3" stroke="#8e89a6" stroke-width="2"/></svg>Before, Score 77.8</li>
+        <li><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#2a2540"/></svg>After two iterations, Score 79.4</li>
+      </ul>
+
+      <ol class="iterations">
+        <li>
+          <h3>Complexity</h3>
+          <p>The agent took the most tangled function, <code>read_state</code> in <code>loop_watch.py</code>, from a cognitive complexity of 36 to 21, under the Budget of 30, with simpler control flow rather than by splitting it. It pinned the existing behaviour with seven tests first.</p>
+          <p class="moved">17 Violations fixed, none added. Strict Score 77.80 to 78.13.</p>
+        </li>
+        <li>
+          <h3>Clarity</h3>
+          <p>In <code>loop_runner.py</code> it named the magic numbers, bound variables where they are used, replaced reassignment with single assignment, and gave long functions one readable step per line. Untangling them also removed two copy-pasted blocks.</p>
+          <p class="moved">38 Violations fixed, one moved. Strict Score 78.13 to 79.41.</p>
+        </li>
+      </ol>
+
+      <h3>What it taught us</h3>
+      <ul class="lessons">
+        <li>Given a way to check its work, the agent improved real code, and twice declined a trick that would have raised the Score without improving anything. Both tricks are being pinned by tests so the next agent cannot use them.</li>
+        <li><code>moses compare</code> wrongly failed both good changes. Deleting clean code made the same flagged code a larger share, and moving a Violation into a new function read as a new one. The first is fixed; the second is being fixed.</li>
+        <li>Moses is a judge of design, so the acceptance check must also run the tests. An agent should never be the one deciding whether its own change counts.</li>
+      </ul>
+    </section>
+
+    <section id="repository" aria-labelledby="repository-title">
+      <h2 id="repository-title">Inside the repository</h2>
+      <p>Three parts: the tool, the evidence that it works, and the tests that keep it working.</p>
+
+      <div class="tree">
+        <dl>
+          <dt class="group">src/moses</dt><dd class="group">The tool</dd>
+          <dt>commandments/c01 … c34</dt><dd>One file per Commandment, each with a <code>detect()</code> that returns Violations. Shared helpers start with an underscore.</dd>
+          <dt>code_index.py</dt><dd>Parses each file once and indexes its functions, classes and names for every rule.</dd>
+          <dt>tablets.py</dt><dd>Groups Violations into Tablets and measures each FlaggedShare.</dd>
+          <dt>normalisation.py</dt><dd>Turns a share into a 0 to 100 score by ranking it against the Benchmark.</dd>
+          <dt>engine.py</dt><dd>Runs the whole judgement and builds the Verdict.</dd>
+          <dt>compare.py</dt><dd>The Delta between two Verdicts: new, fixed and suppressed Violations, and how each Tablet moved.</dd>
+          <dt>config.py, loader.py</dt><dd>Reads <code>[tool.moses]</code> and finds the files to judge.</dd>
+          <dt>cli.py, report/</dt><dd>The <code>moses</code> command and its terminal and HTML reports.</dd>
+          <dt>loop_*.py</dt><dd>The experimental Loop that lets an agent improve code.</dd>
+          <dt>data/benchmark.json</dt><dd>The Benchmark's quantiles and signature, shipped with the tool.</dd>
+
+          <dt class="group">evals</dt><dd class="group">The evidence</dd>
+          <dt>benchmark/repos.toml</dt><dd>The 80 projects and the commits they are pinned to.</dd>
+          <dt>benchmark/build.py</dt><dd>Judges all 80 and writes the Benchmark. Takes about 15 minutes.</dd>
+          <dt>benchmark/metrics.json</dt><dd>Every project's shares, the data behind the chart above.</dd>
+          <dt>validity/</dt><dd>The ValiditySuite: agreement with scb-check, planted problems, idioms, formatting.</dd>
+
+          <dt class="group">tests</dt><dd class="group">The guard rails, about 1,200 tests</dd>
+          <dt>unit/test_cNN_detect.py</dt><dd>For each rule: code it must flag, code it must not, and the idiom it must leave alone.</dd>
+          <dt>unit/test_adversarial_gaming.py</dt><dd>Every known way to raise a Score without improving code, pinned so it cannot reopen.</dd>
+          <dt>unit/test_benchmark_signature.py</dt><dd>Fails when a rule changes until the Benchmark is rebuilt.</dd>
+          <dt>integration/</dt><dd>The command line, its exit codes, and the Loop.</dd>
+          <dt>integration/test_e2e_service.py</dt><dd>A small bookshop service is judged, broken, suppressed and compared through the CLI.</dd>
+
+          <dt class="group">docs</dt><dd class="group">The thinking</dd>
+          <dt>spec.md</dt><dd>What the product is and the invariants that must always hold.</dd>
+          <dt>language.md</dt><dd>The vocabulary: every capitalised term on this page is defined there.</dd>
+          <dt>commandments.md</dt><dd>The rule book.</dd>
+          <dt>lessons.md</dt><dd>Hard decisions and their reasons, and mistakes not to repeat.</dd>
+          <dt>plans/</dt><dd>One plan per piece of work, ticked off as it lands.</dd>
+        </dl>
+      </div>
+
+      <h3>Running the checks</h3>
+      <pre class="code">python -m pytest tests                      <span class="c"># the test suite</span>
+PYTHONPATH=src:. python -m evals.validity --gate   <span class="c"># the ValiditySuite</span>
+python -m moses judge src/moses             <span class="c"># Moses on itself</span>
+python -m evals.benchmark.build --jobs 4    <span class="c"># rebuild the Benchmark after a rule change</span></pre>
+    </section>
+
+    <section id="glossary" aria-labelledby="glossary-title">
+      <h2 id="glossary-title">Glossary</h2>
+      <dl class="glossary">
+        <dt>Commandment</dt><dd>One design rule, such as #12 Low cognitive complexity. There are 34; 33 are built.</dd>
+        <dt>Violation</dt><dd>One place where code breaks a Commandment, with a reason and a Span.</dd>
+        <dt>Span</dt><dd>The lines that are the evidence for a Violation.</dd>
+        <dt>Tablet</dt><dd>A group of Commandments about one kind of quality, scored as one.</dd>
+        <dt>FlaggedShare</dt><dd>The part of a codebase a Tablet's Violations cover, from 0 to 1.</dd>
+        <dt>FunctionMass</dt><dd>A function's size, with any private helper only it uses folded in. Complexity is measured in it.</dd>
+        <dt>Benchmark</dt><dd>80 pinned open-source projects whose shares give every score its meaning.</dd>
+        <dt>Budget</dt><dd>A rule's limit, taken from the Benchmark, such as 30 statements per function.</dd>
+        <dt>Score</dt><dd>The mean of the Tablet scores, 0 to 100, with a Grade from A to F.</dd>
+        <dt>Strict Score</dt><dd>The Score with suppressed Violations counted, so silencing a finding never looks like fixing it.</dd>
+        <dt>Verdict</dt><dd>Everything a judgement produces: Score, Tablets, Violations and how it was made. Saved with <code>--json</code>.</dd>
+        <dt>Delta</dt><dd>What changed between two Verdicts, from <code>moses compare</code>.</dd>
+        <dt>Fingerprint</dt><dd>How a Violation is recognised across two Verdicts even when lines move.</dd>
+        <dt>Suppression</dt><dd>A <code># moses: ignore[CNN]</code> comment that silences one Violation.</dd>
+        <dt>Loop</dt><dd>The experimental mode where an AI agent improves code and Moses decides what is kept.</dd>
+      </dl>
+    </section>
+
+    <footer>
+      <p>Moses is open source: <a href="https://github.com/tomekhotdog/Moses">github.com/tomekhotdog/Moses</a>. Start with the <a href="https://github.com/tomekhotdog/Moses#readme">README</a>; coding agents should read <a href="https://github.com/tomekhotdog/Moses/blob/main/AGENTS.md">AGENTS.md</a>.</p>
+      <p data-self="footer"></p>
+    </footer>
+  </main>
+</div>
+
+<script>
+  /* The walkthrough's Tablet scores, from its saved Verdicts (2026-12-12). */
+  window.EXAMPLE = [["Complexity", 28.2, 34.8], ["Duplication", 91.7, 95.3], ["ErrorHandling", 93.0, 93.1], ["ModuleDesign", 85.9, 85.8], ["Clarity", 86.5, 87.5], ["Hygiene", 70.3, 70.2], ["Tests", 89.0, 89.0]];
+</script>
+<script src="app.js" defer></script>
+</body>
+</html>

@@ -11,6 +11,9 @@ No LLM, no network, no configuration required: the same code always gets the
 same Verdict. Use it to audit an unfamiliar codebase, to gate a pull request
 on "no new design problems", or to give a coding agent an impartial judge.
 
+For a visual tour of how it works, see the explainer site:
+<https://tomekhotdog.github.io/Moses/>.
+
 ## What it judges
 
 34 **Commandments** distilled from Ousterhout (*A Philosophy of Software

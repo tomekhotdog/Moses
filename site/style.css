@@ -1,0 +1,400 @@
+/* Moses explainer. Stone, ink, and the seven Tablet colours taken from the
+   code bars in the sky of the Moses illustration. */
+
+:root {
+  --stone-0: #eeedf3;
+  --stone-1: #e2e0ea;
+  --stone-2: #d3d0df;
+  --stone-3: #8e89a6;
+  --ink: #2a2540;
+  --ink-2: #57516d;
+  --code-bg: #2a2540;
+  --code-ink: #ece9f7;
+  --code-dim: #a9a3c4;
+
+  /* Tablet identity (validated as a categorical palette, in this order) */
+  --t-complexity: #3e7fc1;
+  --t-duplication: #d0604f;
+  --t-errorhandling: #0e9384;
+  --t-moduledesign: #7a5bc4;
+  --t-clarity: #b8871a;
+  --t-hygiene: #b9568e;
+  --t-tests: #4e9a55;
+
+  --display: "Alegreya", Georgia, serif;
+  --body: "Alegreya Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --measure: 40rem;
+  --wide: 62rem;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+  margin: 0;
+  background: var(--stone-0);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--t-complexity); outline-offset: 3px; border-radius: 3px; }
+
+code, pre, kbd { font-family: var(--mono); font-size: 0.86em; }
+:not(pre) > code { background: var(--stone-1); padding: 0.08em 0.32em; border-radius: 4px; }
+
+/* ---------- Page frame: a sticky contents column beside the reading column */
+
+.frame {
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: 0 1.5rem 6rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 70rem) {
+  .frame { grid-template-columns: 12rem minmax(0, 1fr); column-gap: 3.5rem; }
+}
+
+.contents { display: none; }
+@media (min-width: 70rem) {
+  .contents {
+    display: block;
+    position: sticky;
+    top: 2rem;
+    align-self: start;
+    margin-top: 3rem;
+    font-size: 0.98rem;
+  }
+  .contents ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--stone-2); }
+  .contents li a {
+    display: block;
+    padding: 0.28rem 0 0.28rem 0.9rem;
+    margin-left: -2px;
+    border-left: 2px solid transparent;
+    text-decoration: none;
+    color: var(--ink-2);
+  }
+  .contents li a:hover { color: var(--ink); }
+  .contents li a[aria-current="true"] { color: var(--ink); border-left-color: var(--ink); font-weight: 700; }
+  .contents .repo-link { display: inline-block; margin-top: 1.25rem; color: var(--ink-2); }
+}
+
+main { min-width: 0; }
+
+/* ---------- Hero */
+
+.hero { padding-top: 2rem; }
+.hero figure { margin: 0; }
+.hero img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 1px 0 var(--stone-3);
+}
+.hero figcaption { font-size: 0.9rem; color: var(--ink-2); margin-top: 0.5rem; }
+
+.hero-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  margin-top: 2.5rem;
+  align-items: start;
+}
+@media (min-width: 56rem) { .hero-text { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } }
+
+h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(4rem, 11vw, 7.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  margin: 0 0 1.25rem;
+  /* carved into the stone */
+  color: var(--ink);
+  text-shadow: 0 2px 0 #ffffff;
+}
+.lead { font-size: 1.4rem; line-height: 1.45; margin: 0 0 1rem; max-width: 34rem; }
+.hero-text p { max-width: 34rem; }
+
+/* ---------- Terminal-style Verdict */
+
+.terminal {
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem 1.2rem;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.terminal .prompt { color: var(--code-dim); }
+.terminal .verdict-score { font-size: 1.3rem; font-weight: 600; }
+.terminal table { border-collapse: collapse; margin-top: 0.5rem; width: 100%; }
+.terminal td { padding: 0.05rem 0.9rem 0.05rem 0; white-space: nowrap; }
+.terminal td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.terminal .swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin-right: 0.5rem; vertical-align: -0.05rem; }
+.terminal .note { color: var(--code-dim); margin-top: 0.6rem; white-space: normal; }
+
+pre.code {
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-radius: 10px;
+  padding: 0.9rem 1.1rem;
+  overflow-x: auto;
+  line-height: 1.55;
+  margin: 1rem 0 1.25rem;
+  max-width: var(--wide);
+}
+pre.code .c { color: var(--code-dim); }
+
+/* ---------- Sections */
+
+section { margin-top: 6rem; }
+section > * { max-width: var(--measure); }
+section > .wide { max-width: var(--wide); }
+
+h2 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2.2rem, 4.5vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  margin: 0 0 1rem;
+  text-shadow: 0 2px 0 #ffffff;
+}
+h3 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.55rem;
+  line-height: 1.2;
+  margin: 2.5rem 0 0.5rem;
+}
+p { margin: 0 0 1rem; }
+.aside { color: var(--ink-2); font-size: 1.02rem; }
+
+/* ---------- What it is / is not */
+
+.claims { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem 2.5rem; margin-top: 1.75rem; }
+@media (min-width: 48rem) { .claims { grid-template-columns: 1fr 1fr; } }
+.claims div { border-top: 2px solid var(--ink); padding-top: 0.6rem; }
+.claims h3 { margin: 0 0 0.3rem; font-size: 1.25rem; }
+.claims p { margin: 0; font-size: 1.05rem; }
+
+/* ---------- Pipeline: a real sequence, so it is numbered */
+
+.pipeline { list-style: none; counter-reset: step; padding: 0; margin: 2rem 0 0; }
+.pipeline li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  column-gap: 1rem;
+  padding: 1rem 0 1.1rem;
+  border-top: 1px solid var(--stone-2);
+}
+@media (min-width: 52rem) {
+  .pipeline li { grid-template-columns: 2.75rem minmax(0, 1fr) 15rem; }
+}
+.pipeline li::before {
+  content: counter(step);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--stone-3);
+}
+.pipeline h3 { margin: 0 0 0.25rem; font-size: 1.3rem; }
+.pipeline p { margin: 0; font-size: 1.05rem; }
+.pipeline .example {
+  grid-column: 2;
+  margin-top: 0.6rem;
+  font-size: 0.98rem;
+  color: var(--ink-2);
+  border-left: 3px solid var(--t-clarity);
+  padding-left: 0.75rem;
+}
+@media (min-width: 52rem) { .pipeline .example { grid-column: 3; margin-top: 0; } }
+.pipeline .example strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Grade scale */
+.grades { margin-top: 1.5rem; max-width: var(--wide); }
+.grade-band { position: relative; display: grid; grid-template-columns: 20fr 15fr 15fr 15fr 15fr 20fr; height: 2.4rem; border-radius: 8px; overflow: hidden; }
+.grade-band span { display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 1.2rem; color: var(--ink); border-right: 2px solid var(--stone-0); }
+.grade-band span:last-child { border-right: 0; }
+.grade-band span:nth-child(1) { background: #d9d6e3; }
+.grade-band span:nth-child(2) { background: #cfcbdc; }
+.grade-band span:nth-child(3) { background: #c4bfd5; }
+.grade-band span:nth-child(4) { background: #b8b2cd; }
+.grade-band span:nth-child(5) { background: #aca5c5; }
+.grade-band span:nth-child(6) { background: #9f97bc; }
+.grade-axis { position: relative; height: 2.6rem; font-size: 0.85rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.grade-axis i { position: absolute; top: 0.2rem; transform: translateX(-50%); font-style: normal; }
+.grade-marker { position: absolute; top: -0.45rem; bottom: -0.45rem; width: 3px; background: var(--ink); border-radius: 2px; transform: translateX(-50%); }
+.grade-marker b { position: absolute; top: -1.6rem; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 0.9rem; }
+
+/* ---------- Tablets: the one bold moment */
+
+.tablets {
+  display: grid;
+  gap: 2.25rem 1.5rem;
+  margin-top: 2.5rem;
+  max-width: var(--wide);
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+}
+.tablet {
+  background: var(--stone-2);
+  border-radius: 48% 48% 12px 12px / 3.4rem 3.4rem 12px 12px;
+  padding: 2.6rem 1.4rem 1.4rem;
+  box-shadow: inset 0 -5px 0 var(--stone-3), inset 0 2px 0 #f4f3f8;
+  position: relative;
+}
+.tablet::before {
+  /* the code bar this Tablet takes its colour from */
+  content: "";
+  display: block;
+  width: 3.2rem;
+  height: 0.55rem;
+  border-radius: 99px;
+  background: var(--tablet);
+  margin: 0 auto 0.9rem;
+}
+.tablet h3 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.6rem;
+  text-shadow: 0 1px 0 #f4f3f8, 0 -1px 0 rgba(42, 37, 64, 0.25);
+}
+.tablet .thou {
+  text-align: center;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 1.08rem;
+  margin: 0.25rem 0 0.9rem;
+  color: var(--ink-2);
+}
+.tablet p { font-size: 1rem; margin-bottom: 0.8rem; }
+.tablet ul { list-style: none; padding: 0; margin: 0; font-size: 0.97rem; border-top: 1px solid var(--stone-3); }
+.tablet li { display: grid; grid-template-columns: 2.4rem 1fr; padding: 0.3rem 0; border-bottom: 1px solid rgba(142, 137, 166, 0.45); }
+.tablet li b { font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 700; }
+.tablet li.off { color: var(--ink-2); }
+.tablet li code { white-space: nowrap; }
+.tablet .unit { font-size: 0.9rem; color: var(--ink-2); margin: 0.8rem 0 0; }
+
+/* ---------- Charts */
+
+.chart { max-width: var(--wide); margin-top: 1.5rem; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-family: var(--body); fill: var(--ink); }
+.chart .axis-label { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .row-label { font-size: 15px; font-weight: 700; }
+.chart .row-value { font-size: 14px; font-variant-numeric: tabular-nums; }
+.chart .baseline { stroke: var(--stone-3); stroke-width: 1; }
+.chart .grid { stroke: var(--stone-2); stroke-width: 1; }
+.chart .repo { fill: var(--stone-3); stroke: var(--stone-0); stroke-width: 2; }
+.chart .repo.hot { fill: var(--ink-2); }
+.chart .self { fill: var(--ink); stroke: var(--stone-0); stroke-width: 2; }
+.chart .before { fill: var(--stone-0); stroke: var(--stone-3); stroke-width: 2; }
+.chart .after { fill: var(--ink); stroke: var(--stone-0); stroke-width: 2; }
+.chart .link { stroke: var(--ink-2); stroke-width: 2; }
+.chart .hit { fill: transparent; cursor: default; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; font-size: 0.95rem; color: var(--ink-2); margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.legend svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 0.4rem; }
+
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--code-ink);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 10px));
+  opacity: 0;
+}
+.tooltip.on { opacity: 1; }
+.tooltip b { font-weight: 700; }
+
+.chart-status { color: var(--ink-2); font-size: 1rem; padding: 1rem 0; }
+
+details { margin-top: 1rem; max-width: var(--wide); }
+summary { cursor: pointer; color: var(--ink-2); font-size: 1rem; }
+table.data { border-collapse: collapse; margin-top: 0.75rem; font-size: 0.98rem; font-variant-numeric: tabular-nums; }
+table.data th, table.data td { text-align: left; padding: 0.35rem 1.2rem 0.35rem 0; border-bottom: 1px solid var(--stone-2); }
+table.data th { font-weight: 700; }
+table.data td.num, table.data th.num { text-align: right; }
+
+/* ---------- Evidence */
+
+.checks { list-style: none; padding: 0; margin: 1.5rem 0 0; max-width: var(--wide); display: grid; gap: 0; }
+.checks li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; padding: 0.8rem 0; border-top: 1px solid var(--stone-2); }
+@media (max-width: 40rem) { .checks li { grid-template-columns: 1fr; gap: 0.2rem; } }
+.checks .result { font-family: var(--display); font-weight: 800; font-size: 1.35rem; line-height: 1.2; }
+.checks h3 { margin: 0 0 0.2rem; font-size: 1.15rem; }
+.checks p { margin: 0; font-size: 1.02rem; }
+
+/* ---------- Usage */
+
+.uses { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 2.5rem; max-width: var(--wide); }
+@media (min-width: 60rem) { .uses { grid-template-columns: 1fr 1fr; } }
+.uses > div { min-width: 0; }
+.uses h3 { margin-top: 2rem; }
+.uses p { font-size: 1.05rem; }
+
+table.exits { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.98rem; margin: 0.75rem 0 1rem; max-width: var(--wide); }
+table.exits th, table.exits td { text-align: left; vertical-align: top; padding: 0.45rem 1rem 0.45rem 0; border-bottom: 1px solid var(--stone-2); }
+table.exits th:first-child, table.exits td:first-child { white-space: nowrap; }
+
+/* ---------- Worked example */
+
+.iterations { list-style: none; counter-reset: it; padding: 0; margin: 2rem 0 0; max-width: var(--wide); display: grid; gap: 1.5rem; }
+@media (min-width: 56rem) { .iterations { grid-template-columns: 1fr 1fr; } }
+.iterations li { counter-increment: it; background: var(--stone-1); border-radius: 12px; padding: 1.2rem 1.3rem 1.1rem; }
+.iterations h3 { margin: 0 0 0.4rem; font-size: 1.3rem; }
+.iterations h3::before { content: "Iteration " counter(it) ": "; color: var(--ink-2); }
+.iterations p { font-size: 1.02rem; margin-bottom: 0.6rem; }
+.iterations .moved { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.lessons { padding-left: 1.2rem; }
+.lessons li { margin-bottom: 0.6rem; }
+
+/* ---------- Repository map */
+
+.tree { max-width: var(--wide); margin-top: 1.5rem; }
+.tree dl { margin: 0; display: grid; grid-template-columns: 1fr; }
+@media (min-width: 48rem) { .tree dl { grid-template-columns: 17rem minmax(0, 1fr); } }
+.tree dt { font-family: var(--mono); font-size: 0.92rem; padding: 0.55rem 0 0; }
+.tree dd { margin: 0; padding: 0.5rem 0 0.55rem; border-bottom: 1px solid var(--stone-2); font-size: 1.02rem; }
+@media (min-width: 48rem) { .tree dt { border-bottom: 1px solid var(--stone-2); padding-bottom: 0.55rem; } }
+.tree dt.group { font-family: var(--display); font-weight: 800; font-size: 1.2rem; padding-top: 1.5rem; border-bottom: 2px solid var(--ink); }
+.tree dd.group { padding-top: 1.5rem; border-bottom: 2px solid var(--ink); color: var(--ink-2); }
+
+/* ---------- Glossary */
+
+.glossary { display: grid; grid-template-columns: 1fr; gap: 0; max-width: var(--wide); margin-top: 1.5rem; }
+@media (min-width: 48rem) { .glossary { grid-template-columns: 11rem minmax(0, 1fr); } }
+.glossary dt { font-family: var(--display); font-weight: 700; font-size: 1.15rem; padding: 0.6rem 0 0; }
+.glossary dd { margin: 0; padding: 0.15rem 0 0.6rem; border-bottom: 1px solid var(--stone-2); font-size: 1.02rem; }
+@media (min-width: 48rem) {
+  .glossary dt { border-bottom: 1px solid var(--stone-2); padding-bottom: 0.6rem; }
+  .glossary dd { padding-top: 0.6rem; }
+}
+
+footer { margin-top: 6rem; padding-top: 1.5rem; border-top: 2px solid var(--ink); font-size: 1rem; color: var(--ink-2); max-width: var(--wide); }
+
+@media (forced-colors: active) {
+  .tablet::before { forced-color-adjust: none; }
+  .chart .repo, .chart .self, .chart .after { forced-color-adjust: auto; }
+}

@@ -1,0 +1,57 @@
+# Publishes site/ to GitHub Pages, with the data its charts read:
+#   data/self.json     Moses's Verdict on its own source, judged here
+#   data/metrics.json  the Benchmark projects' shares
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "src/**"
+      - "evals/benchmark/metrics.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Judge Moses on itself
+        run: |
+          mkdir -p _site/data
+          uv run --frozen --python 3.12 moses judge src/moses --json _site/data/self.json --quiet
+
+      - name: Assemble the site
+        run: |
+          cp -R site/. _site/
+          cp evals/benchmark/metrics.json _site/data/metrics.json
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
