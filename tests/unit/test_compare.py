@@ -253,9 +253,14 @@ def test_the_delta_renders_what_moved(tmp_path):
 # --- what a gate fails -----------------------------------------------------------
 
 
-def _with_tablet_score(saved: dict, name: str, change: float) -> dict:
+def _with_tablet_score(saved: dict, name: str, change: float, flagged: float = 0) -> dict:
+    """``saved`` with the Tablet ``name``'s score moved by ``change`` and its
+    flagged amount by ``flagged``."""
     moved = json.loads(json.dumps(saved))
-    next(t for t in moved["tablets"] if t["name"] == name)["score"] += change
+    tablet = next(t for t in moved["tablets"] if t["name"] == name)
+    tablet["score"] += change
+    if flagged:
+        tablet["population"]["flagged"] += flagged
     return moved
 
 
@@ -264,13 +269,88 @@ def test_a_change_regressed_when_a_violation_is_new_or_a_tablet_is_worse(tmp_pat
     clean = _saved(_judge(tmp_path, PRICE))
     assert not compare(clean, clean).regressed
     assert compare(clean, _saved(_judge(tmp_path, PRICE + SWALLOWED))).regressed
-    assert compare(clean, _with_tablet_score(clean, "Clarity", -0.01)).regressed
-    assert not compare(clean, _with_tablet_score(clean, "Clarity", +0.01)).regressed
+    assert compare(clean, _with_tablet_score(clean, "Clarity", -0.01, flagged=+1)).regressed
+    assert not compare(clean, _with_tablet_score(clean, "Clarity", +0.01, flagged=+1)).regressed
 
 
 def test_float_noise_does_not_make_a_tablet_worse(tmp_path):
     # Scores are read at two decimals, as a saved Verdict holds them: the same
     # code judged twice must never fail a build on the last bits of a float.
     clean = _saved(_judge(tmp_path, PRICE))
-    noisy = compare(clean, _with_tablet_score(clean, "Clarity", -0.004))
+    noisy = compare(clean, _with_tablet_score(clean, "Clarity", -0.004, flagged=+1))
     assert noisy.worse_tablets == [] and not noisy.regressed
+
+
+CLEAN_CONSTANTS = "\n\n" + "".join(f"X{i} = 'x'\n" for i in range(20))
+
+
+def test_deleting_clean_code_is_not_a_regression(tmp_path):
+    # Deleting clean statements shrinks the population: the same flagged code
+    # becomes a larger share and the score falls, though nothing got worse. A
+    # gate that failed this would fail every refactor that removes dead code.
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "b.py").write_text(CLEAN_CONSTANTS, encoding="utf-8")
+    before = _judge(tmp_path, PRICE + SWALLOWED)
+    (tmp_path / "pkg" / "b.py").unlink()
+    after = _judge(tmp_path, PRICE + SWALLOWED)
+    delta = compare(before, after)
+    error_handling = _tablet(delta, "ErrorHandling")
+    assert error_handling.score.change < 0
+    assert error_handling.flagged.change == 0 and error_handling.population.change < 0
+    assert delta.new == [] and delta.worse_tablets == []
+    assert not delta.regressed
+
+
+def test_a_tablet_whose_score_fell_and_flags_more_is_worse(tmp_path):
+    # The score alone no longer decides; a fall that comes with more flagged
+    # code is still a regression, with or without a new Violation.
+    clean = _saved(_judge(tmp_path, PRICE))
+    worse = compare(clean, _with_tablet_score(clean, "Clarity", -0.5, flagged=+2))
+    assert worse.new == [] and worse.worse_tablets == ["Clarity"] and worse.regressed
+    shrunk = compare(clean, _with_tablet_score(clean, "Clarity", -0.5, flagged=-1))
+    assert shrunk.worse_tablets == [] and not shrunk.regressed
+
+
+TANGLED = """\
+def tangle(a, b, c, d):
+    total = 0
+    for i in range(a):
+        if i % 7 == 3:
+            for j in range(b):
+                if j > 42 and c:
+                    while d > 17:
+                        d -= 3
+                        if d == 99:
+                            total += 1234
+                        elif d == 77:
+                            total -= 5678
+                        else:
+                            total += 31
+    return total
+"""
+
+
+def test_an_already_flagged_function_that_grows_is_worse(tmp_path):
+    # No new Violation: the tangled function was flagged before and is
+    # flagged after. But it grew, so it holds more of the Complexity mass:
+    # the Tablet flags more and its score fell. That is a regression.
+    before = _judge(tmp_path, PRICE + "\n\n" + TANGLED)
+    grown = TANGLED.replace("    total = 0\n", "    total = 0\n" + "    total += a\n" * 6)
+    after = _judge(tmp_path, PRICE + "\n\n" + grown)
+    delta = compare(before, after)
+    complexity = _tablet(delta, "Complexity")
+    assert any(v.symbol == "tangle" for v in delta.persisting if v.commandment in (11, 12, 13, 14, 31))
+    assert delta.new == []
+    assert complexity.flagged.change > 0 and complexity.score.change < 0
+    assert "Complexity" in delta.worse_tablets and delta.regressed
+
+
+def test_a_tablet_without_a_flagged_amount_is_judged_by_its_score(tmp_path):
+    # A saved Verdict that does not say what a Tablet flags cannot tell
+    # dilution from regression: the score alone decides, as it always did.
+    clean = _saved(_judge(tmp_path, PRICE))
+    blind = json.loads(json.dumps(clean))
+    del next(t for t in blind["tablets"] if t["name"] == "Clarity")["population"]["flagged"]
+    lower = _with_tablet_score(blind, "Clarity", -0.01)
+    assert compare(clean, lower).worse_tablets == ["Clarity"]
+    assert compare(lower, clean).worse_tablets == []

@@ -153,10 +153,19 @@ def _keys(violations: list[dict]) -> list[tuple]:
 
 
 def _worse(delta: dict) -> set[str]:
+    """The Tablets a Delta's JSON shows worse: the score fell and ``flagged``
+    rose, both at two decimals; the score alone when ``flagged`` is missing."""
+
+    def fell(m: dict) -> bool:
+        return m["change"] is not None and round(m["after"], 2) < round(m["before"], 2)
+
+    def rose(m: dict) -> bool:
+        return m["change"] is not None and round(m["after"], 2) > round(m["before"], 2)
+
     return {
         t["name"]
         for t in delta["tablets"]
-        if t["score"]["change"] is not None and round(t["score"]["after"], 2) < round(t["score"]["before"], 2)
+        if fell(t["score"]) and (t["flagged"]["change"] is None or rose(t["flagged"]))
     }
 
 

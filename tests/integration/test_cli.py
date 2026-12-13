@@ -211,25 +211,28 @@ def test_compare_writes_the_delta_as_json(tmp_path):
     assert {t["name"] for t in delta["tablets"]} >= {"ErrorHandling", "Tests"}
 
 
-def _tablet_score(path, name: str, change: float):
+def _tablet_score(path, name: str, change: float, flagged: float):
+    """The saved Verdict at ``path`` with the Tablet ``name``'s score moved by
+    ``change`` and its flagged amount by ``flagged``."""
     data = json.loads(path.read_text())
     tablet = next(t for t in data["tablets"] if t["name"] == name)
     tablet["score"] += change
+    tablet["population"]["flagged"] += flagged
     path.write_text(json.dumps(data))
 
 
 def test_compare_fails_a_worse_tablet_even_without_a_new_violation(tmp_path):
-    # Code added beside a flagged statement can raise a Tablet's share with
-    # no new Violation: the Tablet is worse all the same.
+    # A flagged statement that grows can raise what a Tablet flags with no
+    # new Violation: the Tablet is worse all the same.
     before, after = _two_verdicts(tmp_path, SWALLOWED, SWALLOWED)
-    _tablet_score(after, "Clarity", -0.01)
+    _tablet_score(after, "Clarity", -0.01, flagged=+1)
     assert _compare(before, after).exit_code == 1
 
 
 def test_compare_reads_tablet_scores_at_two_decimals(tmp_path):
     # The same code judged twice must pass however the float arithmetic falls.
     before, after = _two_verdicts(tmp_path, SWALLOWED, SWALLOWED)
-    _tablet_score(after, "Clarity", -0.004)
+    _tablet_score(after, "Clarity", -0.004, flagged=+1)
     assert _compare(before, after).exit_code == 0
 
 

@@ -96,19 +96,26 @@ class Delta:
 
     @property
     def worse_tablets(self) -> list[str]:
-        """The Tablets whose score fell, read at two decimals as a saved
-        Verdict holds them: float noise never makes a Tablet worse. A Tablet
+        """The Tablets whose score fell and whose ``flagged`` grew, both read
+        at two decimals as a saved Verdict holds them: float noise never makes
+        a Tablet worse.
+
+        A score that fell while ``flagged`` stayed or shrank is the population
+        shrinking (clean code deleted), not a regression; a smell added in
+        code that grew enough to dilute it is caught by ``new``. When either
+        side does not say what it flags, the score alone decides. A Tablet
         measured on one side only is not worse; it is a comparability matter."""
         return [
             t.name
             for t in self.tablets
-            if t.score.change is not None and round(t.score.after, 2) < round(t.score.before, 2)
+            if _fell(t.score) and (t.flagged.change is None or _rose(t.flagged))
         ]
 
     @property
     def regressed(self) -> bool:
         """Whether the change made something worse: a Violation is new, or a
-        Tablet's score fell. What ``moses compare`` exits 1 on."""
+        Tablet's score fell while it flags more. What ``moses compare`` exits
+        1 on."""
         return bool(self.new or self.worse_tablets)
 
     def to_dict(self) -> dict:
@@ -240,6 +247,18 @@ def _tablet_movement(name: str, before: TabletResult | None, after: TabletResult
         flagged=Movement(old_population.get("flagged"), new_population.get("flagged")),
         unit=new_population.get("unit") or old_population.get("unit"),
     )
+
+
+def _fell(movement: Movement) -> bool:
+    """Whether the number fell, read at two decimals; never when either side
+    is missing."""
+    return movement.change is not None and round(movement.after, 2) < round(movement.before, 2)
+
+
+def _rose(movement: Movement) -> bool:
+    """Whether the number rose, read at two decimals; never when either side
+    is missing."""
+    return movement.change is not None and round(movement.after, 2) > round(movement.before, 2)
 
 
 def _moved(movement: Movement) -> str:

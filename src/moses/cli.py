@@ -141,8 +141,10 @@ def compare_cmd(before: str, after: str, json_out: str | None, force: bool) -> N
 
     \b
     Exit codes:
-      0  nothing got worse: no new Violation, no Tablet's score lower
-      1  a Violation is new, or a Tablet's score is lower (at two decimals)
+      0  nothing got worse: no new Violation, no Tablet worse
+      1  a Violation is new, or a Tablet is worse: its score is lower and
+         it flags more (both at two decimals; the score alone when a
+         Verdict does not say what the Tablet flags)
       2  a usage error, a file that is not a saved Verdict, or Verdicts not
          comparable (Moses version, Benchmark, configuration, enabled
          Commandments or judged scope differ) without --force
