@@ -28,6 +28,15 @@ fixing one Violation and adding another of its kind elsewhere reads as a
 Move; the kind's count did not grow, and a Tablet that flags more is still
 worse.
 
+The HeldScore is the Score the "after" Verdict gets when each Tablet's
+flagged amount is divided by the "before" Verdict's population, on the shipped
+Benchmark's curve, and averaged as the Score is: clean code deleted or added
+leaves it where it was, so it neither punishes deleting dead code nor rewards
+dilution; only flagged amounts move it. It is not given (``None``) when it
+cannot be trusted: the Verdicts are not comparable, the "before" Verdict was
+scored on another Benchmark, or a Tablet does not say what it divides and
+flags.
+
 Two Verdicts are comparable when the same Moses, against the same Benchmark,
 ran the same Commandments under the same configuration over the same scope;
 ``reasons`` names each difference. A Delta of incomparable Verdicts is still
@@ -43,6 +52,7 @@ from os import PathLike
 from pathlib import Path
 
 from .models import TabletResult, Verdict, Violation
+from .normalisation import Benchmark, load_benchmark, score_from_share
 
 VerdictSource = Verdict | dict | str | PathLike
 
@@ -78,11 +88,13 @@ class TabletMovement:
     population: Movement
     flagged: Movement
     unit: str | None
+    held_score: float | None = None
 
     def to_dict(self) -> dict:
         return {
             "name": self.name,
             "score": self.score.to_dict(),
+            "held_score": self.held_score,
             "strict_score": self.strict_score.to_dict(),
             "flagged_share": self.flagged_share.to_dict(),
             "population": self.population.to_dict() | {"unit": self.unit},
@@ -97,6 +109,7 @@ class Delta:
     comparable: bool
     reasons: list[str]
     score: Movement
+    held_score: Movement
     strict_score: Movement
     tablets: list[TabletMovement]
     new: list[Violation]
@@ -134,6 +147,7 @@ class Delta:
             "comparable": self.comparable,
             "reasons": self.reasons,
             "score": self.score.to_dict(),
+            "held_score": self.held_score.to_dict(),
             "strict_score": self.strict_score.to_dict(),
             "tablets": [t.to_dict() for t in self.tablets],
             "new": [v.to_dict() for v in self.new],
@@ -144,13 +158,15 @@ class Delta:
         }
 
     def render(self) -> str:
-        """A short plain-text account: comparability, the Scores, the Tablets
-        that moved, and the new, fixed, moved and newly suppressed
-        Violations."""
+        """A short plain-text account: comparability, the Scores (the HeldScore
+        among them), the Tablets that moved, and the new, fixed, moved and
+        newly suppressed Violations."""
         lines = []
         if not self.comparable:
             lines.append("NOT COMPARABLE: " + "; ".join(self.reasons))
-        lines.append(f"Score {_moved(self.score)}   strict {_moved(self.strict_score)}")
+        lines.append(
+            f"Score {_moved(self.score)}   held {_moved(self.held_score)}   strict {_moved(self.strict_score)}"
+        )
         for t in self.tablets:
             if t.score.change or t.flagged_share.change or t.population.change:
                 lines.append(
@@ -182,12 +198,15 @@ def compare(before: VerdictSource, after: VerdictSource) -> Delta:
         new=[v for v in counted_after if v.fingerprint not in counted_before],
         fixed=[v for v in old.violations if not v.suppressed and v.fingerprint not in present_after],
     )
+    reasons = _incomparable(old, new)
+    held = _held_scores(old, new) if _held_trusted(old, reasons) else {}
     return Delta(
-        comparable=not (reasons := _incomparable(old, new)),
+        comparable=not reasons,
         reasons=reasons,
         score=Movement(old.score, new.score),
+        held_score=Movement(old.score, _held_mean(held)),
         strict_score=Movement(old.strict_score, new.strict_score),
-        tablets=_tablets(old, new),
+        tablets=_tablets(old, new, held),
         new=appeared,
         fixed=gone,
         moved=moved,
@@ -283,15 +302,54 @@ def _short(value) -> str:
     return repr(value)
 
 
-def _tablets(old: Verdict, new: Verdict) -> list[TabletMovement]:
+def _held_trusted(old: Verdict, reasons: list[str]) -> bool:
+    """Whether a HeldScore of ``old`` means anything: the Verdicts are
+    comparable, and ``old`` was scored on the Benchmark the HeldScore uses."""
+    return not reasons and _meta(old, ("benchmark", "signature")) == load_benchmark().signature
+
+
+def _held_scores(old: Verdict, new: Verdict) -> dict[str, float | None]:
+    """Each Tablet measured in ``new``, by name: its held score, unrounded."""
+    benchmark = load_benchmark()
+    before = {t.name: t for t in old.tablets}
+    return {t.name: _held_score(before.get(t.name), t, benchmark) for t in new.tablets if t.status == "measured"}
+
+
+def _held_score(before: TabletResult | None, after: TabletResult, benchmark: Benchmark) -> float | None:
+    """``after``'s flagged amount over ``before``'s population, scored on the
+    Tablet's Benchmark curve; ``None`` when either side does not say it, in
+    the same unit, or ``before``'s population is empty. Code grown in flagged
+    parts can flag more than ``before`` held: the share is then above 1, and
+    scores as everything flagged."""
+    old = (before and before.population) or {}
+    new = after.population or {}
+    if not old.get("size") or new.get("flagged") is None or old.get("unit") != new.get("unit"):
+        return None
+    return score_from_share(new["flagged"] / old["size"], benchmark.tablet(after.name))
+
+
+def _held_mean(held: dict[str, float | None]) -> float | None:
+    """The HeldScore: the mean of the held scores of the measured Tablets, as
+    the Score is theirs, rounded as a saved Verdict rounds its Score; ``None``
+    when any of them is not given, or none is."""
+    scores = list(held.values())
+    if not scores or None in scores:
+        return None
+    return round(sum(scores) / len(scores), 2)
+
+
+def _tablets(old: Verdict, new: Verdict, held: dict[str, float | None]) -> list[TabletMovement]:
     before = {t.name: t for t in old.tablets}
     after = {t.name: t for t in new.tablets}
     names = [t.name for t in old.tablets] + [t.name for t in new.tablets if t.name not in before]
-    return [_tablet_movement(name, before.get(name), after.get(name)) for name in names]
+    return [_tablet_movement(name, before.get(name), after.get(name), held.get(name)) for name in names]
 
 
-def _tablet_movement(name: str, before: TabletResult | None, after: TabletResult | None) -> TabletMovement:
-    """How the Tablet ``name`` moved; a side without it (disabled) is ``None``."""
+def _tablet_movement(
+    name: str, before: TabletResult | None, after: TabletResult | None, held: float | None
+) -> TabletMovement:
+    """How the Tablet ``name`` moved; a side without it (disabled) is ``None``.
+    ``held`` is its held score, rounded here as a saved Tablet score is."""
     old_population = (before and before.population) or {}
     new_population = (after and after.population) or {}
     return TabletMovement(
@@ -302,6 +360,7 @@ def _tablet_movement(name: str, before: TabletResult | None, after: TabletResult
         population=Movement(old_population.get("size"), new_population.get("size")),
         flagged=Movement(old_population.get("flagged"), new_population.get("flagged")),
         unit=new_population.get("unit") or old_population.get("unit"),
+        held_score=None if held is None else round(held, 2),
     )
 
 

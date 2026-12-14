@@ -386,8 +386,8 @@ def test_the_delta_renders_what_moved(tmp_path):
     assert "NOT COMPARABLE" in text
     payload = compare(before, after).to_dict()
     assert set(payload) == {
-        "comparable", "reasons", "score", "strict_score", "tablets", "new", "fixed", "moved", "persisting",
-        "suppressed",
+        "comparable", "reasons", "score", "held_score", "strict_score", "tablets", "new", "fixed", "moved",
+        "persisting", "suppressed",
     }
     assert payload["new"][0]["fingerprint"]
 
@@ -496,3 +496,132 @@ def test_a_tablet_without_a_flagged_amount_is_judged_by_its_score(tmp_path):
     lower = _with_tablet_score(blind, "Clarity", -0.01)
     assert compare(clean, lower).worse_tablets == ["Clarity"]
     assert compare(lower, clean).worse_tablets == []
+
+
+# --- the HeldScore: the Score that only flagged amounts move -----------------
+
+
+FIXED_LOAD = """\
+
+
+def load(path):
+    return open(path).read()
+"""
+
+
+def _tested(root, *modules: str) -> None:
+    """An asserting test that imports ``pkg``'s ``modules``: what it imports
+    no Tablet flags as untested, so clean code there is clean everywhere."""
+    (root / "tests").mkdir(parents=True, exist_ok=True)
+    names = ", ".join(modules)
+    (root / "tests" / "test_pkg.py").write_text(
+        f"from pkg import {names}\n\n\ndef test_imports():\n    assert {names.replace(', ', ' and ')}\n",
+        encoding="utf-8",
+    )
+
+
+def _with_clean_module(root) -> None:
+    (root / "pkg").mkdir(parents=True, exist_ok=True)
+    (root / "pkg" / "b.py").write_text(CLEAN_CONSTANTS, encoding="utf-8")
+    _tested(root, "a", "b")
+
+
+def _without_clean_module(root) -> None:
+    (root / "pkg" / "b.py").unlink()
+    _tested(root, "a")
+
+
+def test_deleting_clean_code_holds_the_held_score(tmp_path):
+    # Deleting dead code shrinks the population and the Score falls, though
+    # nothing got worse. The HeldScore divides by the population as it was:
+    # it stays where it was, so a gate on it never punishes the deletion.
+    _with_clean_module(tmp_path)
+    before = _judge(tmp_path, PRICE + SWALLOWED)
+    _without_clean_module(tmp_path)
+    delta = compare(before, _judge(tmp_path, PRICE + SWALLOWED))
+    assert delta.new == delta.fixed == []
+    assert delta.score.change < 0
+    assert delta.held_score.before == delta.score.before
+    assert delta.held_score.after == delta.score.before
+
+
+def test_fixing_a_smell_while_deleting_clean_code_raises_the_held_score(tmp_path):
+    # The fix is real, the deletion is not a loss: the HeldScore moves only on
+    # the flagged amount the fix took away, whatever the Score did.
+    _with_clean_module(tmp_path)
+    before = _judge(tmp_path, PRICE + SWALLOWED)
+    _without_clean_module(tmp_path)
+    delta = compare(before, _judge(tmp_path, PRICE + FIXED_LOAD))
+    assert _keys(delta.fixed) == [(18, "empty_handler", "load")]
+    assert delta.held_score.after > delta.score.before
+    error_handling = _tablet(delta, "ErrorHandling")
+    assert error_handling.held_score > error_handling.score.before
+
+
+def test_adding_clean_code_does_not_raise_the_held_score(tmp_path):
+    # Dilution: clean statements added beside the same smells raise the Score
+    # while fixing nothing. The HeldScore does not move, so adding code cannot
+    # game it.
+    _tested(tmp_path, "a")
+    before = _judge(tmp_path, PRICE + SWALLOWED)
+    _with_clean_module(tmp_path)
+    delta = compare(before, _judge(tmp_path, PRICE + SWALLOWED))
+    assert delta.new == delta.fixed == []
+    assert delta.score.change > 0
+    assert delta.held_score.after == delta.score.before
+
+
+def test_untested_code_added_beyond_the_old_population_is_everything_flagged(tmp_path):
+    # Code grown in flagged parts can flag more than the old population held:
+    # a held share above 1 scores as everything flagged (0), never below.
+    _tested(tmp_path, "a")
+    before = _judge(tmp_path, PRICE)
+    (tmp_path / "pkg" / "b.py").write_text(CLEAN_CONSTANTS, encoding="utf-8")
+    delta = compare(before, _judge(tmp_path, PRICE))
+    tests = _tablet(delta, "Tests")
+    assert tests.flagged.after > tests.population.before
+    assert tests.held_score == 0.0
+    assert delta.held_score.after < delta.held_score.before
+
+
+def test_a_held_score_against_another_benchmark_is_not_given(tmp_path):
+    # The HeldScore re-scores the before Verdict's population on the shipped
+    # Benchmark's curve: against a Verdict scored on another Benchmark it
+    # would compare two different curves, so it is withheld, not guessed.
+    before = _saved(_judge(tmp_path, PRICE))
+    before["meta"]["benchmark"]["signature"] = "0" * 64
+    delta = compare(before, before)
+    assert delta.comparable
+    assert delta.held_score.before == before["score"]
+    assert delta.held_score.after is None
+    assert all(t.held_score is None for t in delta.tablets)
+
+
+def test_incomparable_verdicts_have_no_held_score(tmp_path):
+    before = _judge(tmp_path, PRICE)
+    delta = compare(before, _judge(tmp_path, PRICE, Config(disabled={25})))
+    assert not delta.comparable and delta.held_score.after is None
+
+
+def test_a_tablet_that_does_not_say_what_it_flags_has_no_held_score(tmp_path):
+    # Without the flagged amount there is nothing to hold the population
+    # against: the Tablet, and so the mean over the Tablets, is not given.
+    clean = _saved(_judge(tmp_path, PRICE))
+    blind = json.loads(json.dumps(clean))
+    del next(t for t in blind["tablets"] if t["name"] == "Clarity")["population"]["flagged"]
+    delta = compare(clean, blind)
+    assert _tablet(delta, "Clarity").held_score is None
+    assert delta.held_score.after is None
+    assert _tablet(delta, "ErrorHandling").held_score is not None
+
+
+def test_the_held_score_is_saved_and_shown(tmp_path):
+    before = _judge(tmp_path, PRICE + SWALLOWED)
+    delta = compare(before, _judge(tmp_path, PRICE + FIXED_LOAD))
+    payload = delta.to_dict()
+    assert payload["held_score"] == delta.held_score.to_dict()
+    assert [t["held_score"] for t in payload["tablets"]] == [t.held_score for t in delta.tablets]
+    first = delta.render().splitlines()[0]
+    assert first.startswith(f"Score {before.to_dict()['score']:g} -> ")
+    assert f"   held {delta.held_score.before:g} -> {delta.held_score.after:g}" in first
+    assert "   strict " in first

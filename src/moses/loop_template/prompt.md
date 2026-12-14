@@ -40,11 +40,18 @@ behaviour.
 3. **Plan the minimal change.** Decide the smallest edit that removes real
    violations of that Commandment. Write the plan down in one or two sentences.
 4. **Make the edit.** Apply the refactor to the target file(s) only.
-5. **Verify locally.** Run the project's test suite if present. Then re-judge:
-   `moses judge <target-path> --json <state-dir>/after.json`. Confirm the Score
-   went **up** and the targeted Commandment's violation count went **down**.
-6. **If it regressed, revert.** If the Score dropped or violations rose, undo the
-   change (`git checkout -- .`) and pick a different target. Never commit a
+5. **Verify locally.** Run the project's test suite if present. Then re-judge
+   and compare against the verdict you started from:
+   `moses judge <target-path> --json <state-dir>/after.json`, then
+   `moses compare <state-dir>/verdict.json <state-dir>/after.json`. Keep the
+   change only when compare **exits 0**, the **held** Score on its first line
+   (`held a -> b`) went **up**, and the targeted Commandment's violation count
+   went **down**. The held Score counts what is flagged against the code as it
+   was: deleting dead code does not lower it and adding code does not raise
+   it, so it rises only when you fix something.
+6. **If it regressed, revert.** If compare exits 1 (a new Violation, or a Tablet
+   that flags more), or the held Score did not rise, undo the change
+   (`git checkout -- .`) and pick a different target. Never commit a
    regression.
 7. **Commit.** Stage your edits and commit with the required message format. The
    harness records the before/after Score and violation delta into
