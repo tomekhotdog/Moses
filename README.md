@@ -132,10 +132,23 @@ moses compare before.json after.json  # exit 1 on any new Violation or a worse T
 ```
 
 `compare` matches Violations by a **Fingerprint** that survives code moving
-up and down the file, so it reports only what the change introduced, what
-it fixed, and how each Tablet moved. It refuses to compare Verdicts made
+up and down the file, and pairs a Violation that moved to another function
+or file as a **Move**, so it reports only what the change introduced, what
+it fixed, and how each Tablet moved. Its **held Score** divides the change's
+flagged code by the base's size, so deleting dead code is not punished and
+padding with clean code is not rewarded. It refuses to compare Verdicts made
 with a different Moses version, Benchmark, configuration or scope (`--force`
 overrides). For an absolute floor: `moses judge . --fail-under 60`.
+
+### See the cliffs before you hit them
+
+A few Budgets flag a whole module or class at once: one statement too few
+in a module, and every public function in it is flagged. `headroom` lists
+the modules and classes nearest those cliffs:
+
+```bash
+moses headroom .   # e.g. "#1 shallow_module  pkg/settlement.py  depth 2.80, Budget 2.8  1 statement fewer flags 14"
+```
 
 ### Suppress a finding — visibly
 
@@ -158,7 +171,7 @@ before = moses.judge("path/to/repo")
 # … change the code …
 after = moses.judge("path/to/repo")
 delta = moses.compare(before, after)
-print(delta.render())          # new / fixed / persisting Violations, Tablet movement
+print(delta.render())          # new / fixed / moved / persisting Violations, held Score, Tablet movement
 ```
 
 ### Point an agent at a finding

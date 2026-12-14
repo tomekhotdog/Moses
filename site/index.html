@@ -322,7 +322,7 @@ moses judge . --json verdict.json --html report.html</pre>
         </div>
         <div>
           <h3>Gate a pull request</h3>
-          <p>Judge the base and the change, then compare. It fails when the change adds a Violation or makes a Tablet worse.</p>
+          <p>Judge the base and the change, then compare. It fails when the change adds a Violation or makes a Tablet worse. Moved code is a Move, not new; the held Score ignores deleted or added clean code.</p>
           <pre class="code">moses judge . --json before.json   <span class="c"># on the base</span>
 moses judge . --json after.json    <span class="c"># on the change</span>
 moses compare before.json after.json</pre>
@@ -331,6 +331,11 @@ moses compare before.json after.json</pre>
           <h3>Brief an agent</h3>
           <p>Get a refactoring brief for one Commandment, with its Violations in your code, to hand to a person or an AI coding agent.</p>
           <pre class="code">moses prompt 12 .</pre>
+        </div>
+        <div>
+          <h3>See the cliffs</h3>
+          <p>Some Budgets flag a whole module or class at once. List the ones a single change could tip over, and how many Violations would flip.</p>
+          <pre class="code">moses headroom .</pre>
         </div>
         <div>
           <h3>Let an agent improve the code</h3>
@@ -389,8 +394,8 @@ allowed = [0, 1, -1, 100]       <span class="c"># numbers that are not "magic" h
 
       <h3>What it taught us</h3>
       <ul class="lessons">
-        <li>Given a way to check its work, the agent improved real code, and twice declined a trick that would have raised the Score without improving anything. Both tricks are being pinned by tests so the next agent cannot use them.</li>
-        <li><code>moses compare</code> wrongly failed both good changes. Deleting clean code made the same flagged code a larger share, and moving a Violation into a new function read as a new one. The first is fixed; the second is being fixed.</li>
+        <li>Given a way to check its work, the agent improved real code, and twice declined a trick that would have raised the Score without improving anything. Both tricks are now pinned by tests, so a fix that closes them will show.</li>
+        <li><code>moses compare</code> wrongly failed both good changes. Deleting clean code made the same flagged code a larger share, and moving a Violation into a new function read as a new one. Both are fixed: a Tablet is worse only if it flags more, and a Violation that changes place is a Move.</li>
         <li>Moses is a judge of design, so the acceptance check must also run the tests. An agent should never be the one deciding whether its own change counts.</li>
       </ul>
     </section>
@@ -407,7 +412,8 @@ allowed = [0, 1, -1, 100]       <span class="c"># numbers that are not "magic" h
           <dt>tablets.py</dt><dd>Groups Violations into Tablets and measures each FlaggedShare.</dd>
           <dt>normalisation.py</dt><dd>Turns a share into a 0 to 100 score by ranking it against the Benchmark.</dd>
           <dt>engine.py</dt><dd>Runs the whole judgement and builds the Verdict.</dd>
-          <dt>compare.py</dt><dd>The Delta between two Verdicts: new, fixed and suppressed Violations, and how each Tablet moved.</dd>
+          <dt>compare.py</dt><dd>The Delta between two Verdicts: new, fixed, moved and suppressed Violations, the held Score, and how each Tablet moved.</dd>
+          <dt>headroom.py</dt><dd>How far each module and class is from a Budget cliff, for <code>moses headroom</code>.</dd>
           <dt>config.py, loader.py</dt><dd>Reads <code>[tool.moses]</code> and finds the files to judge.</dd>
           <dt>cli.py, report/</dt><dd>The <code>moses</code> command and its terminal and HTML reports.</dd>
           <dt>loop_*.py</dt><dd>The experimental Loop that lets an agent improve code.</dd>
@@ -457,6 +463,9 @@ python -m evals.benchmark.build --jobs 4    <span class="c"># rebuild the Benchm
         <dt>Strict Score</dt><dd>The Score with suppressed Violations counted, so silencing a finding never looks like fixing it.</dd>
         <dt>Verdict</dt><dd>Everything a judgement produces: Score, Tablets, Violations and how it was made. Saved with <code>--json</code>.</dd>
         <dt>Delta</dt><dd>What changed between two Verdicts, from <code>moses compare</code>.</dd>
+        <dt>Move</dt><dd>A Violation that changed place, not kind: fixed in one function or file and back in another. <code>compare</code> counts it as neither new nor fixed.</dd>
+        <dt>Held Score</dt><dd>The Score of a change measured against the base's size, so only flagged code moves it.</dd>
+        <dt>Headroom</dt><dd>How far a module or class is from a Budget that would flag all of it at once, from <code>moses headroom</code>.</dd>
         <dt>Fingerprint</dt><dd>How a Violation is recognised across two Verdicts even when lines move.</dd>
         <dt>Suppression</dt><dd>A <code># moses: ignore[CNN]</code> comment that silences one Violation.</dd>
         <dt>Loop</dt><dd>The experimental mode where an AI agent improves code and Moses decides what is kept.</dd>

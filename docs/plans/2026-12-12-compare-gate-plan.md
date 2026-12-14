@@ -58,7 +58,7 @@ package B, a separate plan.
 - Docstrings of `worse_tablets`, `regressed`, and the CLI's `compare` help
   ("a Tablet's score is lower") say the new rule.
 
-### Task 2: a Violation that moved is neither new nor fixed
+### Task 2: a Violation that moved is neither new nor fixed ✅
 **Depends on:** Task 1
 
 **Files:** `src/moses/compare.py` (`compare`, `Delta`), `src/moses/cli.py`
@@ -99,7 +99,7 @@ package B, a separate plan.
   help's exit-code text says "a Violation is new: one more of its kind than
   before".
 
-### Task 3: pin the gaming routes the Loop's agents declined, and the swap
+### Task 3: pin the gaming routes the Loop's agents declined, and the swap ✅
 **Depends on:** Task 2
 
 **Files:** `tests/unit/test_adversarial_gaming.py`
@@ -118,7 +118,7 @@ test name):
   elsewhere reads as a Move, and `compare` passes (Task 2's cost). Backstop:
   the kind's count did not grow; a Tablet that flags more is worse.
 
-### Task 4: the Delta reports a HeldScore that only flagged amounts move
+### Task 4: the Delta reports a HeldScore that only flagged amounts move ✅
 **Depends on:** Task 2
 
 **Files:** `src/moses/compare.py`, `src/moses/loop_template/prompt.md`,
@@ -150,8 +150,12 @@ test name):
 - The Loop prompt (`loop_template/prompt.md` steps 5–6) tells the agent to
   run `moses compare` and keep a change only when it exits 0 and the held
   Score rose, instead of "the Score went up".
+- Found in the build, left for plan 5 (the Loop rebuild): the harness
+  (`loop_template/check_invariants.py`) still refuses an iteration whose
+  strict Score fell, so a fix that also deletes clean code can pass the
+  prompt's held-Score rule and be refused by the harness.
 
-### Task 5: `moses headroom` shows how far each unit is from a Budget cliff
+### Task 5: `moses headroom` shows how far each unit is from a Budget cliff ✅
 **Depends on:** none
 
 **Files:** create `src/moses/headroom.py`; `src/moses/cli.py`;
@@ -190,7 +194,7 @@ test name):
   disabled Commandment shows nothing; output sorted by steps; CLI prints
   lines and exits 0.
 
-### Task 6: docs and the site say what is now true
+### Task 6: docs and the site say what is now true ✅
 **Depends on:** Tasks 2–5
 
 **Files:** `docs/spec.md` (Delta, CLI table and exit codes, `headroom`),
@@ -202,6 +206,12 @@ Score; `headroom`), `site/index.html` ("What it taught us", the compare.py
 row, usage).
 
 ## Review
-- [ ] Code review requested
-- [ ] All feedback addressed
-- [ ] Final verification passed
+- [x] Code review requested (2026-12-14: no Critical or Important findings)
+- [x] All feedback addressed: held Score not given when the two Verdicts
+      measured different Tablets; headroom lists uncrossed cliffs first,
+      counts fan-out in modules, says it counts suppressed Violations; the
+      Loop prompt reverts on exit 2 or a missing held Score and treats a
+      0.01 rise as rounding. Left: headroom lets a raising detector end in a
+      traceback where `judge` would report an `error` row (minor).
+- [x] Final verification passed: 1267 passed, validity gate exit 0,
+      `uv lock --check` ok, no signed source changed.

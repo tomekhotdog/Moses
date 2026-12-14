@@ -317,6 +317,42 @@ non-obvious things worth remembering.
   al., arXiv 2611.23817). This takes the Ousterhout side against Clean Code:
   a helper used once is not a simplification. Owner-approved 2026-12-11.
 
+- **[decision] A Tablet is worse only when its score fell and it flags more
+  (2026-12-13).** A share falls when clean code is deleted; reading that as
+  a regression blocked two good Loop iterations on Moses itself. `compare`
+  exits 1 for a Tablet only when its score fell *and* its `flagged` rose
+  (both at two decimals; the score alone when a Verdict lacks `flagged`).
+  A smell added in code that grew enough to dilute it is caught by `new`.
+- **[decision] Moves pair by kind, not by place (2026-12-14).** A pilot on an
+  AI-generated service split a large module: 42 Violations fixed, 14 "new"
+  that were the same Violations re-fingerprinted in their new files; making
+  a helper private failed the same way. After Fingerprint matching, a
+  Violation left fixed pairs with one left new of the same Commandment and
+  reason — same file first, then across files — as a Move; `new` is the net
+  increase per kind. Rejected: hashing the function body (a split changes
+  the body). Accepted cost, pinned in `test_adversarial_gaming.py`: fixing
+  one Violation and adding one of its kind elsewhere reads as a Move; the
+  kind's count did not grow, and a Tablet that flags more is still worse.
+- **[decision] The Delta reports a HeldScore; the Score stays a share
+  (2026-12-14).** The pilot saw fixes that deleted dead code lower the Score
+  (−0.03 to −0.17): shares rise when clean statements go. Dividing the
+  after Verdict's flagged amounts by the before Verdict's populations gives
+  a Score only flagged amounts move — no penalty for deleting clean code, no
+  reward for diluting. The Verdict's own Score is unchanged (it is still
+  the share a codebase has); the HeldScore is a property of a change, so it
+  lives in the Delta, and the Loop's prompt keeps a change on it. Not yet
+  done: `check_invariants.py` still refuses an iteration whose strict Score
+  fell (plan 5, the Loop rebuild).
+- **[decision] Headroom relaxes the Budget instead of instrumenting the
+  detector (2026-12-14).** `moses headroom` runs #1, #2 and #8 with their
+  Budgets relaxed so every unit is reported, and reads each unit's measure
+  from the Violations' `detail`. Changing the detectors to expose their
+  measures would change signed sources and force a Benchmark rebuild for a
+  report; this way the Headroom cannot disagree with what the detector
+  flags, suppressed Violations included as the strict Score includes them
+  (checked: flagged Edges' `at_stake` equals the real Violation count
+  on Moses, the service fixture and `evals/`).
+
 ## Rule implementation
 
 - **[decision] Rule tunables are explicit `RuleConfig`, owned by a master
@@ -437,6 +473,12 @@ non-obvious things worth remembering.
   is running and that `main.lock` equals the last line of
   `.git/logs/refs/heads/main`, then rename `main.lock` to `main`. Keeping the
   repository outside `~/Documents` would avoid both defects.
+- **The repository moved out of iCloud (2026-12-13).** iCloud evicted 263
+  files of the `~/Documents` checkout, `.git/HEAD` and `.git/config` among
+  them (dataless placeholders; `brctl download` did not bring them back),
+  and git stopped working there mid-task. The working copy is now a fresh
+  clone at `~/Projects/Moses`; `~/.venvs/moses`'s editable `.pth` files point
+  at its `src`. The `~/Documents` copy is stale: do not commit from it.
 - **Racing `uv run` invocations during a build can corrupt the venv.** If imports
   start failing in odd ways (e.g. a dependency's submodule goes missing), recreate
   the environment cleanly rather than debugging the corruption.

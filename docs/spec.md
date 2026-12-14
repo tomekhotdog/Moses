@@ -32,17 +32,30 @@ ratchet, an agent hook, the Loop — is built on these two calls. `compare`
 takes Verdicts, saved Verdict dicts or JSON paths; `Verdict.from_dict`
 refuses another `schema_version`.
 
-A **Delta** holds `new`, `fixed` and `persisting` Violations matched by
-Fingerprint (counted Violations only), `suppressed` (newly suppressed —
-suppressing a Violation is never reported as fixing it), the Score, strict
-Score and per-Tablet movement (score, share, population), and `comparable`
-with `reasons`: Moses version, Benchmark signature, enabled Commandments,
-configuration hash, or judged scope differ.
+A **Delta** holds `new`, `fixed`, `moved` and `persisting` Violations
+(counted Violations only), `suppressed` (newly suppressed — suppressing a
+Violation is never reported as fixing it), the Score, the **HeldScore**, the
+strict Score and per-Tablet movement (score, held score, share, population),
+and `comparable` with `reasons`: Moses version, Benchmark signature, enabled
+Commandments, configuration hash, or judged scope differ.
 
 A Fingerprint is the Commandment, reason, file, enclosing symbol and the
 Violation's ordinal among Violations with the same key, so inserting code
-above leaves it unchanged and renaming a function shows its Violations as
-fixed under the old name and new under the new one.
+above leaves it unchanged. A rename, a split or a move to another file
+changes it; so after Fingerprint matching, each Violation left fixed pairs
+with one left new of the same Commandment and reason — first in its own
+file, in line order, then across files — and the pair is a **Move**. `new`
+and `fixed` are the net change per kind. Accepted cost (pinned in
+`tests/unit/test_adversarial_gaming.py`): fixing one Violation and adding
+another of its kind elsewhere reads as a Move.
+
+The **HeldScore** is the Score the "after" Verdict gets when each Tablet's
+flagged amount is divided by the "before" Verdict's population, on the same
+Benchmark curve: deleting or adding clean code leaves it where it was, so it
+neither punishes deleting dead code nor rewards dilution. It is not given
+when the Verdicts are not comparable, the "before" Verdict was scored on
+another Benchmark, the two did not measure the same Tablets, or a Tablet
+does not say what it flags (or its population is empty or in another unit).
 
 ## Pipeline
 
@@ -172,7 +185,7 @@ with suppressed Violations counted.
   records strict shares.
 - **Comparability.** `compare` reports when two Verdicts differ in Moses
   version, Benchmark, enabled Commandments or scope, and reports absolute
-  flagged mass alongside shares.
+  flagged amounts and the HeldScore alongside shares.
 
 ### Status values
 
@@ -322,6 +335,7 @@ moses judge <path> [--config f] [--enable N] [--disable N] [--exclude glob]
                    [--json out.json] [--html out.html] [--deep] [--quiet]
                    [--fail-under N [--strict]]
 moses compare <before.json> <after.json> [--json out.json] [--force]
+moses headroom <path> [--top N] [--all] [--config f]   # distance of each module and class from a Budget cliff
 moses prompt <N> [<path>]              # refactoring brief for Commandment N (+ its Violations)
 moses loop init|run|watch|stop|check|status …
 moses --version
@@ -330,11 +344,20 @@ moses --version
 | Command | 0 | 1 | 2 |
 |---|---|---|---|
 | `judge` | judged, whatever the Grade | the Score (`--strict`: the strict Score), rounded to two decimals, is under `--fail-under` | usage or configuration error; `--strict` without `--fail-under`; nothing measured |
-| `compare` | no new Violation, no Tablet's score lower at two decimals | a new Violation, or a Tablet's score lower | unreadable or invalid Verdict, another `schema_version`, or not comparable without `--force` (the reasons are printed) |
+| `compare` | no new Violation, no Tablet worse | a Violation is new (one more of its kind than before; a Move is not new), or a Tablet is worse: its score fell and it flags more, both at two decimals (the score alone when a Verdict does not say what the Tablet flags) | unreadable or invalid Verdict, another `schema_version`, or not comparable without `--force` (the reasons are printed) |
 
 A Tablet measured on only one side never counts as worse. With `--force`
 the Delta begins `NOT COMPARABLE`; across a disabled rule its Violations
 then read as fixed, which is what the refusal exists to stop.
+
+`headroom` lists **Headroom** for the cliff Budgets, where crossing flips
+many Violations at once: #1 `shallow_module` (module depth, in statements),
+#2 `high_coupling` (class CBO, in imported names), #8 `fan_out` and
+`god_module` (in imported modules). Each line is a unit, the steps of its
+own measure to the Budget, and the Violations that flip when it crosses
+(suppressed ones included, as in the strict Score); units not yet flagged
+come first, each part nearest first. It runs each detector with its Budget relaxed, so it
+changes no detector; it exits 0, or 2 on a configuration error.
 
 ## Evidence: the ValiditySuite
 

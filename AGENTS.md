@@ -121,8 +121,12 @@ moses judge . --json before.json
 moses judge . --json after.json
 moses compare before.json after.json   # exit 1: you added a Violation or made a Tablet worse
 moses prompt 12 .                       # a brief for Commandment 12 and its Violations here
+moses headroom .                        # modules and classes one change away from a Budget cliff
 ```
 
+- Judge a change by `compare`: it exits 0 and its held Score rose. Moving
+  or renaming code is not a regression (its Violations read as Moves), and
+  deleting dead code does not lower the held Score.
 - Improve the code, not the measurement: do not add `# moses: ignore`, edit
   `[tool.moses]`, rename files into test paths or delete tests to raise a
   Score. The strict Score, the Delta and the Loop's invariants are built to
