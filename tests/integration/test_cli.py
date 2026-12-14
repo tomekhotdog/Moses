@@ -367,6 +367,58 @@ def test_prompt_unknown_falls_back():
     assert "Commandment 9" in result.output
 
 
+# --- headroom ---------------------------------------------------------------
+
+# Surface 5, 14 statements: depth 2.8, on #1's Budget. `app` imports three
+# modules, one over the fan-out Budget the project sets.
+ON_THE_EDGE = {
+    "pkg/__init__.py": "",
+    "pkg/settlement.py": "".join(f"X{n} = {n}\n" for n in range(4))
+    + "".join(f"\n\ndef {name}():\n    return 0\n" for name in "abcde"),
+    "pkg/app.py": "from pkg import settlement\nfrom pkg import b\nfrom pkg import c\n",
+    "pkg/b.py": "X = 1\n",
+    "pkg/c.py": "X = 1\n",
+}
+
+
+def _edge_lines(output: str) -> list[str]:
+    return [line for line in output.splitlines() if line.lstrip().startswith("#")]
+
+
+def test_headroom_lists_the_nearest_budget_cliffs_first(tmp_path):
+    # A change that crosses a cliff flips many Violations at once: the
+    # command names the units nearest one before the change is made.
+    root = tmp_path / "p"
+    for relpath, text in ON_THE_EDGE.items():
+        (root / relpath).parent.mkdir(parents=True, exist_ok=True)
+        (root / relpath).write_text(text, encoding="utf-8")
+    (root / "moses.toml").write_text("[rules.C8]\nfanout_budget = 2\n", encoding="utf-8")
+    result = CliRunner().invoke(main, ["headroom", str(root)])
+    assert result.exit_code == 0
+    assert result.output.startswith("Nearest Budget cliffs (#1, #2, #8)")
+    lines = _edge_lines(result.output)
+    assert lines[0].strip() == "#1 shallow_module  pkg/settlement.py  depth 2.80, Budget 2.8  1 statement fewer flags 5"
+    assert "#8 fan_out  pkg/app.py  fan-out 3, Budget 2  1 import fewer clear 3" in [line.strip() for line in lines]
+    top = CliRunner().invoke(main, ["headroom", str(root), "--top", "1"])
+    assert top.exit_code == 0
+    assert [line.strip() for line in _edge_lines(top.output)] == [lines[0].strip()]
+
+
+def test_headroom_of_a_tree_with_no_cliff_says_so(tmp_path):
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "a.py").write_text("X = 1\n", encoding="utf-8")
+    result = CliRunner().invoke(main, ["headroom", str(tmp_path / "p")])
+    assert result.exit_code == 0
+    assert "No unit is judged against a cliff Budget" in result.output
+
+
+def test_headroom_with_a_broken_configuration_exits_2(tmp_path):
+    root = _project(tmp_path / "p", SUPPRESSED, toml="[rules.C8]\nfanout_limit = 3\n")
+    result = CliRunner().invoke(main, ["headroom", str(root)])
+    assert result.exit_code == 2
+    assert "fanout_limit" in result.output and "Traceback" not in result.output
+
+
 def test_build_history_stratum_smoke(tmp_path):
     # The tar/git-archive pipeline is otherwise never exercised in CI.
     import subprocess

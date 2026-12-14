@@ -6,6 +6,7 @@ Commands:
                                 what changed between two saved Verdicts
   moses prompt <N> [path]       print the per-Commandment refactoring brief,
                                 and its Violations in the tree at path
+  moses headroom <path> ...     how far each unit is from a Budget cliff
   moses loop init|run|check|status ...
 
 The exit codes are what a CI gate reads: ``judge`` fails (1) only a Score
@@ -26,6 +27,10 @@ import click
 from . import __version__
 from .config import Config, ConfigError
 from .engine import run as engine_run
+
+# The cliffs `moses headroom` lists unless told --top N or --all.
+HEADROOM_SHOWN = 15
+
 
 @click.group()
 @click.version_option(__version__, "-V", "--version", prog_name="moses")
@@ -180,6 +185,40 @@ def prompt(number: int, path: str | None) -> None:
     from .prompts import prompt_for
 
     click.echo(prompt_for(number, engine_run(path, _discovered(path)) if path else None))
+
+
+@main.command("headroom")
+@click.argument("path", type=click.Path(exists=True))
+@click.option("--top", type=click.IntRange(min=1), default=HEADROOM_SHOWN, show_default=True, metavar="N", help="List the N nearest cliffs.")
+@click.option("--all", "show_all", is_flag=True, help="List every unit judged against a cliff Budget.")
+@click.option(
+    "--config",
+    "config_file",
+    type=click.Path(exists=True, dir_okay=False),
+    help="A pyproject.toml with [tool.moses], or a moses.toml; found upward from PATH when not given.",
+)
+def headroom_cmd(path: str, top: int, show_all: bool, config_file: str | None) -> None:
+    """Show how far each unit of the tree at PATH is from a Budget cliff.
+
+    A cliff Budget is one whose crossing flips many Violations at once: one
+    statement fewer in a module on #1's depth Budget flags every function on
+    its surface. For each module (#1 depth, #8 fan-out and fan-in + fan-out)
+    and class (#2 coupling), headroom gives the steps of its own measure that
+    cross its Budget, and the Violations that then flip: flagged by an
+    unflagged unit, cleared by a flagged one. Nearest cliff first.
+    """
+    from .headroom import headroom
+
+    edges = headroom(path, _discovered(path, config_file))
+    if not edges:
+        click.echo("No unit is judged against a cliff Budget (#1, #2, #8).")
+        return
+    click.echo("Nearest Budget cliffs (#1, #2, #8): steps to cross, and the Violations that flip")
+    shown = edges if show_all else edges[:top]
+    for edge in shown:
+        click.echo(f"  {edge.line()}")
+    if len(shown) < len(edges):
+        click.echo(f"  … {len(edges) - len(shown)} more (--all lists them)")
 
 
 def _discovered(path: str, config_file: str | None = None) -> Config:
