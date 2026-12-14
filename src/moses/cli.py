@@ -205,7 +205,9 @@ def headroom_cmd(path: str, top: int, show_all: bool, config_file: str | None) -
     its surface. For each module (#1 depth, #8 fan-out and fan-in + fan-out)
     and class (#2 coupling), headroom gives the steps of its own measure that
     cross its Budget, and the Violations that then flip: flagged by an
-    unflagged unit, cleared by a flagged one. Nearest cliff first.
+    unflagged unit, cleared by a flagged one. Units not yet flagged come
+    first, nearest cliff first; suppressed Violations count, as in the
+    strict Score.
     """
     from .headroom import headroom
 

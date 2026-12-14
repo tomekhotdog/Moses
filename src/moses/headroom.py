@@ -5,13 +5,15 @@ statement fewer in a module on #1's depth Budget flags every function on its
 surface. The cliffs are #1 ``shallow_module`` (a module's depth; steps in
 statements), #2 ``high_coupling`` (a class's CBO; steps in imported names)
 and #8 ``fan_out`` and ``god_module`` (a module's fan-out, and its fan-in
-plus fan-out; steps in imports).
+plus fan-out; steps in imported modules).
 
 No detector is changed to measure it: each Commandment's own ``detect`` runs
 on the source, as the Tablets run it, under the project's RuleConfig with
 the Budget relaxed so that every unit is reported. A unit draws in that run
 exactly the Violations it draws in a real one when it is over the Budget, so
 their number is what flips, and its measure is read from their ``detail``.
+Suppressed Violations are counted among them, as the strict Score counts
+them.
 """
 
 from __future__ import annotations
@@ -43,8 +45,8 @@ _RELAXED = {
 _READING = {
     "shallow_module": ("depth {:.2f}", "statement", False),
     "high_coupling": ("{} names", "name", True),
-    "fan_out": ("fan-out {}", "import", True),
-    "god_module": ("fan-in + fan-out {}", "import", True),
+    "fan_out": ("fan-out {}", "module", True),
+    "god_module": ("fan-in + fan-out {}", "module", True),
 }
 
 
@@ -66,7 +68,7 @@ class Edge:
     at_stake: int
 
     def line(self) -> str:
-        """One line: ``#8 fan_out  pkg/app.py  fan-out 15, Budget 13  2 imports fewer clear 9``."""
+        """One line: ``#8 fan_out  pkg/app.py  fan-out 15, Budget 13  2 modules fewer clear 9``."""
         reads, unit, grows = _READING[self.reason]
         where = self.file if self.symbol is None else f"{self.file}::{self.symbol}"
         toward = "more" if grows != self.flagged else "fewer"
@@ -76,7 +78,8 @@ class Edge:
 
 
 def headroom(path: str | Path, config: Config | None = None) -> list[Edge]:
-    """The Edges of the tree at ``path``, nearest cliff first: by steps, then
+    """The Edges of the tree at ``path``: the cliffs not yet crossed first,
+    then the units already flagged; each part nearest first, by steps, then
     the most Violations at stake. ``config`` defaults to the one the project
     declares (``Config.discover``); a disabled Commandment has none."""
     config = Config.discover(path) if config is None else config
@@ -87,7 +90,7 @@ def headroom(path: str | Path, config: Config | None = None) -> list[Edge]:
         if config.is_enabled(number)
         for edge in _edges(number, source, config)
     ]
-    return sorted(edges, key=lambda e: (e.steps, -e.at_stake, e.file, e.symbol or "", e.commandment, e.reason))
+    return sorted(edges, key=lambda e: (e.flagged, e.steps, -e.at_stake, e.file, e.symbol or "", e.commandment, e.reason))
 
 
 def _edges(number: int, codebase, config: Config) -> list[Edge]:

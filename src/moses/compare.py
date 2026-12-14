@@ -34,8 +34,8 @@ Benchmark's curve, and averaged as the Score is: clean code deleted or added
 leaves it where it was, so it neither punishes deleting dead code nor rewards
 dilution; only flagged amounts move it. It is not given (``None``) when it
 cannot be trusted: the Verdicts are not comparable, the "before" Verdict was
-scored on another Benchmark, or a Tablet does not say what it divides and
-flags.
+scored on another Benchmark, the two did not measure the same Tablets, or a
+Tablet does not say what it divides and flags, in the same unit.
 
 Two Verdicts are comparable when the same Moses, against the same Benchmark,
 ran the same Commandments under the same configuration over the same scope;
@@ -309,10 +309,18 @@ def _held_trusted(old: Verdict, reasons: list[str]) -> bool:
 
 
 def _held_scores(old: Verdict, new: Verdict) -> dict[str, float | None]:
-    """Each Tablet measured in ``new``, by name: its held score, unrounded."""
+    """Each Tablet measured in ``new``, by name: its held score, unrounded.
+    Empty when the two Verdicts did not measure the same Tablets: the held
+    mean and the before Score would then average different Tablets."""
+    if _measured(old) != _measured(new):
+        return {}
     benchmark = load_benchmark()
     before = {t.name: t for t in old.tablets}
     return {t.name: _held_score(before.get(t.name), t, benchmark) for t in new.tablets if t.status == "measured"}
+
+
+def _measured(verdict: Verdict) -> set[str]:
+    return {t.name for t in verdict.tablets if t.status == "measured"}
 
 
 def _held_score(before: TabletResult | None, after: TabletResult, benchmark: Benchmark) -> float | None:

@@ -95,7 +95,7 @@ def test_a_flagged_fan_out_module_shows_the_imports_to_remove(tmp_path):
     edge = _edge(headroom(root), "fan_out", "pkg/app.py")
     assert (edge.commandment, edge.measure, edge.budget) == (8, 3, 1)
     assert (edge.steps, edge.flagged, edge.at_stake) == (2, True, 3)
-    assert edge.line() == "#8 fan_out  pkg/app.py  fan-out 3, Budget 1  2 imports fewer clear 3"
+    assert edge.line() == "#8 fan_out  pkg/app.py  fan-out 3, Budget 1  2 modules fewer clear 3"
 
 
 def test_the_budget_the_project_configures_is_the_one_measured_against(tmp_path):
@@ -127,9 +127,22 @@ def test_the_nearest_cliff_comes_first(tmp_path):
     root = _fan_out_tree(tmp_path / "p", toml="[rules.C8]\nfanout_budget = 1\n")
     _tree(root, {"pkg/settlement.py": AT_BUDGET})
     edges = headroom(root)
-    assert [edge.steps for edge in edges] == sorted(edge.steps for edge in edges)
+    assert [edge.steps for edge in edges if not edge.flagged] == sorted(
+        edge.steps for edge in edges if not edge.flagged
+    )
     assert len({edge.steps for edge in edges}) > 1
     assert (edges[0].reason, edges[0].file) == ("shallow_module", "pkg/settlement.py")
+
+
+def test_cliffs_not_yet_crossed_come_before_flagged_units(tmp_path):
+    # Headroom is for seeing a cliff before a change crosses it: a unit
+    # already flagged is in the Verdict anyway, and must not crowd the units
+    # one step from flipping out of the default list.
+    root = _fan_out_tree(tmp_path / "p", toml="[rules.C8]\nfanout_budget = 1\n")
+    _tree(root, {"pkg/settlement.py": AT_BUDGET})
+    flags = [edge.flagged for edge in headroom(root)]
+    assert True in flags and False in flags
+    assert flags == sorted(flags)
 
 
 NESTED = """\

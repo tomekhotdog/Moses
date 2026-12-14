@@ -398,7 +398,7 @@ def test_headroom_lists_the_nearest_budget_cliffs_first(tmp_path):
     assert result.output.startswith("Nearest Budget cliffs (#1, #2, #8)")
     lines = _edge_lines(result.output)
     assert lines[0].strip() == "#1 shallow_module  pkg/settlement.py  depth 2.80, Budget 2.8  1 statement fewer flags 5"
-    assert "#8 fan_out  pkg/app.py  fan-out 3, Budget 2  1 import fewer clear 3" in [line.strip() for line in lines]
+    assert "#8 fan_out  pkg/app.py  fan-out 3, Budget 2  1 module fewer clear 3" in [line.strip() for line in lines]
     top = CliRunner().invoke(main, ["headroom", str(root), "--top", "1"])
     assert top.exit_code == 0
     assert [line.strip() for line in _edge_lines(top.output)] == [lines[0].strip()]

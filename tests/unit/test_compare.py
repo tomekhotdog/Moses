@@ -615,6 +615,17 @@ def test_a_tablet_that_does_not_say_what_it_flags_has_no_held_score(tmp_path):
     assert _tablet(delta, "ErrorHandling").held_score is not None
 
 
+def test_a_tablet_measured_on_one_side_only_gives_no_held_score(tmp_path):
+    # The held mean must run over the Tablets the before Score ran over: a
+    # Tablet that stopped being measured would drop out of one mean and not
+    # the other, and the two would no longer be the same kind of number.
+    clean = _saved(_judge(tmp_path, PRICE))
+    emptied = json.loads(json.dumps(clean))
+    tablet = next(t for t in emptied["tablets"] if t["name"] == "Clarity")
+    tablet.update(status="not_measured", score=None, strict_score=None, flagged_share=None, population=None)
+    assert compare(clean, emptied).held_score.after is None
+
+
 def test_the_held_score_is_saved_and_shown(tmp_path):
     before = _judge(tmp_path, PRICE + SWALLOWED)
     delta = compare(before, _judge(tmp_path, PRICE + FIXED_LOAD))

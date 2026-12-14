@@ -48,9 +48,11 @@ behaviour.
    (`held a -> b`) went **up**, and the targeted Commandment's violation count
    went **down**. The held Score counts what is flagged against the code as it
    was: deleting dead code does not lower it and adding code does not raise
-   it, so it rises only when you fix something.
+   it, so it rises only when you fix something. A rise of 0.01 can be
+   rounding: count it only together with the lower violation count.
 6. **If it regressed, revert.** If compare exits 1 (a new Violation, or a Tablet
-   that flags more), or the held Score did not rise, undo the change
+   that flags more) or 2 (the Verdicts are not comparable), or the held Score
+   did not rise or shows `—` (not given), undo the change
    (`git checkout -- .`) and pick a different target. Never commit a
    regression.
 7. **Commit.** Stage your edits and commit with the required message format. The
