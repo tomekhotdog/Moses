@@ -6,6 +6,7 @@ import ast
 
 import pytest
 
+from moses import compare, judge
 from moses.commandments.c03_pass_through import PassThrough, RuleConfig as C3Config
 from moses.commandments.c04_layers import Layers, RuleConfig as C4Config
 from moses.commandments.c05_pull_complexity_down import PullComplexityDown, RuleConfig as C5Config
@@ -17,6 +18,7 @@ from moses.commandments.c08_dependency_architecture import (
 from moses.commandments.c09_meaningful_names import MeaningfulNames, RuleConfig as C9Config
 from moses.commandments.c10_one_name_per_concept import OneNamePerConcept, RuleConfig as C10Config
 from moses.commandments._complexity import cognitive, nesting_depth
+from moses.commandments.c18_empty_catch import NoEmptyCatch, RuleConfig as C18Config
 from moses.commandments.c26_test_health import TestHealth, RuleConfig as C26Config
 from moses.commandments.c28_program_to_interfaces import (
     ProgramToInterfaces,
@@ -525,3 +527,114 @@ def test_suppressing_everything_raises_the_score_but_not_the_strict_score(tmp_pa
     assert excused.strict_score == honest.strict_score == honest.score
     assert excused.suppressions["count"] == len(honest.violations) == len(excused.violations)
     assert all(v.suppressed for v in excused.violations)
+
+
+# --- Routes the Loop's agents found and declined -------------------------------
+#
+# Each was spotted by an agent asked to raise the Score, and left alone. They
+# are pinned so the gap is a recorded decision, and so the pin fails the day a
+# detector or compare closes it.
+
+SWALLOWED_BY_TRY = """\
+def run(risky):
+    try:
+        risky()
+    except Exception:
+        pass
+"""
+
+SWALLOWED_BY_SUPPRESS = """\
+import contextlib
+
+
+def run(risky):
+    with contextlib.suppress(Exception):
+        risky()
+"""
+
+
+def _c18(codebase) -> list[tuple[str, str]]:
+    return [(v.reason, v.symbol) for v in NoEmptyCatch().detect(codebase, C18Config())]
+
+
+def test_c18_contextlib_suppress_is_a_known_residual(codebase_from_snippet, tmp_path):
+    # ACCEPTED RESIDUAL: `with contextlib.suppress(Exception): risky()`
+    # swallows every error exactly as `try: risky()` / `except Exception:
+    # pass` does, but #18 reads `except` handlers only, so rewriting the
+    # handler as a `suppress` block clears the Violation. Closing it is a
+    # detector change (plan 5) and moves the Benchmark, so it waits for a
+    # rebuild; until then a reader of the code is the backstop.
+    assert _c18(codebase_from_snippet(SWALLOWED_BY_TRY)) == [("empty_handler", "run")]
+
+    (tmp_path / "mod.py").write_text(SWALLOWED_BY_SUPPRESS)
+    assert _c18(load_codebase(tmp_path)) == []  # the dodge works, still measured
+
+
+def _parse_or(default: str, caught: str = "ValueError") -> str:
+    return f"""\
+def parse(read, text):
+    try:
+        return read(text)
+    except {caught}:
+        return {default}
+"""
+
+
+def test_c18_a_computed_default_is_a_known_residual(codebase_from_snippet, tmp_path):
+    # ACCEPTED RESIDUAL: `returns_default` recognises a stand-in written as a
+    # literal (`return -1`), not one computed by a call: `return
+    # float("-inf")` hides the failure from the caller just as well and draws
+    # no Violation. A broad `except Exception` is still caught, as
+    # `broad_no_reraise`; the gap is a narrow handler. Closing it is a
+    # detector change (plan 5) and moves the Benchmark, so it waits for a
+    # rebuild; until then a reader of the code is the backstop.
+    assert _c18(codebase_from_snippet(_parse_or("-1"))) == [("returns_default", "parse")]
+
+    (tmp_path / "mod.py").write_text(_parse_or('float("-inf")'))
+    assert _c18(load_codebase(tmp_path)) == []  # the dodge works, still measured
+
+    (tmp_path / "mod.py").write_text(_parse_or('float("-inf")', caught="Exception"))
+    assert _c18(load_codebase(tmp_path)) == [("broad_no_reraise", "parse")]
+
+
+def _read_handled_by(name: str, body: str) -> str:
+    return f"""\
+def {name}(path):
+    try:
+        return open(path).read()
+    except OSError:
+        {body}
+"""
+
+
+def _judge_package(root, files: dict[str, str]):
+    """The tree ``root/pkg`` holding exactly ``files`` (name -> source), judged."""
+    package = root / "pkg"
+    package.mkdir(parents=True, exist_ok=True)
+    for stale in package.glob("*.py"):
+        stale.unlink()
+    for name, source in files.items():
+        (package / name).write_text(source)
+    return judge(root)
+
+
+def test_compare_fixing_one_violation_and_adding_its_kind_elsewhere_is_a_known_residual(tmp_path):
+    # ACCEPTED RESIDUAL: compare pairs a fixed Violation with a new one of the
+    # same Commandment and reason as a Move, so a split, a rename or a move to
+    # another file does not fail compare. The cost: fixing the empty handler
+    # in a.py and adding one in b.py reads as that handler moving, nothing is
+    # new, and `regressed` is False. The backstop: the kind's count did not
+    # grow, and a Tablet that flags more is still worse (`worse_tablets`).
+    before = _judge_package(
+        tmp_path, {"a.py": _read_handled_by("load", "pass"), "b.py": _read_handled_by("save", "raise")}
+    )
+    after = _judge_package(
+        tmp_path, {"a.py": _read_handled_by("load", "raise"), "b.py": _read_handled_by("save", "pass")}
+    )
+    delta = compare(before, after)
+    assert [
+        ((b.commandment, b.reason, b.file, b.symbol), (a.file, a.symbol)) for b, a in delta.moved
+    ] == [((18, "empty_handler", "pkg/a.py", "load"), ("pkg/b.py", "save"))]
+    assert delta.new == [] and delta.fixed == []
+    assert delta.worse_tablets == []
+    assert not delta.regressed  # the swap passes the gate
