@@ -211,6 +211,52 @@ def test_compare_writes_the_delta_as_json(tmp_path):
     assert {t["name"] for t in delta["tablets"]} >= {"ErrorHandling", "Tests"}
 
 
+# One function's two empty handlers become one, in a helper it calls twice.
+STOP_TWICE = """\
+import os
+import signal
+
+
+def loop_stop(pid: int) -> None:
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except OSError:
+        pass
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except OSError:
+        pass
+"""
+
+STOP_THROUGH_A_HELPER = """\
+import os
+import signal
+
+
+def _signal_group(pid: int, sig: int) -> None:
+    try:
+        os.killpg(pid, sig)
+    except OSError:
+        pass
+
+
+def loop_stop(pid: int) -> None:
+    _signal_group(pid, signal.SIGTERM)
+    _signal_group(pid, signal.SIGKILL)
+"""
+
+
+def test_compare_of_a_refactor_that_moves_a_violation_exits_0(tmp_path):
+    # The handler that moved into the helper is not new: a gate that failed
+    # this would fail the refactor that removed the other one.
+    before, after = _two_verdicts(tmp_path, STOP_TWICE, STOP_THROUGH_A_HELPER)
+    result = _compare(before, after)
+    assert result.exit_code == 0, result.output
+    assert "New: 0" in result.output and "Fixed: 1" in result.output
+    assert "Moved: 1" in result.output
+    assert "(loop_stop) -> pkg/a.py:" in result.output and "(_signal_group)" in result.output
+
+
 def _tablet_score(path, name: str, change: float, flagged: float):
     """The saved Verdict at ``path`` with the Tablet ``name``'s score moved by
     ``change`` and its flagged amount by ``flagged``."""

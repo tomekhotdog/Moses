@@ -1,11 +1,13 @@
 """Compare two Verdicts: what a change did, and whether the two Verdicts can
 be compared at all.
 
-Violations are matched by Fingerprint. ``new``, ``fixed`` and
+Violations are matched by Fingerprint. ``new``, ``fixed``, ``moved`` and
 ``persisting`` speak of the Violations the Score counts (unsuppressed):
 
-- ``new``: counted after, and not counted before (absent, or suppressed);
-- ``fixed``: counted before and absent after;
+- ``new``: counted after, not counted before (absent, or suppressed), and
+  not a Move;
+- ``fixed``: counted before, absent after, and not a Move;
+- ``moved``: the Moves, each a (before, after) pair of Violations;
 - ``persisting``: counted on both sides;
 - ``suppressed``: suppressed after and not before. Suppressing a Violation
   is never fixing it: it leaves ``new`` and ``fixed`` alone and moves
@@ -14,10 +16,17 @@ Violations are matched by Fingerprint. ``new``, ``fixed`` and
 A suppressed Violation that stays suppressed, or that goes away, is in no
 list; the strict Score shows it.
 
-A Fingerprint names the Violation's enclosing symbol and its ordinal among
-the Violations of one key (``models.fingerprinted``): code inserted above
-moves nothing, but a renamed function's Violations are fixed under the old
-name and new under the new one.
+A Fingerprint names the Violation's file, its enclosing symbol and its
+ordinal among the Violations of one key (``models.fingerprinted``): code
+inserted above changes no Fingerprint, but a rename, a split or a move to
+another file changes them all. So after Fingerprint matching, each Violation
+left fixed is paired with one left new of the same Commandment and reason:
+first within its file, in line order, then across files, in (file, line)
+order. Each pair is a Move: the smell changed place, not kind. ``new`` keeps
+only what a kind gained, ``fixed`` only what it lost. The cost, accepted:
+fixing one Violation and adding another of its kind elsewhere reads as a
+Move; the kind's count did not grow, and a Tablet that flags more is still
+worse.
 
 Two Verdicts are comparable when the same Moses, against the same Benchmark,
 ran the same Commandments under the same configuration over the same scope;
@@ -28,6 +37,7 @@ computed: what it says is not to be trusted.
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from dataclasses import dataclass
 from os import PathLike
 from pathlib import Path
@@ -91,6 +101,7 @@ class Delta:
     tablets: list[TabletMovement]
     new: list[Violation]
     fixed: list[Violation]
+    moved: list[tuple[Violation, Violation]]
     persisting: list[Violation]
     suppressed: list[Violation]
 
@@ -113,9 +124,9 @@ class Delta:
 
     @property
     def regressed(self) -> bool:
-        """Whether the change made something worse: a Violation is new, or a
-        Tablet's score fell while it flags more. What ``moses compare`` exits
-        1 on."""
+        """Whether the change made something worse: a Violation is new (one
+        more of its kind than before; a Move is not new), or a Tablet's score
+        fell while it flags more. What ``moses compare`` exits 1 on."""
         return bool(self.new or self.worse_tablets)
 
     def to_dict(self) -> dict:
@@ -127,13 +138,15 @@ class Delta:
             "tablets": [t.to_dict() for t in self.tablets],
             "new": [v.to_dict() for v in self.new],
             "fixed": [v.to_dict() for v in self.fixed],
+            "moved": [{"before": b.to_dict(), "after": a.to_dict()} for b, a in self.moved],
             "persisting": [v.to_dict() for v in self.persisting],
             "suppressed": [v.to_dict() for v in self.suppressed],
         }
 
     def render(self) -> str:
         """A short plain-text account: comparability, the Scores, the Tablets
-        that moved, and the new, fixed and newly suppressed Violations."""
+        that moved, and the new, fixed, moved and newly suppressed
+        Violations."""
         lines = []
         if not self.comparable:
             lines.append("NOT COMPARABLE: " + "; ".join(self.reasons))
@@ -144,9 +157,15 @@ class Delta:
                     f"  {t.name}: {_moved(t.score)} · flagged {_moved(t.flagged)} of "
                     f"{_moved(t.population)} {t.unit or ''}".rstrip()
                 )
-        for title, found in (("New", self.new), ("Fixed", self.fixed), ("Newly suppressed", self.suppressed)):
-            lines.append(f"{title}: {len(found)}")
-            lines.extend(f"  {_where(v)}" for v in found)
+        sections = (
+            ("New", [_where(v) for v in self.new]),
+            ("Fixed", [_where(v) for v in self.fixed]),
+            ("Moved", [f"{_where(b)} -> {_location(a)}" for b, a in self.moved]),
+            ("Newly suppressed", [_where(v) for v in self.suppressed]),
+        )
+        for title, entries in sections:
+            lines.append(f"{title}: {len(entries)}")
+            lines.extend(f"  {entry}" for entry in entries)
         lines.append(f"Persisting: {len(self.persisting)}")
         return "\n".join(lines) + "\n"
 
@@ -159,17 +178,54 @@ def compare(before: VerdictSource, after: VerdictSource) -> Delta:
     suppressed_before = {v.fingerprint for v in old.violations if v.suppressed}
     present_after = {v.fingerprint for v in new.violations}
     counted_after = [v for v in new.violations if not v.suppressed]
+    moved, appeared, gone = _pair_moves(
+        new=[v for v in counted_after if v.fingerprint not in counted_before],
+        fixed=[v for v in old.violations if not v.suppressed and v.fingerprint not in present_after],
+    )
     return Delta(
         comparable=not (reasons := _incomparable(old, new)),
         reasons=reasons,
         score=Movement(old.score, new.score),
         strict_score=Movement(old.strict_score, new.strict_score),
         tablets=_tablets(old, new),
-        new=[v for v in counted_after if v.fingerprint not in counted_before],
-        fixed=[v for v in old.violations if not v.suppressed and v.fingerprint not in present_after],
+        new=appeared,
+        fixed=gone,
+        moved=moved,
         persisting=[v for v in counted_after if v.fingerprint in counted_before],
         suppressed=[v for v in new.violations if v.suppressed and v.fingerprint not in suppressed_before],
     )
+
+
+def _pair_moves(
+    new: list[Violation], fixed: list[Violation]
+) -> tuple[list[tuple[Violation, Violation]], list[Violation], list[Violation]]:
+    """The Moves among ``new`` and ``fixed`` (module docstring), and the
+    ``new`` and ``fixed`` left unpaired, each in its given order."""
+    moved: list[tuple[Violation, Violation]] = []
+    for same_file in (True, False):
+        moved += _pairs(fixed, new, same_file)
+        paired = {id(v) for pair in moved for v in pair}
+        new = [v for v in new if id(v) not in paired]
+        fixed = [v for v in fixed if id(v) not in paired]
+    return sorted(moved, key=lambda pair: _place(pair[0])), new, fixed
+
+
+def _pairs(fixed: list[Violation], new: list[Violation], same_file: bool) -> list[tuple[Violation, Violation]]:
+    """Each of ``fixed``, in (file, line) order, with the first unpaired of
+    ``new`` of its kind (and in its file, when ``same_file``)."""
+
+    def kind(v: Violation) -> tuple:
+        return (v.commandment, v.reason, v.file if same_file else None)
+
+    waiting: dict[tuple, list[Violation]] = defaultdict(list)
+    for v in sorted(new, key=_place):
+        waiting[kind(v)].append(v)
+    return [(v, waiting[kind(v)].pop(0)) for v in sorted(fixed, key=_place) if waiting[kind(v)]]
+
+
+def _place(v: Violation) -> tuple:
+    """Where ``v`` is, as a total order: ties fall to its Fingerprint."""
+    return (v.file, v.line, v.column or 0, v.end_line, v.fingerprint)
 
 
 def _verdict(source: VerdictSource) -> Verdict:
@@ -271,5 +327,9 @@ def _moved(movement: Movement) -> str:
 
 
 def _where(v: Violation) -> str:
+    return f"#{v.commandment} {v.reason} {_location(v)}"
+
+
+def _location(v: Violation) -> str:
     span = f"{v.line}" if v.line == v.end_line else f"{v.line}-{v.end_line}"
-    return f"#{v.commandment} {v.reason} {v.file}:{span}" + (f" ({v.symbol})" if v.symbol else "")
+    return f"{v.file}:{span}" + (f" ({v.symbol})" if v.symbol else "")

@@ -94,20 +94,6 @@ def test_code_inserted_above_creates_no_new_violation(tmp_path):
     assert _keys(delta.persisting) == _keys(before.violations)
 
 
-def test_renaming_a_function_moves_its_violations(tmp_path):
-    # EXPECTED: a Fingerprint names its enclosing symbol, so a renamed
-    # function's Violations are fixed under the old name and new under the
-    # new one. The counts balance; nothing else moves.
-    before = _judge(tmp_path, PRICE + SWALLOWED)
-    after = _judge(tmp_path, PRICE.replace("price", "cost") + SWALLOWED)
-    delta = compare(before, after)
-    moved = _keys(v for v in before.violations if v.symbol == "price")
-    assert moved
-    assert _keys(delta.fixed) == moved
-    assert _keys(delta.new) == [(n, reason, "cost") for n, reason, _symbol in moved]
-    assert all(v.symbol != "price" for v in delta.persisting)
-
-
 def test_two_identical_violations_stay_distinct_and_an_unrelated_edit_does_not_swap_them(tmp_path):
     before = _judge(tmp_path, PRICE + SWALLOWED)
     magic = sorted((v for v in before.violations if v.commandment == 25), key=lambda v: v.line)
@@ -116,6 +102,161 @@ def test_two_identical_violations_stay_distinct_and_an_unrelated_edit_does_not_s
     shifted = {v.fingerprint: v.line for v in after.violations if v.commandment == 25}
     shift = GREETING.count("\n")
     assert shifted == {v.fingerprint: v.line + shift for v in magic}
+
+
+# --- Moves: a Violation that changed place, not kind ---------------------------
+
+# Iteration 2 of the Loop: two empty handlers in one function became one in a
+# helper the function calls twice. One handler is gone; the other moved.
+STOP_TWICE = """\
+import os
+import signal
+
+
+def loop_stop(pid: int) -> None:
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except OSError:
+        pass
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except OSError:
+        pass
+"""
+
+STOP_THROUGH_A_HELPER = """\
+import os
+import signal
+
+
+def _signal_group(pid: int, sig: int) -> None:
+    try:
+        os.killpg(pid, sig)
+    except OSError:
+        pass
+
+
+def loop_stop(pid: int) -> None:
+    _signal_group(pid, signal.SIGTERM)
+    _signal_group(pid, signal.SIGKILL)
+"""
+
+# A function with too many parameters: a Violation of another kind than #18.
+CONFIGURE = """\
+
+
+def configure(host, port, user, password, timeout, retries, verbose):
+    return (host, port, user, password, timeout, retries, verbose)
+"""
+
+
+def _judge_tree(root, files: dict[str, str]) -> Verdict:
+    """The tree ``root/pkg`` holding exactly ``files`` (name -> source), judged."""
+    package = root / "pkg"
+    package.mkdir(parents=True, exist_ok=True)
+    for stale in package.glob("*.py"):
+        stale.unlink()
+    for name, source in files.items():
+        (package / name).write_text(textwrap.dedent(source), encoding="utf-8")
+    return judge(root)
+
+
+def _moves(delta: Delta) -> list[tuple]:
+    return sorted(
+        ((b.commandment, b.reason, b.file, b.symbol), (a.file, a.symbol)) for b, a in delta.moved
+    )
+
+
+def test_a_handler_moved_into_a_helper_is_a_move_not_a_new_violation(tmp_path):
+    # The refactor removed one empty handler and moved the other: nothing got
+    # worse. Read by Fingerprint alone, the moved handler is "new" under the
+    # helper's name, and a gate would fail a change that made the code better.
+    before = _judge_tree(tmp_path, {"a.py": STOP_TWICE})
+    after = _judge_tree(tmp_path, {"a.py": STOP_THROUGH_A_HELPER})
+    delta = compare(before, after)
+    assert _moves(delta) == [((18, "empty_handler", "pkg/a.py", "loop_stop"), ("pkg/a.py", "_signal_group"))]
+    assert _keys(delta.fixed) == [(18, "empty_handler", "loop_stop")]
+    assert delta.new == []
+    assert not delta.regressed
+    assert delta.to_dict()["moved"] == [{"before": b.to_dict(), "after": a.to_dict()} for b, a in delta.moved]
+    assert "Moved: 1\n  #18 empty_handler pkg/a.py:8-9 (loop_stop) -> pkg/a.py:8-9 (_signal_group)\n" in delta.render()
+
+
+def test_renaming_a_function_moves_its_violations(tmp_path):
+    # A Fingerprint names the enclosing symbol, so a rename changes every
+    # Fingerprint in the function; the smells are the same ones. They read as
+    # moved: a rename is neither a fix nor a regression.
+    before = _judge(tmp_path, PRICE + SWALLOWED)
+    after = _judge(tmp_path, PRICE.replace("price", "cost") + SWALLOWED)
+    delta = compare(before, after)
+    renamed = sorted((v.commandment, v.reason, v.file, v.symbol) for v in before.violations if v.symbol == "price")
+    assert renamed
+    assert _moves(delta) == [(key, ("pkg/a.py", "cost")) for key in renamed]
+    assert delta.new == [] and delta.fixed == []
+    assert not delta.regressed
+
+
+def test_a_function_moved_to_another_file_keeps_its_violations(tmp_path):
+    # Moving code between modules changes the file every Fingerprint names.
+    # The Violations came along with the code: none is fixed and none is new.
+    before = _judge_tree(tmp_path, {"a.py": PRICE + SWALLOWED, "b.py": GREETING})
+    after = _judge_tree(tmp_path, {"a.py": PRICE, "b.py": GREETING + SWALLOWED})
+    delta = compare(before, after)
+    carried = sorted((v.commandment, v.reason, v.file, v.symbol) for v in before.violations if v.symbol == "load")
+    assert (18, "empty_handler", "pkg/a.py", "load") in carried
+    assert _moves(delta) == [(key, ("pkg/b.py", "load")) for key in carried]
+    assert delta.new == [] and delta.fixed == []
+    assert not delta.regressed
+
+
+def test_violations_of_different_kinds_never_pair(tmp_path):
+    # Fixing an empty handler does not pay for a function with too many
+    # parameters: a Move keeps the smell's kind, so this is one fixed, one new.
+    before = _judge_tree(tmp_path, {"a.py": SWALLOWED, "b.py": GREETING})
+    after = _judge_tree(tmp_path, {"a.py": SWALLOWED.replace("pass", "raise"), "b.py": GREETING + CONFIGURE})
+    delta = compare(before, after)
+    assert delta.moved == []
+    assert (18, "empty_handler", "load") in _keys(delta.fixed)
+    assert (13, "too_many_parameters", "configure") in _keys(delta.new)
+    assert delta.regressed
+
+
+def test_a_move_pays_for_one_violation_and_the_increase_stays_new(tmp_path):
+    # One empty handler became two: one is the old one moved, the other is
+    # one more of its kind than before, and that is a regression.
+    before = _judge(tmp_path, SWALLOWED)
+    after = _judge(tmp_path, SWALLOWED.replace("load", "read") + SWALLOWED.replace("load", "fetch"))
+    delta = compare(before, after)
+    handlers = [move for move in _moves(delta) if move[0][0] == 18]
+    assert handlers == [((18, "empty_handler", "pkg/a.py", "load"), ("pkg/a.py", "read"))]
+    assert [key for key in _keys(delta.new) if key[0] == 18] == [(18, "empty_handler", "fetch")]
+    assert delta.fixed == []
+    assert delta.regressed
+
+
+def test_a_move_within_the_file_is_preferred_to_one_across_files(tmp_path):
+    # A rename in b.py and a new handler in a.py: the handler that stayed in
+    # its file is the one that moved, though a.py sorts first. Pairing across
+    # files is the fallback, so a local refactor reads as local.
+    before = _judge_tree(tmp_path, {"a.py": GREETING, "b.py": SWALLOWED})
+    after = _judge_tree(
+        tmp_path, {"a.py": GREETING + SWALLOWED.replace("load", "fetch"), "b.py": SWALLOWED.replace("load", "read")}
+    )
+    delta = compare(before, after)
+    assert ((18, "empty_handler", "pkg/b.py", "load"), ("pkg/b.py", "read")) in _moves(delta)
+    assert (18, "empty_handler", "fetch") in _keys(delta.new)
+
+
+def test_a_violation_suppressed_where_it_moved_is_not_a_move(tmp_path):
+    # Only counted Violations pair: moving a handler and suppressing it there
+    # leaves the old one fixed and the new one suppressed, as the strict Score
+    # sees it; a Move would hide the suppression.
+    before = _judge(tmp_path, SWALLOWED)
+    after = _judge(tmp_path, SWALLOWED.replace("load", "read").replace("Exception:", "Exception:  # moses: ignore[C18]"))
+    delta = compare(before, after)
+    assert all(b.commandment != 18 for b, _after in delta.moved)
+    assert (18, "empty_handler", "load") in _keys(delta.fixed)
+    assert _keys(delta.suppressed) == [(18, "empty_handler", "read")]
 
 
 # --- what a change did --------------------------------------------------------
@@ -245,7 +386,8 @@ def test_the_delta_renders_what_moved(tmp_path):
     assert "NOT COMPARABLE" in text
     payload = compare(before, after).to_dict()
     assert set(payload) == {
-        "comparable", "reasons", "score", "strict_score", "tablets", "new", "fixed", "persisting", "suppressed"
+        "comparable", "reasons", "score", "strict_score", "tablets", "new", "fixed", "moved", "persisting",
+        "suppressed",
     }
     assert payload["new"][0]["fingerprint"]
 

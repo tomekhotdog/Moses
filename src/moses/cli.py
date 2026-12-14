@@ -136,15 +136,18 @@ def _gate(verdict, fail_under: float | None, strict: bool) -> int:
 )
 def compare_cmd(before: str, after: str, json_out: str | None, force: bool) -> None:
     """Compare two saved Verdicts (`moses judge --json`) and print the Delta:
-    new, fixed and newly suppressed Violations, and how the Score and each
-    Tablet moved from BEFORE to AFTER.
+    new, fixed, moved and newly suppressed Violations, and how the Score and
+    each Tablet moved from BEFORE to AFTER. A Violation that changed place
+    (a rename, a split, a move to another file) but not kind is moved, not
+    fixed and new.
 
     \b
     Exit codes:
       0  nothing got worse: no new Violation, no Tablet worse
-      1  a Violation is new, or a Tablet is worse: its score is lower and
-         it flags more (both at two decimals; the score alone when a
-         Verdict does not say what the Tablet flags)
+      1  a Violation is new: one more of its kind than before; or a Tablet
+         is worse: its score is lower and it flags more (both at two
+         decimals; the score alone when a Verdict does not say what the
+         Tablet flags)
       2  a usage error, a file that is not a saved Verdict, or Verdicts not
          comparable (Moses version, Benchmark, configuration, enabled
          Commandments or judged scope differ) without --force
