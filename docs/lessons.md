@@ -440,6 +440,15 @@ non-obvious things worth remembering.
   gaming vector). Nested functions ride along deliberately for consistency with the
   shared walker used by C6/C13/C24; known limitation: `is_private` is name-based,
   so a public-named function nested inside a `_private` one still counts.
+- **[decision] In #7 a `type` statement is a definition (2026-12-20).** A
+  PEP 695 `type X = …` binds a name and evaluates its right-hand side lazily,
+  when the alias is first asked for its value, so it does less at import than
+  `X = Literal[…]`, which `import_side_effect` never flagged.
+  `ast.TypeAlias` was missing from the statements the detector lets through,
+  so every module-level alias was charged as import-time work: in a pilot on
+  an AI-generated service repository, 19 of its 28 Hygiene Violations were
+  these. Only `ast.TypeAlias` was added; module-level calls (`print(…)`,
+  `app.run()`) stay work.
 - **Memoise parsed ASTs on the SourceFile, not on `id()`.** Object ids get
   recycled, which caused cross-run cache collisions. Store the tree as an
   attribute on the SourceFile instead.

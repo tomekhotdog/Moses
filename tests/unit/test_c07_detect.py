@@ -131,3 +131,20 @@ def test_names_added_to_all_by_a_call_are_exported(make_codebase):
     '''
     found = _found(make_codebase, source, relpath="api.py")
     assert [(v.reason, v.symbol) for v in found] == [("unused_import", "helper")]
+
+
+def test_a_type_alias_is_a_definition_not_import_time_work(make_codebase):
+    # A `type` statement binds a name and evaluates its value lazily, when the
+    # alias is first asked for it: it does less at import than the plain
+    # assignment beside it, so flagging it charged typed code for typing.
+    source = '''
+        """Aliases."""
+        from typing import Literal
+
+        type Granularity = Literal["region", "split"]
+        type Pair[T] = tuple[T, T]
+        DEFAULT = "region"
+        print(DEFAULT)
+    '''
+    found = _found(make_codebase, source)
+    assert [(v.reason, v.line) for v in found] == [("import_side_effect", 7)]  # print(…)

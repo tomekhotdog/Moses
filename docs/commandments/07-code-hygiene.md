@@ -11,7 +11,7 @@ Module-level public functions and classes documented; every `open()` (and lock `
 ## Violation Shape
 - `missing_docstring` — a module-level public function/class with no docstring (private modules and TinyType-family classes — dataclass/Enum/NamedTuple/Protocol/Exception — are exempt).
 - `resource_unsafe` — an `open(...)` call or `.acquire()` lock call not used as a `with` context manager, so cleanup depends on the garbage collector.
-- `import_side_effect` — a module-level statement that runs work at import time (anything beyond imports, defs, assignments, asserts, docstrings, and the `__name__`/`TYPE_CHECKING`/try-import idioms).
+- `import_side_effect` — a module-level statement that runs work at import time (anything beyond imports, defs, assignments, `type` aliases, asserts, docstrings, and the `__name__`/`TYPE_CHECKING`/try-import idioms).
 - `unused_import` — an imported name never referenced (skipped for `__init__.py`, star-import files, and `__future__` directives).
 - `dangerous_construct` — `eval`/`exec` (including `builtins.eval`), `shell=True`, or a mutable default argument.
 

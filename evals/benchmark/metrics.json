@@ -4,7 +4,7 @@
     "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 9470,
     "tablets": {
       "Complexity": 0.436162,
@@ -55,7 +55,7 @@
     "sha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 14376,
     "tablets": {
       "Complexity": 0.358632,
@@ -106,7 +106,7 @@
     "sha": "49943b5a94413a530761350f04e896f76e8d620e",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 13459,
     "tablets": {
       "Complexity": 0.426374,
@@ -157,7 +157,7 @@
     "sha": "db70c3c1a3369c2a0ae26ceb92239abaf305e17b",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 107700,
     "tablets": {
       "Complexity": 0.707975,
@@ -209,7 +209,7 @@
     "sha": "6fa1a5a554c0d6e0c643604d2125376d181eea7c",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 456126,
     "tablets": {
       "Complexity": 0.541629,
@@ -261,7 +261,7 @@
     "sha": "7131a970fdf1170822d2a31ff88b7366e0ac6266",
     "kind": "service",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 700165,
     "tablets": {
       "Complexity": 0.472307,
@@ -269,7 +269,7 @@
       "ErrorHandling": 0.032902,
       "ModuleDesign": 0.190445,
       "Clarity": 0.127735,
-      "Hygiene": 0.006652,
+      "Hygiene": 0.006496,
       "Tests": 0.424084
     },
     "commandments": {
@@ -301,7 +301,7 @@
       "24": 0.0168,
       "25": 0.0032,
       "27": 0.0392,
-      "7": 0.0008,
+      "7": 0.0006,
       "33": 0.0003,
       "34": 0.0056,
       "26": 0.4241
@@ -313,7 +313,7 @@
     "sha": "f6ee80e153b7309b04bca598846431fe9c4a7249",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 158641,
     "tablets": {
       "Complexity": 0.433669,
@@ -365,7 +365,7 @@
     "sha": "35f61a7c1eac2610f4cd50fdf6e3e87dbd9bb85a",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 121479,
     "tablets": {
       "Complexity": 0.5861,
@@ -417,7 +417,7 @@
     "sha": "8f86452ed3b4eb127b9a585bc4af7c58658adfbc",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 353767,
     "tablets": {
       "Complexity": 0.720302,
@@ -468,7 +468,7 @@
     "sha": "4d589545f7c2128c8f62b3dab1080f00e8d2f8b6",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 405122,
     "tablets": {
       "Complexity": 0.724064,
@@ -520,7 +520,7 @@
     "sha": "6df8aa840a216f3e9f8ba0554d895402b28634b8",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 43097,
     "tablets": {
       "Complexity": 0.764589,
@@ -572,7 +572,7 @@
     "sha": "fad4daec24f7650bf1b71f9ecc3ef100a5a0c8e8",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 59121,
     "tablets": {
       "Complexity": 0.598327,
@@ -624,7 +624,7 @@
     "sha": "d4da5d012d9b8110438ea995671c877f1c848b6e",
     "kind": "service",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 128705,
     "tablets": {
       "Complexity": 0.6731,
@@ -632,7 +632,7 @@
       "ErrorHandling": 0.042307,
       "ModuleDesign": 0.173494,
       "Clarity": 0.178985,
-      "Hygiene": 0.008075,
+      "Hygiene": 0.007996,
       "Tests": 0.243373
     },
     "commandments": {
@@ -676,7 +676,7 @@
     "sha": "60426497cb739d93b5a9420dc0e700bcadc8f123",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 179340,
     "tablets": {
       "Complexity": 0.403714,
@@ -727,7 +727,7 @@
     "sha": "224e632d3db9d445f1af027e295894b75486dba2",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 29531,
     "tablets": {
       "Complexity": 0.585828,
@@ -778,7 +778,7 @@
     "sha": "e4d4b3c8864a3a976ad3d829a3e03826ba6e2f3c",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 216268,
     "tablets": {
       "Complexity": 0.390971,
@@ -829,7 +829,7 @@
     "sha": "ea5705ca4415134d16393a8e5f576937cddd2832",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 110764,
     "tablets": {
       "Complexity": 0.383712,
@@ -880,7 +880,7 @@
     "sha": "d0fc22fc9fce37212e3429ac720790552f3c1063",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 288652,
     "tablets": {
       "Complexity": 0.507488,
@@ -932,7 +932,7 @@
     "sha": "5dac529d0c5e547284cb896a0065fe7f41567adc",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 43481,
     "tablets": {
       "Complexity": 0.643614,
@@ -983,7 +983,7 @@
     "sha": "b354c4e44b12be4bbec3e54853dc82ed80e4845f",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 193345,
     "tablets": {
       "Complexity": 0.48787,
@@ -1035,7 +1035,7 @@
     "sha": "772b93906c25e727b15a9e2a1d40bd68576d8b42",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 56619,
     "tablets": {
       "Complexity": 0.489967,
@@ -1086,7 +1086,7 @@
     "sha": "9fadad99a5c85ac9d2553e9617721d2c111a6b43",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 62526,
     "tablets": {
       "Complexity": 0.492814,
@@ -1137,7 +1137,7 @@
     "sha": "e0eadcd2c2411832c7e51085c901f4e9e8e293d0",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 79330,
     "tablets": {
       "Complexity": 0.384854,
@@ -1188,7 +1188,7 @@
     "sha": "30ef997a35b1570748e4b015cecba707727a1f15",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 89854,
     "tablets": {
       "Complexity": 0.154651,
@@ -1240,7 +1240,7 @@
     "sha": "1552ca5cf831d31d84698461cfe9bff91716ab6d",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 61739,
     "tablets": {
       "Complexity": 0.246661,
@@ -1292,7 +1292,7 @@
     "sha": "0b56864659260b0af3f453ca8fac61b75f615620",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 45143,
     "tablets": {
       "Complexity": 0.914202,
@@ -1344,7 +1344,7 @@
     "sha": "c97fbad27026155d066e17cc8f76b64aaa74c100",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 22650,
     "tablets": {
       "Complexity": 0.340911,
@@ -1352,7 +1352,7 @@
       "ErrorHandling": 0.015183,
       "ModuleDesign": 0.070681,
       "Clarity": 0.081152,
-      "Hygiene": 0.022314,
+      "Hygiene": 0.018509,
       "Tests": 0.161606
     },
     "commandments": {
@@ -1384,7 +1384,7 @@
       "24": 0.0105,
       "25": 0.0086,
       "27": 0.0026,
-      "7": 0.0068,
+      "7": 0.003,
       "33": 0.0,
       "34": 0.0157,
       "26": 0.1616
@@ -1396,7 +1396,7 @@
     "sha": "fe1a7d4e778f86ac73f77faf7ab3898605a028c2",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 14579,
     "tablets": {
       "Complexity": 0.541343,
@@ -1448,7 +1448,7 @@
     "sha": "c7af1e524d15f0c0a65c2ab5dbbc65ceed3464d1",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 70935,
     "tablets": {
       "Complexity": 0.733586,
@@ -1500,7 +1500,7 @@
     "sha": "3351adad0a09f6a57a202219d3e52fe794672421",
     "kind": "service",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 329535,
     "tablets": {
       "Complexity": 0.601845,
@@ -1552,7 +1552,7 @@
     "sha": "ac6755fa83cbeab3e713d4bccaa2530d3fe7e4f3",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 85418,
     "tablets": {
       "Complexity": 0.445855,
@@ -1604,7 +1604,7 @@
     "sha": "ec76ffff2bd67d434e5ad4d83119e43b141b15aa",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 36221,
     "tablets": {
       "Complexity": 0.65931,
@@ -1655,7 +1655,7 @@
     "sha": "bbff0794fc9992a77e214e86416fabf50e3ceeaf",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 145217,
     "tablets": {
       "Complexity": 0.77849,
@@ -1707,7 +1707,7 @@
     "sha": "05d821486998a7aa5936556632c03df1004909c0",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 220192,
     "tablets": {
       "Complexity": 0.76516,
@@ -1759,7 +1759,7 @@
     "sha": "7af6fc6b66bc32010bd1011d2f335bee4331fddd",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 94243,
     "tablets": {
       "Complexity": 0.591717,
@@ -1811,7 +1811,7 @@
     "sha": "4f1ef7c45a2ed26a95fb88b8fdb7e4deb33bde4a",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 26154,
     "tablets": {
       "Complexity": 0.436383,
@@ -1862,7 +1862,7 @@
     "sha": "a679624e979d204fe62bacee815b61ac6c27af54",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 37689,
     "tablets": {
       "Complexity": 0.499931,
@@ -1914,7 +1914,7 @@
     "sha": "3bea415d91ba2ec2b31ef7feab8dcafb471dc592",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 61420,
     "tablets": {
       "Complexity": 0.632537,
@@ -1965,7 +1965,7 @@
     "sha": "b816048bc4c258c8514f42a401de5b8ba4c944fc",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 18553,
     "tablets": {
       "Complexity": 0.47989,
@@ -2016,7 +2016,7 @@
     "sha": "810901eb5506e1f62c0c57bf44c846e9361a78d0",
     "kind": "service",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 43898,
     "tablets": {
       "Complexity": 0.316474,
@@ -2068,7 +2068,7 @@
     "sha": "5dbdf5a272c6d9401df1da4a53f127ebbd343fa1",
     "kind": "service",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 93651,
     "tablets": {
       "Complexity": 0.779639,
@@ -2120,7 +2120,7 @@
     "sha": "44761f131632771281559471d0d62094585e0e2f",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 72993,
     "tablets": {
       "Complexity": 0.384002,
@@ -2172,7 +2172,7 @@
     "sha": "58b81f9544b8308298f8296508bef55b21b7d6d3",
     "kind": "service",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 170767,
     "tablets": {
       "Complexity": 0.446238,
@@ -2224,7 +2224,7 @@
     "sha": "fdf6e2b0cdc0dcf30803a728899495cff892306c",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 121796,
     "tablets": {
       "Complexity": 0.471429,
@@ -2276,7 +2276,7 @@
     "sha": "038e8218bd802aac20e2f9a4f264000580d22405",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 143345,
     "tablets": {
       "Complexity": 0.637245,
@@ -2328,7 +2328,7 @@
     "sha": "ec38f00d35d6221f56ae35085ebdde8847607a70",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 43497,
     "tablets": {
       "Complexity": 0.69848,
@@ -2379,7 +2379,7 @@
     "sha": "d7463139dd906f25b6b1861691a78cecfbfe41e7",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 99125,
     "tablets": {
       "Complexity": 0.452716,
@@ -2431,7 +2431,7 @@
     "sha": "1d3598eb6c8276587e2722a768e8eba4ec84f3b5",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 37258,
     "tablets": {
       "Complexity": 0.407231,
@@ -2482,7 +2482,7 @@
     "sha": "fc7331288344255f39e55d3a97c3e05518d5a548",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 71459,
     "tablets": {
       "Complexity": 0.506208,
@@ -2534,7 +2534,7 @@
     "sha": "adabc412a5097ec18ebdb82f2c998a1abf1c292a",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 98134,
     "tablets": {
       "Complexity": 0.680355,
@@ -2586,7 +2586,7 @@
     "sha": "4ac0106300cd428b26ad4b373cf4a78f55f6b542",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 25411,
     "tablets": {
       "Complexity": 0.612866,
@@ -2638,7 +2638,7 @@
     "sha": "66c20cd927349e310f25790574f452917f323451",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 33297,
     "tablets": {
       "Complexity": 0.548826,
@@ -2690,7 +2690,7 @@
     "sha": "1790efc1205590da7e5607623036bb1bca5df8df",
     "kind": "service",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 41472,
     "tablets": {
       "Complexity": 0.631499,
@@ -2742,7 +2742,7 @@
     "sha": "33a9c58f57225a81d820ebd47bae653264fcbc59",
     "kind": "service",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 29205,
     "tablets": {
       "Complexity": 0.344666,
@@ -2793,7 +2793,7 @@
     "sha": "0f47778f551dcd2a104ceecdf407a0f625b9eb8d",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 135735,
     "tablets": {
       "Complexity": 0.730278,
@@ -2845,7 +2845,7 @@
     "sha": "c3c8a1f40d787ae9e693de7130454f491589daf9",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 521368,
     "tablets": {
       "Complexity": 0.639143,
@@ -2897,7 +2897,7 @@
     "sha": "c18f7eb2bd34719f358cc9e1e243b28338a52adf",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 51613,
     "tablets": {
       "Complexity": 0.552477,
@@ -2949,7 +2949,7 @@
     "sha": "4718dbbbc89fed3f6b43def03824f9ee57ed623a",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 53413,
     "tablets": {
       "Complexity": 0.460128,
@@ -3000,7 +3000,7 @@
     "sha": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 27258,
     "tablets": {
       "Complexity": 0.4024,
@@ -3052,7 +3052,7 @@
     "sha": "3a109ccdffe5b2d0e30684a304fbd388e99ce57b",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 32194,
     "tablets": {
       "Complexity": 0.74086,
@@ -3104,7 +3104,7 @@
     "sha": "8c3143458ca38858ffea258ea1d5f22702f99da2",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 56847,
     "tablets": {
       "Complexity": 0.270043,
@@ -3156,7 +3156,7 @@
     "sha": "245baf71ad5d7031abc1ecca90e7d52ac833de1e",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 57950,
     "tablets": {
       "Complexity": 0.546879,
@@ -3208,7 +3208,7 @@
     "sha": "39807a20b01891689e9d63510f4354d5b2b12b9d",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 103185,
     "tablets": {
       "Complexity": 0.527573,
@@ -3260,7 +3260,7 @@
     "sha": "3b49f1e0b990fe95f9959047f8bf29cfeac58af4",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 86683,
     "tablets": {
       "Complexity": 0.382667,
@@ -3312,7 +3312,7 @@
     "sha": "54d5188919e74b70ddff62433a6db384ee51d19a",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 61164,
     "tablets": {
       "Complexity": 0.24184,
@@ -3364,7 +3364,7 @@
     "sha": "6f5fd041a58faacd3156c79d802c277ef1252dd4",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 223869,
     "tablets": {
       "Complexity": 0.646248,
@@ -3416,7 +3416,7 @@
     "sha": "5f9ef552fbc3100875c4f247efd93d3d11a95269",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 131153,
     "tablets": {
       "Complexity": 0.699099,
@@ -3468,7 +3468,7 @@
     "sha": "a0c90b4c3c643b3c7c45f5e4af075219c2a54915",
     "kind": "library",
     "stars": "<1k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 60010,
     "tablets": {
       "Complexity": 0.604857,
@@ -3520,7 +3520,7 @@
     "sha": "719cbefb370bcee89449d55680969edf23a10931",
     "kind": "library",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 83960,
     "tablets": {
       "Complexity": 0.717876,
@@ -3572,7 +3572,7 @@
     "sha": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 48052,
     "tablets": {
       "Complexity": 0.816988,
@@ -3624,7 +3624,7 @@
     "sha": "fe17d260a5018470464a20faad309fc0f9f2665c",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 104274,
     "tablets": {
       "Complexity": 0.719102,
@@ -3676,7 +3676,7 @@
     "sha": "3e3f1827b91d1c9b11be8fe6a8bcdb59732d2bfe",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 66432,
     "tablets": {
       "Complexity": 0.727889,
@@ -3728,7 +3728,7 @@
     "sha": "6e7a28820e7da1387b16c16faf30a82e56e864ab",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 56541,
     "tablets": {
       "Complexity": 0.523954,
@@ -3780,7 +3780,7 @@
     "sha": "5b604c37c6c67e18e7c3e9aee6c88a8c22b98345",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 14551,
     "tablets": {
       "Complexity": 0.421633,
@@ -3832,7 +3832,7 @@
     "sha": "ea511942c7c154cc50ea567546bc503ecac8684c",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 70813,
     "tablets": {
       "Complexity": 0.444471,
@@ -3840,7 +3840,7 @@
       "ErrorHandling": 0.064133,
       "ModuleDesign": 0.077822,
       "Clarity": 0.159913,
-      "Hygiene": 0.010868,
+      "Hygiene": 0.010701,
       "Tests": 0.192021
     },
     "commandments": {
@@ -3872,7 +3872,7 @@
       "24": 0.0169,
       "25": 0.0671,
       "27": 0.0218,
-      "7": 0.0022,
+      "7": 0.0021,
       "33": 0.0004,
       "34": 0.0082,
       "26": 0.192
@@ -3884,7 +3884,7 @@
     "sha": "78bf75243d089eaa8b827de6f56e8f8816917c4d",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 220633,
     "tablets": {
       "Complexity": 0.705535,
@@ -3936,7 +3936,7 @@
     "sha": "dc93e4556dbf0eb302af57d75d5e3cec48f2f556",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 28555,
     "tablets": {
       "Complexity": 0.510992,
@@ -3987,7 +3987,7 @@
     "sha": "ffb0e830826b16970334ee6c5dfbf3391295e50f",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 157618,
     "tablets": {
       "Complexity": 0.258856,
@@ -4038,7 +4038,7 @@
     "sha": "7d1619c406ef68f142b087e2ef70a2adf6c133c7",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 48958,
     "tablets": {
       "Complexity": 0.440101,
@@ -4090,7 +4090,7 @@
     "sha": "00f5dad619d2e5b306ef7894456af4c74c98ce79",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "d8ad94774e752ac90592ed574c8e719a9c013da986089296f1e19b1205819afe",
+    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
     "non_blank_loc": 94115,
     "tablets": {
       "Complexity": 0.638058,

@@ -8,8 +8,9 @@ the detail ``what`` names what was found:
   not used as the context manager of a ``with``. Method-form ``obj.open()``
   is not the builtin and is not flagged.
 - ``import_side_effect``: a module-level statement that runs work at import
-  time: anything beyond imports, definitions, assignments, ``assert``,
-  ``pass``, constant expressions (docstrings), ``if`` blocks testing
+  time: anything beyond imports, definitions, assignments, ``type``
+  aliases, ``assert``, ``pass``, constant expressions (docstrings), ``if``
+  blocks testing
   ``__name__`` or ``TYPE_CHECKING``, and ``try`` blocks of imports alone (the
   optional-dependency idiom). A call that wires up an object the module made
   (``app.include_router(…)``, ``logger.setLevel(…)``), one that registers
@@ -80,6 +81,7 @@ _ALLOWED_TOPLEVEL = (
     ast.Assign,
     ast.AnnAssign,
     ast.AugAssign,
+    ast.TypeAlias,  # `type X = …` evaluates nothing until the alias is asked for its value
     ast.Assert,
     ast.Pass,
 )
