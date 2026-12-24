@@ -455,6 +455,12 @@ non-obvious things worth remembering.
 
 ## Environment / tooling
 
+- **[rule] A plan's results are written only after they happen (2026-12-24).**
+  Pattern: drafting a new plan with its tasks already marked ✅ and a Findings
+  section of expected outcomes (moved shares, commit ids, test counts) written
+  as if measured. Rule: a new plan has no completion marks and an empty
+  Findings section; each line there is copied from a run that was made. Why: a
+  plan is the resume point, and a predicted result in it reads as evidence.
 - **uv venv creation and sync can hang under a sandbox** that blocks the
   interpreter symlink pointing outside the working directory. Run uv commands
   (venv, sync, run, pytest) with the sandbox disabled.
