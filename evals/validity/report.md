@@ -8,7 +8,7 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 |---|---|---|
 | Beats size | REPORTED | The Score orders 24 of 24 pairs correctly, 'more LOC is better' 21; they differ on 3 (3 for the Score, 0 for size; p = 0.25: too few to tell them apart) |
 | Helper-split invariance | PASS | Complexity FlaggedShare 1.000 before, 1.000 after the split |
-| Reformat invariance | PASS | largest FlaggedShare change 0.000 (Tests in report/terminal.py) over 111 files; tolerance 0.01 |
+| Reformat invariance | PASS | largest FlaggedShare change 0.000 (Tests in report/terminal.py) over 112 files; tolerance 0.01 |
 | Injection | PASS | 8 of 8 injected smells lower their own Tablet and move no other by more than 1 point |
 | Idioms | PASS | 14 of 14 idiom fixtures have no ModuleDesign Violation |
 | Spread | PASS | 80 repositories, median 15,167 source statements; Tablets whose q1–q3 FlaggedShare width is under 20 statements: none; Commandments reported, not gated |
@@ -27,10 +27,10 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 
 |  |  |  |
 |---|---|---|
-| comments removed | largest change 0.000 | 0 of 111 files over |
-| re-printed from the AST | largest change 0.000 | 0 of 111 files over |
-| a blank line before every statement | largest change 0.000 | 0 of 111 files over |
-| a comment before every statement | largest change 0.000 | 0 of 111 files over |
+| comments removed | largest change 0.000 | 0 of 112 files over |
+| re-printed from the AST | largest change 0.000 | 0 of 112 files over |
+| a blank line before every statement | largest change 0.000 | 0 of 112 files over |
+| a comment before every statement | largest change 0.000 | 0 of 112 files over |
 
 ## Injection
 

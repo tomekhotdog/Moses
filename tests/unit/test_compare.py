@@ -784,18 +784,13 @@ def test_deleting_the_last_public_method_anything_used_makes_nothing_worse(tmp_p
     assert _keys(delta.fixed) == [(3, "pass_through", "PollRunner.poll_all_inner")]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#30 counts a pass-through as a named method: deleting the wrapper "
-    "reveals a TinyClass it hid, a new Violation and a worse ModuleDesign",
-)
 def test_deleting_a_pass_through_that_hid_a_tiny_class_makes_nothing_worse(tmp_path):
     # Deleting dead code makes nothing worse. Here the class keeps one named
     # method besides its storing `__init__`: a TinyClass (#30) after the
     # deletion, and as much of one before it, since the wrapper only forwards
-    # to that method. #30 counts the forwarder as a second method, so the
-    # smell reads as born by the deletion: `new` holds a tiny_class and
-    # ModuleDesign flags the whole class, though the HeldScore rose.
+    # to that method. Were the forwarder counted as a second method, the
+    # smell would read as born by the deletion: `new` would hold a tiny_class
+    # and ModuleDesign would flag the whole class, though the HeldScore rose.
     runner = POLL_RUNNER.replace(
         '''    def run(self) -> list[str]:
         """The distinct sources one poll saw, sorted."""

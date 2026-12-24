@@ -987,15 +987,16 @@
   "signature": {
     "sources": {
       "commandments/__init__.py": "8df807ede6cee6343bbf8a351392961ec48de6e957d7d65f543bdda65e6b9e1e",
-      "commandments/_ast_helpers.py": "a2299e8ef536ad5d3911450a7b7613c1a55b1c09e8c5d89a8dbc36aba75b3b5a",
+      "commandments/_ast_helpers.py": "9e311db7cfdd888352ddab7e0f5bdd59503d89eaa04666bd55e2560d157c5f86",
       "commandments/_class_index.py": "086b487c0200d833cbcad71ddf8f296a5580794dcc81cb90d83512bc764ea2fa",
       "commandments/_clones.py": "c1609d9953a89ad6e40cd699338a670b626fb17585ad6de3bc42c8294d465e60",
       "commandments/_complexity.py": "2b0b4789203c0c4f97035deb16a90d85bf0d0b0d7c1f4d38bac9e72feaf7a345",
+      "commandments/_dead_code_public.py": "ec34aeab56e77710d232a297de9709fa45c55cef43f6d3b7b924ad59f24657e1",
       "commandments/_import_graph.py": "d85aee9295874fcf349ea129721da1fc3f1f9877934c8414587e936430985335",
       "commandments/base.py": "7448dc2c03473fa5a363b575dd2cfd404a18157cea778f4de878e22b2b90bfb9",
       "commandments/c01_deep_modules.py": "0e99e2c62d39af6ed263e241b0b7fb04c7d20edfa78471e0def2dd4ea4b0e94d",
       "commandments/c02_loose_coupling.py": "2dbddeec75d55efa4c81f16053506a64c56a2a4845c4a9d193de47f504cbe5ca",
-      "commandments/c03_pass_through.py": "376bc6edcf3a29a0f7af6559eabb696567d2faf6a8e5f165ecb239b0925eb1eb",
+      "commandments/c03_pass_through.py": "ce7d90b6f89c76c5249b081a012917a979892df599f54680e56770dd0e4aedd9",
       "commandments/c04_layers.py": "66fa04c08ca2bb1b9929966a4c31ae350b700df539fc0e8ba48e68c7a71dc7af",
       "commandments/c05_pull_complexity_down.py": "3490e357397073c1c95c3a3cbc0921a83344614fc83c60f46e079b1ec2ba514f",
       "commandments/c06_define_errors_out.py": "146a2f64e7870464037ba41767070f618f9c0413de3b3da3d0f3c629763e9cc4",
@@ -1020,17 +1021,17 @@
       "commandments/c27_data_over_primitives.py": "3851f09c676046259b829c2dcd7630afed5d7d49940a11be460c0a1f34f14c2f",
       "commandments/c28_program_to_interfaces.py": "19d86c3a49779f18df1cf6fd1ff36c3fe13d7e9f4715d3f1481a5c3c92dfe6c8",
       "commandments/c29_composition.py": "9ab9da2841314e5effc6d064e148071f9ceb8d96e644c132c7bacd71a87c18a0",
-      "commandments/c30_pattern_parsimony.py": "179f83c211ec86bb9602a4a44826ecbbd38febe60fe6ad1b4f6f8df28b75d7e4",
+      "commandments/c30_pattern_parsimony.py": "665be80eaafa25334e15a3dd51be0cbceadd23c903502369c4423e4f5c4227b1",
       "commandments/c31_class_complexity.py": "d73eefa1dd4fc9ec1d96d86fc77b10c1fb98f68b53d0310c94c12aba8a43b32a",
       "commandments/c32_defensive_noise.py": "da0ae70155b9fd20272fb5458bde03bff68f8dfb374d0ccc779980e7530f4011",
-      "commandments/c33_dead_code.py": "dc0d9b811acea990185893f7e471e6f8e6c54c18de863f876164e9d5221ec7b9",
+      "commandments/c33_dead_code.py": "24dbbf0433adc6b4d820c0fe3b8e6c40900a75acc163a379f398ad5e4db81c59",
       "commandments/c34_comments.py": "599e8626ca918242bde87ced370ca4fd26e65cc49622de84da860fb242da3f75",
       "commandments/descriptions.py": "5e4e3fcfa7eedc5b1e578fb356d730e7085e2bf74de19b265558c4efad2f63a8",
       "code_index.py": "26bccfa9d6293aee1dbb6f023aea320be87bfe2d96765a9ff153c7b7bbffca6c",
       "tablets.py": "36a65c572188b7db7c03829ec9a85286f57430970bcc146454046698db170d36",
       "suppressions.py": "3fa96b3aa3a0f6ab0c89b5f7250016084c5485d83b546f819af5644afaac65ef",
       "loader.py": "4e5fcdaba254650283892addd6c9e8ab6b79e26164e7b481ecc82e3b4ad4d445",
-      "models.py": "c5d6e003fb32ab1633f4c175da4d99cd11a26e1f01bfd7dd1fdbbcfe207f8326",
+      "models.py": "ad68cab504e7b75c6c0e5bc9fe17ffc44fa7f449d3b117627100d7cd7ed308ea",
       "config.py": "e7dfd3db4cd3d0698869877654045e7632bc1fdeef20f852b05435b5030a648b"
     },
     "defaults": {
@@ -1116,7 +1117,9 @@
         "try_budget": 3,
         "ladder_budget": 3
       },
-      "33": {},
+      "33": {
+        "application": false
+      },
       "34": {}
     }
   }

@@ -191,7 +191,8 @@ a whole class, so the function's mass is charged.
   method that changes nothing, no base, no subclass, asked for by no
   parameter). `lone_abstraction`: a **LoneAbstraction**, an ABC with at most one
   subclass that no parameter asks for. Span of both: the whole class. Budget
-  `tiny_method_max = 1` (named methods a TinyClass may have).
+  `tiny_method_max = 1` (named methods a TinyClass may have; a forwarder to
+  another of its methods, what #3 flags, does not count).
 
 ## Clarity
 
@@ -270,7 +271,13 @@ a whole class, so the function's mass is charged.
   `unused_private`: a module-level private function or class nothing refers
   to (Span the whole definition). `unused_parameter`: a parameter a
   module-level function never reads, when the Codebase calls it and never
-  hands it on (Span the parameter). No Budget.
+  hands it on (Span the parameter). With `application = true` (an
+  **Application**; off by default, since a library's public names are its
+  API), also `unused_public`: a public function, class, or method of a class
+  with no base but `object`, that no non-test file refers to (Span the
+  definition, detail `tests`: how often tests refer to it); and
+  `orphan_module`: a module of a regular package no other non-test module
+  imports or names in a string (Span the module). No Budget.
 - **#34 Comments earn their place** — `restates_code` (a one-line comment
   that only narrates the names of the statement below it), `banner` (a rule
   of punctuation), `todo_debris` (`TODO`, `FIXME`, `XXX`, `HACK`),

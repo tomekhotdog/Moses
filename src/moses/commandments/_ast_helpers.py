@@ -196,6 +196,30 @@ def required_param_count(node: FunctionNode, *, skip_self: bool = True) -> int:
     return len(required_positional) + required_kwonly
 
 
+def forwarded_call(function: FunctionNode) -> ast.Call | None:
+    """The call ``function`` only forwards to, or None when it does work of
+    its own: a pass-through (#3), whose body (docstring aside) is one
+    ``return`` or expression calling a method on another object
+    (``obj.method(...)``, ``self.other(...)``, optionally under ``await``)
+    with exactly its own parameters as plain positional names, the receiver
+    aside, and no keywords. A call to a plain function or builtin is not
+    delegation, and a computed argument is work of its own."""
+    body = [statement for statement in function.body if not is_string_statement(statement)]
+    if len(body) != 1 or not isinstance(body[0], (ast.Return, ast.Expr)):
+        return None
+    call = body[0].value
+    if isinstance(call, ast.Await):
+        call = call.value
+    if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+        return None
+    if call.keywords or not all(isinstance(a, ast.Name) for a in call.args):
+        return None
+    forwarded = {a.id for a in call.args}
+    receiver = call.func.value.id if isinstance(call.func.value, ast.Name) else None
+    data_params = set(param_names(function, skip_self=True)) - {receiver}
+    return call if forwarded == data_params else None
+
+
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 

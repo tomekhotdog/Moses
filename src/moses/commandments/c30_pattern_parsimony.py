@@ -11,7 +11,11 @@ symbol:
   method (up to ``tiny_method_max``) that assigns nothing on ``self``, so
   nothing changes after construction: ``Greeter(name).greet(other)`` is
   ``greet(name, other)``. It stands alone, nothing in the Codebase inherits
-  from it, and no parameter is annotated with it.
+  from it, and no parameter is annotated with it. A forwarder is not a named
+  method: one that only hands its arguments to another method of the class
+  on ``self`` (#3's pass-through, ``return self.greet(other)``) adds no
+  behaviour, so counting it would let it hide the TinyClass, and deleting it
+  would surface the TinyClass as new.
 - ``lone_abstraction`` (detail ``subclasses``): a LoneAbstraction, an
   abstraction (ABC / ``@abstractmethod`` class) with at most one direct
   subclass in the Codebase that no parameter asks for.
@@ -47,6 +51,7 @@ from dataclasses import dataclass
 
 from ..models import Violation
 from ._ast_helpers import (
+    forwarded_call,
     is_abstraction,
     is_data_type,
     is_dunder,
@@ -69,8 +74,26 @@ class RuleConfig:
     tiny_method_max: int = 1
 
 
-def _non_dunder_method_count(cls: ast.ClassDef) -> int:
-    return sum(1 for m in methods_of(cls) if not is_dunder(m.name))
+def _is_forwarder(method, siblings: set[str]) -> bool:
+    """Whether ``method`` only forwards its arguments to another method of
+    its class, called on its first parameter (#3's pass-through):
+    ``return self.greet(other)``. Decorators are not read, so the first
+    parameter is the instance for an ordinary method and ``cls`` for a
+    ``classmethod``."""
+    call = forwarded_call(method)
+    positional = [*method.args.posonlyargs, *method.args.args]
+    if call is None or not positional or not isinstance(call.func.value, ast.Name):
+        return False
+    target = call.func.attr
+    return call.func.value.id == positional[0].arg and target in siblings and target != method.name
+
+
+def _named_methods(cls: ast.ClassDef) -> list:
+    """The methods that give ``cls`` its behaviour: not dunders, and not
+    forwarders to another of its methods."""
+    methods = methods_of(cls)
+    siblings = {method.name for method in methods}
+    return [method for method in methods if not is_dunder(method.name) and not _is_forwarder(method, siblings)]
 
 
 def _asked_for(index: ClassIndex, codebase) -> set[ClassKey]:
@@ -162,7 +185,7 @@ def _is_function_in_disguise(index: ClassIndex, entry, asked_for: set[ClassKey],
         return False
     methods = methods_of(cls)
     dunders = [method for method in methods if is_dunder(method.name)]
-    named = [method for method in methods if not is_dunder(method.name)]
+    named = _named_methods(cls)
     if [method.name for method in dunders] != ["__init__"] or not 1 <= len(named) <= config.tiny_method_max:
         return False
     return _only_stores_arguments(dunders[0]) and not any(_changes_instance(method) for method in named)
@@ -202,5 +225,5 @@ class PatternParsimony(Commandment):
                     flag(entry, "lone_abstraction", subclasses=subclasses)
                 continue
             if _is_function_in_disguise(index, entry, asked_for, config):
-                flag(entry, "tiny_class", methods=_non_dunder_method_count(entry.node))
+                flag(entry, "tiny_class", methods=len(_named_methods(entry.node)))
         return sorted(found, key=lambda v: (v.file, v.line)) if judged else None

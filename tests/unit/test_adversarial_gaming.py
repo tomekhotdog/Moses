@@ -24,6 +24,8 @@ from moses.commandments.c28_program_to_interfaces import (
     ProgramToInterfaces,
     RuleConfig as C28Config,
 )
+from moses.commandments.c30_pattern_parsimony import PatternParsimony, RuleConfig as C30Config
+from moses.commandments.c33_dead_code import DeadCode, RuleConfig as C33Config
 from moses.config import Config
 from moses.engine import run
 from moses.loader import load_codebase
@@ -654,3 +656,65 @@ def test_compare_fixing_one_violation_and_adding_its_kind_elsewhere_is_a_known_r
     assert delta.new == [] and delta.fixed == []
     assert delta.worse_tablets == []
     assert not delta.regressed  # the swap passes the gate
+
+
+def _c33_application(codebase_from_files, service: str):
+    found = DeadCode().detect(
+        codebase_from_files({"app/__init__.py": "", "app/__main__.py": "import app.service\n",
+                             "app/service.py": service}),
+        C33Config(application=True),
+    )
+    return [(v.reason, v.symbol) for v in found]
+
+
+def test_c33_privatizing_a_dead_public_name_gains_nothing(codebase_from_files):
+    # CLOSED: in an Application, a public function nothing calls is
+    # unused_public; renaming it private only changes the reason.
+    assert _c33_application(codebase_from_files, "def report():\n    return 1\n") == [
+        ("unused_public", "report")
+    ]
+    assert _c33_application(codebase_from_files, "def _report():\n    return 1\n") == [
+        ("unused_private", "_report")
+    ]
+
+
+def test_c33_naming_a_dead_name_in_a_string_is_a_known_residual(codebase_from_files):
+    # ACCEPTED RESIDUAL: a name written in a short string counts as a
+    # reference, because `__all__`, `getattr(module, "name")` and a quoted
+    # annotation are real uses #33 cannot tell from a decoy. So listing a
+    # dead function in `__all__`, or in any string, clears unused_public (and
+    # unused_private). The decoy is itself visible in review; a reader of the
+    # code is the backstop.
+    dead = "def report():\n    return 1\n"
+    assert _c33_application(codebase_from_files, dead) == [("unused_public", "report")]
+    assert _c33_application(codebase_from_files, dead + '\n__all__ = ["report"]\n') == []
+    assert _c33_application(codebase_from_files, dead + '\nKEEP = "report"\n') == []
+
+
+TINY_CLASS = '''
+class Greeter:
+    def __init__(self, name):
+        self.name = name
+
+    def greet(self, other):
+        return "hi " + self.name + other
+'''
+
+FORWARDER = '''
+    def welcome(self, other):
+        return self.greet(other)
+'''
+
+
+def test_c30_a_forwarder_does_not_hide_a_tiny_class(codebase_from_snippet):
+    # CLOSED: a second method that only forwards to the first made a TinyClass
+    # look like a class of two methods, trading #30's whole-class Span for #3's
+    # two-statement pass_through. The forwarder is not counted: #30 still
+    # flags the class, and #3 charges the forwarder on top.
+    def flagged(snippet):
+        cb = codebase_from_snippet(snippet)
+        found = [*PatternParsimony().detect(cb, C30Config()), *PassThrough().detect(cb, C3Config())]
+        return sorted((v.commandment, v.reason, v.symbol) for v in found)
+
+    assert flagged(TINY_CLASS) == [(30, "tiny_class", "Greeter")]
+    assert flagged(TINY_CLASS + FORWARDER) == [(3, "pass_through", "Greeter.welcome"), (30, "tiny_class", "Greeter")]

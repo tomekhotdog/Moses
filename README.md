@@ -117,6 +117,10 @@ disable = [28]                 # Commandments to switch off
 
 [tool.moses.rules.C11]
 statement_budget = 40          # any rule's Budget, type-checked
+
+[tool.moses.rules.C33]
+application = true             # an application, not a library: flag public
+                               # names and modules only tests use
 ```
 
 A misspelt key or a wrong type is an error that names the key and the file.
@@ -229,3 +233,5 @@ read [`AGENTS.md`](AGENTS.md).
 - [`docs/commandments.md`](docs/commandments.md) — every Commandment
 - [`docs/language.md`](docs/language.md) — the vocabulary (Tablet, Violation, Span, FlaggedShare, …)
 - [`docs/lessons.md`](docs/lessons.md) — design decisions and the reasons behind them
+- [`docs/guides/lock-in.md`](docs/guides/lock-in.md) — after a campaign, the linter rules that keep its gains
+- [`docs/research/2026-12-21-campaign-categories.md`](docs/research/2026-12-21-campaign-categories.md) — what one campaign fixed, by category, and which of it a lint rule can stop

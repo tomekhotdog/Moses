@@ -30,7 +30,8 @@ use them consistently in code, docs, and reports.
 | **Normalisation** | The mapping from a FlaggedShare to a score in [0, 100]: its position among the Benchmark repositories, piecewise linear between quantiles. One mechanism for every Tablet and Commandment. |
 | **Verdict** | The full result object: Score, Grade, per-Tablet and per-Commandment results, Violations, Hotspots, skipped files, overview, meta. |
 | **Hotspot** | A file ranked by its contribution to Tablet FlaggedShares. |
-| **Codebase** | The loaded source tree: a root plus a list of SourceFiles. |
+| **Codebase** | The loaded source tree: a root plus a list of SourceFiles. A source view (`without_tests`) keeps its test files aside (`set_aside_tests`) as evidence, never as population. |
+| **Application** | A Codebase whose public names have no callers outside it: a service or a tool, not a library. Set per rule with `[tool.moses.rules.C33] application = true`; #33 then judges public names and modules no source uses. |
 | **SourceFile** | One Python file with its text and derived line counts. |
 | **Loop** | An autonomous improvement campaign (the RALPH harness). |
 | **Iteration** | One pass of the Loop: judge → improve → verify → commit → record. |
@@ -49,7 +50,7 @@ use them consistently in code, docs, and reports.
 | **Comparison** | The single file (`evals/corpus/comparison.md`, backed by `comparison.json`) laying each solution's Moses Score beside its Judge score. |
 | **RuleConfig** | A single Commandment's configuration — its Budgets and detection thresholds — as an explicit frozen dataclass passed into the rule. Defaults live with the rule; `[tool.moses.rules.CNN]` overrides them. |
 | **LoneAbstraction** | A nominal abstraction (ABC / `@abstractmethod` class) with ≤1 in-codebase subclass — YAGNI indirection. A C30 over-engineering signal. |
-| **TinyClass** | A class that is a function in disguise (C30, Score v3): an `__init__` that only stores its arguments, one other method that changes no state, no other dunder, no base but `object`/`Generic`, nothing inheriting from it, and no parameter asking for it by annotation. |
+| **TinyClass** | A class that is a function in disguise (C30, Score v3): an `__init__` that only stores its arguments, one other method that changes no state (a method that only forwards to another of its methods does not count), no other dunder, no base but `object`/`Generic`, nothing inheriting from it, and no parameter asking for it by annotation. |
 | **TinyType** | A small domain data type — a Concept with little or no behavior (dataclass, NewType, Enum, NamedTuple, small value class). Exempt from #30's TinyClass signal: tiny *data* types are vocabulary, tiny *behavior* classes are indirection. |
 | **DelegationWrapper** | A class that stores an injected object and forwards ≥3 public methods to it by the same name — a layer adding no abstraction. The C4 signal. |
 | **CommandmentsConfig** | The master scoring config: every Commandment's RuleConfig; carried on `Config.commandments`. |

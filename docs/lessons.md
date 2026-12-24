@@ -474,6 +474,50 @@ non-obvious things worth remembering.
   tree, easy to forge, and not deterministic from the source); matching
   wiring calls only (`include_router`, `register_blueprint`: narrower, and
   misses the facade case).
+- **[decision] #33 judges public names only for an Application
+  (2026-12-24).** A campaign on an AI-generated service repository found
+  features scaffolded with tests and never wired in: a metrics module of 240
+  source lines with 589 test lines, an alert path, a runtime module. The
+  tests kept them looking alive. vulture over the source with tests excluded
+  found 17 such symbols, and a check for package modules nothing imports
+  found 7 (2 legitimate); #33 found none, because it judged private names
+  only. Now `[tool.moses.rules.C33] application = true` adds
+  `unused_public` (a public function or class, or a public method of a
+  class with no base but `object`, that no source refers to) and
+  `orphan_module` (a module of a regular package no other source imports or
+  names in a string), with uses counted from non-test files and the files
+  at the root that start the code (`pyproject.toml`, `setup.cfg`, a
+  `Dockerfile`, a `Procfile`, compose files, a `Makefile`: entry points and
+  server command lines such as `uvicorn app.main:app`) only; modules a
+  framework imports by file name (Django's `admin.py`, `models.py`…,
+  Celery's `tasks.py`, `migrations`) are never orphans; the `tests` detail
+  shows how often tests refer to the name. To see that, a source view
+  (`Codebase.without_tests`) keeps its test files in `set_aside_tests`:
+  evidence, never population. Off by default, so the Benchmark, judged with
+  defaults, does not move. Rejected: on by default (every library's API
+  would read as dead); a top-level `kind = "application"` key (a wider
+  surface than one rule needs); counting test references as uses (exactly
+  what hid the scaffolded features). Accepted residual, pinned: a name
+  written in any short string counts as a use, so `__all__` or a decoy
+  string clears it. Known misses: an entry point named only outside those
+  root files (a CI command, a systemd unit), and a module a framework loads
+  by a file name not in the list.
+- **[decision] #30 does not count a forwarder as a TinyClass's method
+  (2026-12-24).** Reproducing a campaign's deletions, removing a dead public
+  method that only returned `self._poll_all_inner()` failed `moses compare`:
+  the class, a storing `__init__` plus that private method, became a new
+  `tiny_class`, and ModuleDesign went from 1 flagged statement to 10, because
+  #30 had counted the forwarder as a second named method. The same count let
+  anyone hide a whole-class #30 Violation behind #3's two-statement
+  `pass_through` by adding a forwarder. A deletion of dead code must not
+  surface a Violation, and a forwarder must not hide one, so a method that
+  only forwards its arguments to another method of its class on `self` is
+  not a named method. The shape is #3's, factored into
+  `_ast_helpers.forwarded_call` so the two rules cannot drift; #30 adds that
+  the receiver is the instance and the target a method of the class (a
+  forward to a stored object or callable is behaviour, and still counts).
+  Decorators are not considered: a decorated forwarder adds no behaviour
+  either. Pinned in `test_adversarial_gaming.py` and `test_compare.py`.
 - **Memoise parsed ASTs on the SourceFile, not on `id()`.** Object ids get
   recycled, which caused cross-run cache collisions. Store the tree as an
   attribute on the SourceFile instead.

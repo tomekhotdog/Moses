@@ -1,7 +1,8 @@
 """Commandment 33 — Dead code.
 
 Code that cannot run or is never used: a reader still has to understand it,
-and a maintainer still has to keep it compiling. Three patterns:
+and a maintainer still has to keep it compiling. Three patterns, and two more
+for an Application:
 
 - ``unreachable``: statements after a ``return``, ``raise``, ``continue`` or
   ``break`` in the same block; the Span is those statements. A lone ``yield``,
@@ -20,20 +21,25 @@ callbacks (handed on as a value, or reached as an attribute), and functions
 the Codebase itself never calls by name (their callers are elsewhere). A
 private name reached only through a computed ``getattr`` is reported as
 unused, and so is one that only tests use: the Tablet does not see tests.
-A name written in a string of up to ``MAX_NAMING_STRING`` characters counts
+A name written in a string of up to 200 characters counts
 as a reference (``__all__``, ``getattr(module, "name")``, a quoted
 annotation). ``None`` when no file parses.
+
+With ``application = true`` (``[tool.moses.rules.C33]``), two more
+reasons for an Application, ``unused_public`` and ``orphan_module``: see
+``_dead_code_public``. Off by default, because a library's public names are
+its API and their callers are elsewhere.
 """
 
 from __future__ import annotations
 
 import ast
-import re
 from collections import Counter
 from dataclasses import dataclass
 
 from ..models import Violation
 from ._ast_helpers import code_index, is_dunder, is_private, is_string_statement, parse_file, walk
+from ._dead_code_public import DEFINITIONS, application_violations, references
 from .base import Commandment
 
 NUMBER = 33
@@ -41,14 +47,14 @@ NAME = "Dead code"
 
 _EXITS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
 _BLOCKS = ("body", "orelse", "finalbody")
-_DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 _FRAME_READERS = frozenset({"locals", "vars"})
-MAX_NAMING_STRING = 200  # longer strings are text, not names
 
 
 @dataclass(frozen=True)
 class RuleConfig:
-    pass
+    # An application's public names have no callers outside the Codebase; a
+    # library's do (they are its API), so the default is off.
+    application: bool = False
 
 
 def _is_placeholder(statement: ast.stmt) -> bool:
@@ -81,35 +87,14 @@ def _unreachable(source) -> list[tuple[str, int, int]]:
     ]
 
 
-_WORD = re.compile(r"\w+")
-
-
-def _references(tree: ast.Module) -> Counter:
-    """How often each name is referred to: read, reached as an attribute, or
-    imported from this module's siblings."""
-    counts: Counter = Counter()
-    for node in walk(tree):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
-            counts[node.id] += 1
-        elif isinstance(node, ast.Attribute):
-            counts[node.attr] += 1
-        elif isinstance(node, ast.ImportFrom):
-            counts.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if len(node.value) <= MAX_NAMING_STRING:
-                # __all__, getattr(module, "name"), a "list[_Row]" annotation
-                counts.update(set(_WORD.findall(node.value)))
-    return counts
-
-
 def _unused_private(tree: ast.Module, everywhere: Counter) -> list[ast.AST]:
     found = []
     for node in tree.body:
-        if not isinstance(node, _DEFS) or node.decorator_list:
+        if not isinstance(node, DEFINITIONS) or node.decorator_list:
             continue
         if not is_private(node.name) or is_dunder(node.name):
             continue
-        if everywhere[node.name] == _references(node)[node.name]:
+        if everywhere[node.name] == references(node)[node.name]:
             found.append(node)  # every reference is its own (recursion)
     return found
 
@@ -192,9 +177,9 @@ class DeadCode(Commandment):
             return None
         everywhere: Counter = Counter()
         for _source, tree in trees:
-            everywhere.update(_references(tree))
+            everywhere.update(references(tree))
         uses = _Uses.of([tree for _source, tree in trees])
-        found = []
+        found = application_violations(codebase, trees) if config.application else []
 
         def flag(reason, relpath, symbol, line, end_line, **detail):
             found.append(

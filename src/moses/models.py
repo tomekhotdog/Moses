@@ -108,7 +108,10 @@ class Codebase:
     read or found generated, each with its reason; ``excluded_count`` counts
     the files an exclusion left out; ``discovery`` says how the files were
     found. ``unjudged`` holds the relpaths of every Python file found and
-    left out: it exists, so an import of it reaches it, not its package."""
+    left out: it exists, so an import of it reaches it, not its package.
+    ``set_aside_tests`` holds the test files a source view (``without_tests``)
+    left out: evidence a rule may read (who refers to a name), never part
+    of its population."""
 
     root: Path
     files: list[SourceFile] = field(default_factory=list)
@@ -116,6 +119,7 @@ class Codebase:
     excluded_count: int = 0
     discovery: dict = field(default_factory=dict)
     unjudged: list[str] = field(default_factory=list)
+    set_aside_tests: list[SourceFile] = field(default_factory=list)
 
     @property
     def total_loc(self) -> int:
@@ -132,7 +136,12 @@ class Codebase:
 
     def without_tests(self) -> "Codebase":
         """The same tree minus test files: the population of every source Tablet."""
-        return Codebase(root=self.root, files=[f for f in self.files if not f.is_test], unjudged=self.unjudged)
+        return Codebase(
+            root=self.root,
+            files=[f for f in self.files if not f.is_test],
+            unjudged=self.unjudged,
+            set_aside_tests=[*self.set_aside_tests, *(f for f in self.files if f.is_test)],
+        )
 
 
 @dataclass(frozen=True)

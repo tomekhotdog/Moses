@@ -6,6 +6,7 @@ module and name: two classes called ``Store`` are two classes."""
 from __future__ import annotations
 
 import signal
+import textwrap
 
 from moses.commandments._ast_helpers import parse_file, statement_lines
 from moses.commandments.c28_program_to_interfaces import ProgramToInterfaces
@@ -475,6 +476,52 @@ def test_a_class_with_no_named_method_is_a_value_a_marker_or_a_protocol_object(m
                 return open(self.path)
     """
     assert [symbol for _r, symbol, *_ in _run(PatternParsimony, make_codebase, source)] == ["Loader"]
+
+
+def _with_method(source: str, method: str) -> str:
+    """``source`` with ``method``, an already indented block of lines, added
+    at its end, so inside the class the source ends with."""
+    return source + "\n" + method
+
+
+def test_a_forwarder_is_not_a_second_method(make_codebase):
+    # A method that only hands its arguments to another method on `self`
+    # (#3's pass-through) adds no behaviour: the class is as much a function
+    # in disguise with it as without it. Counted, it would hide the TinyClass,
+    # and deleting the dead forwarder would surface the TinyClass as new.
+    forwarders = {
+        "returned": "def welcome(self, other):\n            return self.greet(other)\n",
+        "called": "def welcome(self, other):\n            self.greet(other)\n",
+        "documented": 'def welcome(self, other):\n            """Greets."""\n            return self.greet(other)\n',
+        "awaited": "async def welcome(self, other):\n            return await self.greet(other)\n",
+        "decorated": "@logged\n        def welcome(self, other):\n            return self.greet(other)\n",
+    }
+    for kind, forwarder in forwarders.items():
+        source = _with_method(DISGUISED, "        " + forwarder)
+        found = _run(PatternParsimony, make_codebase, source)
+        assert [(reason, symbol, detail) for reason, symbol, _line, _end, detail in found] == [
+            ("tiny_class", "Greeter", {"methods": 1})
+        ], kind
+        assert found[0][3] == len(textwrap.dedent(source).strip("\n").splitlines()), kind  # the whole class
+
+
+def test_a_second_method_that_does_work_of_its_own_still_counts(make_codebase):
+    # Two methods with behaviour of their own are a small class, not a
+    # function in disguise. Calling `self.greet` does not make a method a
+    # forwarder when it also computes an argument, uses the result, does
+    # another step, or forwards to a stored object rather than a method.
+    second_methods = {
+        "real": "def part(self, other):\n            return self.name + other\n",
+        "uses the result": "def shout(self, other):\n            return self.greet(other).upper()\n",
+        "computes an argument": "def welcome(self, other):\n            return self.greet(other + '!')\n",
+        "another step": "def welcome(self, other):\n            print(other)\n            return self.greet(other)\n",
+        "a keyword": "def welcome(self, other):\n            return self.greet(other=other)\n",
+        "a stored object": "def upper(self):\n            return self.name.upper()\n",
+        "a stored callable": "def welcome(self, other):\n            return self.loud(other)\n",
+    }
+    for kind, method in second_methods.items():
+        assert _tiny(make_codebase, _with_method(DISGUISED, "        " + method)) == [], kind
+    assert _tiny(make_codebase, DISGUISED) == ["Greeter"]  # guard: one method is flagged
 
 
 def test_a_base_that_leaves_its_method_to_subclasses_is_an_abstraction(make_codebase):
