@@ -297,9 +297,12 @@ reported and weigh nothing.
   mutated line. `None` when mutmut is not installed or made no mutant. No
   Budget.
 - **#26 Test health** — `untested_module`: a source module that no asserting
-  test imports, directly or through one hop of re-export by a package
-  `__init__` (Span the module, line 1 to its last statement; with no test at
-  all, every module is flagged and the share is 1.0). `no_assertions`: a test
+  test reaches: by importing it, by taking a name re-exported from it
+  (followed re-export by re-export to the module that defines it), or
+  through its only importer, when that one source module (package
+  `__init__` files aside) is reached (Span the module, line 1 to its last
+  statement; with no test at all, every module is flagged and the share is
+  1.0). `no_assertions`: a test
   function that asserts nothing, directly or through an asserting or
   `check*` helper (Span the whole test; in a test file, so weightless). No
   Budget.

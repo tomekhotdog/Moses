@@ -74,7 +74,7 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 | ErrorHandling | FlaggedShare q1 0.0310 to q3 0.0667 | 542.0 statements at the median size (15,167), 86.8 at the smallest (2,430) |
 | Hygiene | FlaggedShare q1 0.0065 to q3 0.0151 | 131.1 statements at the median size (15,167), 21.0 at the smallest (2,430) |
 | ModuleDesign | FlaggedShare q1 0.0435 to q3 0.0966 | 805.4 statements at the median size (15,167), 129.0 at the smallest (2,430) |
-| Tests | FlaggedShare q1 0.1252 to q3 0.4002 | 4170.1 statements at the median size (15,167), 668.1 at the smallest (2,430) |
+| Tests | FlaggedShare q1 0.0652 to q3 0.3389 | 4151.1 statements at the median size (15,167), 665.1 at the smallest (2,430) |
 | #1 | fires in 80 of 80 | FlaggedShare min 0.001, median 0.008, max 0.051 |
 | #2 | fires in 70 of 80 | FlaggedShare min 0.000, median 0.024, max 0.138 |
 | #3 | fires in 79 of 80 | FlaggedShare min 0.000, median 0.002, max 0.011 |
@@ -98,7 +98,7 @@ can decide; REPORTED ones cannot be decided yet and are shown for the record.
 | #23 | fires in 80 of 80 | FlaggedShare min 0.011, median 0.028, max 0.063 |
 | #24 | fires in 80 of 80 | FlaggedShare min 0.008, median 0.023, max 0.059 |
 | #25 | fires in 80 of 80 | FlaggedShare min 0.003, median 0.012, max 0.067 |
-| #26 | fires in 80 of 80 | FlaggedShare min 0.007, median 0.215, max 0.994 |
+| #26 | fires in 80 of 80 | FlaggedShare min 0.001, median 0.170, max 0.994 |
 | #27 | fires in 80 of 80 | FlaggedShare min 0.000, median 0.022, max 0.072 |
 | #28 | fires in 55 of 58 | FlaggedShare min 0.000, median 0.007, max 0.073 |
 | #29 | fires in 56 of 80 | FlaggedShare min 0.000, median 0.001, max 0.018 |

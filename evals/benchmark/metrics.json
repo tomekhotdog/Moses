@@ -4,7 +4,7 @@
     "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 9470,
     "tablets": {
       "Complexity": 0.436162,
@@ -13,7 +13,7 @@
       "ModuleDesign": 0.106173,
       "Clarity": 0.135391,
       "Hygiene": 0.036356,
-      "Tests": 0.038683
+      "Tests": 0.037449
     },
     "commandments": {
       "11": 0.3063,
@@ -46,7 +46,7 @@
       "7": 0.0128,
       "33": 0.0004,
       "34": 0.0261,
-      "26": 0.0387
+      "26": 0.0374
     },
     "statements": 2430
   },
@@ -55,7 +55,7 @@
     "sha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 14376,
     "tablets": {
       "Complexity": 0.358632,
@@ -64,7 +64,7 @@
       "ModuleDesign": 0.108108,
       "Clarity": 0.12814,
       "Hygiene": 0.00953,
-      "Tests": 0.260731
+      "Tests": 0.117329
     },
     "commandments": {
       "11": 0.1517,
@@ -97,7 +97,7 @@
       "7": 0.0041,
       "33": 0.0,
       "34": 0.0079,
-      "26": 0.2607
+      "26": 0.1173
     },
     "statements": 3145
   },
@@ -106,7 +106,7 @@
     "sha": "49943b5a94413a530761350f04e896f76e8d620e",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 13459,
     "tablets": {
       "Complexity": 0.426374,
@@ -115,7 +115,7 @@
       "ModuleDesign": 0.072797,
       "Clarity": 0.112156,
       "Hygiene": 0.038301,
-      "Tests": 0.239638
+      "Tests": 0.15883
     },
     "commandments": {
       "11": 0.1834,
@@ -148,7 +148,7 @@
       "7": 0.0049,
       "33": 0.0007,
       "34": 0.0341,
-      "26": 0.2396
+      "26": 0.1588
     },
     "statements": 2871
   },
@@ -157,7 +157,7 @@
     "sha": "db70c3c1a3369c2a0ae26ceb92239abaf305e17b",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 107700,
     "tablets": {
       "Complexity": 0.707975,
@@ -166,7 +166,7 @@
       "ModuleDesign": 0.079842,
       "Clarity": 0.165415,
       "Hygiene": 0.020308,
-      "Tests": 0.033597
+      "Tests": 0.031621
     },
     "commandments": {
       "11": 0.5502,
@@ -200,7 +200,7 @@
       "7": 0.002,
       "33": 0.0016,
       "34": 0.0174,
-      "26": 0.0336
+      "26": 0.0316
     },
     "statements": 5060
   },
@@ -209,7 +209,7 @@
     "sha": "6fa1a5a554c0d6e0c643604d2125376d181eea7c",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 456126,
     "tablets": {
       "Complexity": 0.541629,
@@ -218,7 +218,7 @@
       "ModuleDesign": 0.072976,
       "Clarity": 0.180011,
       "Hygiene": 0.004576,
-      "Tests": 0.12796
+      "Tests": 0.10028
     },
     "commandments": {
       "11": 0.324,
@@ -252,7 +252,7 @@
       "7": 0.0008,
       "33": 0.0,
       "34": 0.0038,
-      "26": 0.128
+      "26": 0.1003
     },
     "statements": 74312
   },
@@ -261,7 +261,7 @@
     "sha": "7131a970fdf1170822d2a31ff88b7366e0ac6266",
     "kind": "service",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 700165,
     "tablets": {
       "Complexity": 0.472307,
@@ -270,7 +270,7 @@
       "ModuleDesign": 0.190445,
       "Clarity": 0.127735,
       "Hygiene": 0.006496,
-      "Tests": 0.424084
+      "Tests": 0.348887
     },
     "commandments": {
       "11": 0.1816,
@@ -304,7 +304,7 @@
       "7": 0.0006,
       "33": 0.0003,
       "34": 0.0056,
-      "26": 0.4241
+      "26": 0.3489
     },
     "statements": 83368
   },
@@ -313,7 +313,7 @@
     "sha": "f6ee80e153b7309b04bca598846431fe9c4a7249",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 158641,
     "tablets": {
       "Complexity": 0.433669,
@@ -322,7 +322,7 @@
       "ModuleDesign": 0.057303,
       "Clarity": 0.149883,
       "Hygiene": 0.011446,
-      "Tests": 0.265282
+      "Tests": 0.128138
     },
     "commandments": {
       "11": 0.207,
@@ -356,7 +356,7 @@
       "7": 0.0007,
       "33": 0.0019,
       "34": 0.0088,
-      "26": 0.2653
+      "26": 0.1281
     },
     "statements": 21430
   },
@@ -365,7 +365,7 @@
     "sha": "35f61a7c1eac2610f4cd50fdf6e3e87dbd9bb85a",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 121479,
     "tablets": {
       "Complexity": 0.5861,
@@ -374,7 +374,7 @@
       "ModuleDesign": 0.071592,
       "Clarity": 0.190591,
       "Hygiene": 0.006407,
-      "Tests": 0.202364
+      "Tests": 0.199352
     },
     "commandments": {
       "11": 0.3898,
@@ -408,7 +408,7 @@
       "7": 0.0009,
       "33": 0.0,
       "34": 0.0055,
-      "26": 0.2024
+      "26": 0.1994
     },
     "statements": 21916
   },
@@ -417,7 +417,7 @@
     "sha": "8f86452ed3b4eb127b9a585bc4af7c58658adfbc",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 353767,
     "tablets": {
       "Complexity": 0.720302,
@@ -426,7 +426,7 @@
       "ModuleDesign": 0.09084,
       "Clarity": 0.291807,
       "Hygiene": 0.002886,
-      "Tests": 0.025139
+      "Tests": 0.01777
     },
     "commandments": {
       "11": 0.4938,
@@ -459,7 +459,7 @@
       "7": 0.0008,
       "33": 0.0,
       "34": 0.0021,
-      "26": 0.0251
+      "26": 0.0178
     },
     "statements": 42206
   },
@@ -468,7 +468,7 @@
     "sha": "4d589545f7c2128c8f62b3dab1080f00e8d2f8b6",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 405122,
     "tablets": {
       "Complexity": 0.724064,
@@ -477,7 +477,7 @@
       "ModuleDesign": 0.121518,
       "Clarity": 0.15022,
       "Hygiene": 0.012927,
-      "Tests": 0.319933
+      "Tests": 0.212098
     },
     "commandments": {
       "11": 0.4731,
@@ -511,7 +511,7 @@
       "7": 0.0006,
       "33": 0.0001,
       "34": 0.0123,
-      "26": 0.3199
+      "26": 0.2121
     },
     "statements": 75569
   },
@@ -520,7 +520,7 @@
     "sha": "6df8aa840a216f3e9f8ba0554d895402b28634b8",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 43097,
     "tablets": {
       "Complexity": 0.764589,
@@ -529,7 +529,7 @@
       "ModuleDesign": 0.074787,
       "Clarity": 0.25137,
       "Hygiene": 0.003627,
-      "Tests": 0.014078
+      "Tests": 0.011721
     },
     "commandments": {
       "11": 0.3795,
@@ -563,7 +563,7 @@
       "7": 0.0018,
       "33": 0.0001,
       "34": 0.0017,
-      "26": 0.0141
+      "26": 0.0117
     },
     "statements": 15698
   },
@@ -572,7 +572,7 @@
     "sha": "fad4daec24f7650bf1b71f9ecc3ef100a5a0c8e8",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 59121,
     "tablets": {
       "Complexity": 0.598327,
@@ -581,7 +581,7 @@
       "ModuleDesign": 0.140637,
       "Clarity": 0.125629,
       "Hygiene": 0.007492,
-      "Tests": 0.117065
+      "Tests": 0.085548
     },
     "commandments": {
       "11": 0.3591,
@@ -615,7 +615,7 @@
       "7": 0.0007,
       "33": 0.0001,
       "34": 0.007,
-      "26": 0.1171
+      "26": 0.0855
     },
     "statements": 11327
   },
@@ -624,7 +624,7 @@
     "sha": "d4da5d012d9b8110438ea995671c877f1c848b6e",
     "kind": "service",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 128705,
     "tablets": {
       "Complexity": 0.6731,
@@ -633,7 +633,7 @@
       "ModuleDesign": 0.173494,
       "Clarity": 0.178985,
       "Hygiene": 0.007996,
-      "Tests": 0.243373
+      "Tests": 0.192258
     },
     "commandments": {
       "11": 0.2169,
@@ -667,7 +667,7 @@
       "7": 0.0008,
       "33": 0.0003,
       "34": 0.0071,
-      "26": 0.2434
+      "26": 0.1923
     },
     "statements": 25315
   },
@@ -676,7 +676,7 @@
     "sha": "60426497cb739d93b5a9420dc0e700bcadc8f123",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 179340,
     "tablets": {
       "Complexity": 0.403714,
@@ -685,7 +685,7 @@
       "ModuleDesign": 0.042995,
       "Clarity": 0.189263,
       "Hygiene": 0.002313,
-      "Tests": 0.444432
+      "Tests": 0.443948
     },
     "commandments": {
       "11": 0.2209,
@@ -718,7 +718,7 @@
       "7": 0.001,
       "33": 0.0002,
       "34": 0.0012,
-      "26": 0.4444
+      "26": 0.4439
     },
     "statements": 37144
   },
@@ -727,7 +727,7 @@
     "sha": "224e632d3db9d445f1af027e295894b75486dba2",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 29531,
     "tablets": {
       "Complexity": 0.585828,
@@ -736,7 +736,7 @@
       "ModuleDesign": 0.027352,
       "Clarity": 0.212556,
       "Hygiene": 0.004433,
-      "Tests": 0.092931
+      "Tests": 0.081397
     },
     "commandments": {
       "11": 0.4438,
@@ -769,7 +769,7 @@
       "7": 0.0002,
       "33": 0.0,
       "34": 0.0043,
-      "26": 0.0929
+      "26": 0.0814
     },
     "statements": 6069
   },
@@ -778,7 +778,7 @@
     "sha": "e4d4b3c8864a3a976ad3d829a3e03826ba6e2f3c",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 216268,
     "tablets": {
       "Complexity": 0.390971,
@@ -787,7 +787,7 @@
       "ModuleDesign": 0.075036,
       "Clarity": 0.164839,
       "Hygiene": 0.003009,
-      "Tests": 0.154312
+      "Tests": 0.132322
     },
     "commandments": {
       "11": 0.2446,
@@ -820,7 +820,7 @@
       "7": 0.0008,
       "33": 0.0002,
       "34": 0.0021,
-      "26": 0.1543
+      "26": 0.1323
     },
     "statements": 34197
   },
@@ -829,7 +829,7 @@
     "sha": "ea5705ca4415134d16393a8e5f576937cddd2832",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 110764,
     "tablets": {
       "Complexity": 0.383712,
@@ -838,7 +838,7 @@
       "ModuleDesign": 0.087688,
       "Clarity": 0.111311,
       "Hygiene": 0.0129,
-      "Tests": 0.409059
+      "Tests": 0.338438
     },
     "commandments": {
       "11": 0.154,
@@ -871,7 +871,7 @@
       "7": 0.0023,
       "33": 0.0004,
       "34": 0.0113,
-      "26": 0.4091
+      "26": 0.3384
     },
     "statements": 19980
   },
@@ -880,7 +880,7 @@
     "sha": "d0fc22fc9fce37212e3429ac720790552f3c1063",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 288652,
     "tablets": {
       "Complexity": 0.507488,
@@ -889,7 +889,7 @@
       "ModuleDesign": 0.075097,
       "Clarity": 0.142031,
       "Hygiene": 0.01082,
-      "Tests": 0.164684
+      "Tests": 0.149833
     },
     "commandments": {
       "11": 0.3518,
@@ -923,7 +923,7 @@
       "7": 0.002,
       "33": 0.0002,
       "34": 0.0087,
-      "26": 0.1647
+      "26": 0.1498
     },
     "statements": 66394
   },
@@ -932,7 +932,7 @@
     "sha": "5dac529d0c5e547284cb896a0065fe7f41567adc",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 43481,
     "tablets": {
       "Complexity": 0.643614,
@@ -941,7 +941,7 @@
       "ModuleDesign": 0.101308,
       "Clarity": 0.197501,
       "Hygiene": 0.008523,
-      "Tests": 0.311557
+      "Tests": 0.282539
     },
     "commandments": {
       "11": 0.4494,
@@ -974,7 +974,7 @@
       "7": 0.0027,
       "33": 0.0008,
       "34": 0.0051,
-      "26": 0.3116
+      "26": 0.2825
     },
     "statements": 11924
   },
@@ -983,7 +983,7 @@
     "sha": "b354c4e44b12be4bbec3e54853dc82ed80e4845f",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 193345,
     "tablets": {
       "Complexity": 0.48787,
@@ -992,7 +992,7 @@
       "ModuleDesign": 0.067604,
       "Clarity": 0.144297,
       "Hygiene": 0.029096,
-      "Tests": 0.033296
+      "Tests": 0.030234
     },
     "commandments": {
       "11": 0.2806,
@@ -1026,7 +1026,7 @@
       "7": 0.0015,
       "33": 0.0005,
       "34": 0.0272,
-      "26": 0.0333
+      "26": 0.0302
     },
     "statements": 41477
   },
@@ -1035,7 +1035,7 @@
     "sha": "772b93906c25e727b15a9e2a1d40bd68576d8b42",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 56619,
     "tablets": {
       "Complexity": 0.489967,
@@ -1044,7 +1044,7 @@
       "ModuleDesign": 0.094524,
       "Clarity": 0.135582,
       "Hygiene": 0.007603,
-      "Tests": 0.399413
+      "Tests": 0.371045
     },
     "commandments": {
       "11": 0.2582,
@@ -1077,7 +1077,7 @@
       "7": 0.0034,
       "33": 0.0005,
       "34": 0.0046,
-      "26": 0.3994
+      "26": 0.371
     },
     "statements": 17731
   },
@@ -1086,7 +1086,7 @@
     "sha": "9fadad99a5c85ac9d2553e9617721d2c111a6b43",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 62526,
     "tablets": {
       "Complexity": 0.492814,
@@ -1095,7 +1095,7 @@
       "ModuleDesign": 0.017424,
       "Clarity": 0.156813,
       "Hygiene": 0.013825,
-      "Tests": 0.437909
+      "Tests": 0.432471
     },
     "commandments": {
       "11": 0.312,
@@ -1128,7 +1128,7 @@
       "7": 0.0024,
       "33": 0.0003,
       "34": 0.0111,
-      "26": 0.4379
+      "26": 0.4325
     },
     "statements": 9929
   },
@@ -1137,7 +1137,7 @@
     "sha": "e0eadcd2c2411832c7e51085c901f4e9e8e293d0",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 79330,
     "tablets": {
       "Complexity": 0.384854,
@@ -1146,7 +1146,7 @@
       "ModuleDesign": 0.074185,
       "Clarity": 0.155409,
       "Hygiene": 0.004309,
-      "Tests": 0.292371
+      "Tests": 0.281587
     },
     "commandments": {
       "11": 0.1953,
@@ -1179,7 +1179,7 @@
       "7": 0.0026,
       "33": 0.0,
       "34": 0.0017,
-      "26": 0.2924
+      "26": 0.2816
     },
     "statements": 17618
   },
@@ -1188,7 +1188,7 @@
     "sha": "30ef997a35b1570748e4b015cecba707727a1f15",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 89854,
     "tablets": {
       "Complexity": 0.154651,
@@ -1197,7 +1197,7 @@
       "ModuleDesign": 0.074295,
       "Clarity": 0.12044,
       "Hygiene": 0.036022,
-      "Tests": 0.208529
+      "Tests": 0.203837
     },
     "commandments": {
       "11": 0.0345,
@@ -1231,7 +1231,7 @@
       "7": 0.0018,
       "33": 0.0004,
       "34": 0.0353,
-      "26": 0.2085
+      "26": 0.2038
     },
     "statements": 14281
   },
@@ -1240,7 +1240,7 @@
     "sha": "1552ca5cf831d31d84698461cfe9bff91716ab6d",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 61739,
     "tablets": {
       "Complexity": 0.246661,
@@ -1249,7 +1249,7 @@
       "ModuleDesign": 0.086776,
       "Clarity": 0.118111,
       "Hygiene": 0.013293,
-      "Tests": 0.391402
+      "Tests": 0.342815
     },
     "commandments": {
       "11": 0.0953,
@@ -1283,7 +1283,7 @@
       "7": 0.0026,
       "33": 0.0004,
       "34": 0.0106,
-      "26": 0.3914
+      "26": 0.3428
     },
     "statements": 21446
   },
@@ -1292,7 +1292,7 @@
     "sha": "0b56864659260b0af3f453ca8fac61b75f615620",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 45143,
     "tablets": {
       "Complexity": 0.914202,
@@ -1344,7 +1344,7 @@
     "sha": "c97fbad27026155d066e17cc8f76b64aaa74c100",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 22650,
     "tablets": {
       "Complexity": 0.340911,
@@ -1353,7 +1353,7 @@
       "ModuleDesign": 0.070681,
       "Clarity": 0.081152,
       "Hygiene": 0.018509,
-      "Tests": 0.161606
+      "Tests": 0.04712
     },
     "commandments": {
       "11": 0.0786,
@@ -1387,7 +1387,7 @@
       "7": 0.003,
       "33": 0.0,
       "34": 0.0157,
-      "26": 0.1616
+      "26": 0.0471
     },
     "statements": 5730
   },
@@ -1396,7 +1396,7 @@
     "sha": "fe1a7d4e778f86ac73f77faf7ab3898605a028c2",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 14579,
     "tablets": {
       "Complexity": 0.541343,
@@ -1405,7 +1405,7 @@
       "ModuleDesign": 0.052632,
       "Clarity": 0.11637,
       "Hygiene": 0.006475,
-      "Tests": 0.423445
+      "Tests": 0.423274
     },
     "commandments": {
       "11": 0.392,
@@ -1439,7 +1439,7 @@
       "7": 0.0012,
       "33": 0.0,
       "34": 0.0053,
-      "26": 0.4234
+      "26": 0.4233
     },
     "statements": 5852
   },
@@ -1448,7 +1448,7 @@
     "sha": "c7af1e524d15f0c0a65c2ab5dbbc65ceed3464d1",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 70935,
     "tablets": {
       "Complexity": 0.733586,
@@ -1457,7 +1457,7 @@
       "ModuleDesign": 0.104839,
       "Clarity": 0.175744,
       "Hygiene": 0.004546,
-      "Tests": 0.860854
+      "Tests": 0.851317
     },
     "commandments": {
       "11": 0.5224,
@@ -1491,7 +1491,7 @@
       "7": 0.003,
       "33": 0.0,
       "34": 0.0015,
-      "26": 0.8609
+      "26": 0.8513
     },
     "statements": 32297
   },
@@ -1500,7 +1500,7 @@
     "sha": "3351adad0a09f6a57a202219d3e52fe794672421",
     "kind": "service",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 329535,
     "tablets": {
       "Complexity": 0.601845,
@@ -1509,7 +1509,7 @@
       "ModuleDesign": 0.155429,
       "Clarity": 0.11575,
       "Hygiene": 0.006755,
-      "Tests": 0.095393
+      "Tests": 0.071671
     },
     "commandments": {
       "11": 0.2219,
@@ -1543,7 +1543,7 @@
       "7": 0.0014,
       "33": 0.0003,
       "34": 0.0054,
-      "26": 0.0954
+      "26": 0.0717
     },
     "statements": 77270
   },
@@ -1552,7 +1552,7 @@
     "sha": "ac6755fa83cbeab3e713d4bccaa2530d3fe7e4f3",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 85418,
     "tablets": {
       "Complexity": 0.445855,
@@ -1561,7 +1561,7 @@
       "ModuleDesign": 0.087344,
       "Clarity": 0.18015,
       "Hygiene": 0.018242,
-      "Tests": 0.64964
+      "Tests": 0.630343
     },
     "commandments": {
       "11": 0.2996,
@@ -1595,7 +1595,7 @@
       "7": 0.0077,
       "33": 0.0003,
       "34": 0.0103,
-      "26": 0.6496
+      "26": 0.6303
     },
     "statements": 27466
   },
@@ -1604,7 +1604,7 @@
     "sha": "ec76ffff2bd67d434e5ad4d83119e43b141b15aa",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 36221,
     "tablets": {
       "Complexity": 0.65931,
@@ -1613,7 +1613,7 @@
       "ModuleDesign": 0.05965,
       "Clarity": 0.19722,
       "Hygiene": 0.005768,
-      "Tests": 0.007495
+      "Tests": 0.000937
     },
     "commandments": {
       "11": 0.4648,
@@ -1646,7 +1646,7 @@
       "7": 0.0033,
       "33": 0.0005,
       "34": 0.002,
-      "26": 0.0075
+      "26": 0.0009
     },
     "statements": 6404
   },
@@ -1655,7 +1655,7 @@
     "sha": "bbff0794fc9992a77e214e86416fabf50e3ceeaf",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 145217,
     "tablets": {
       "Complexity": 0.77849,
@@ -1664,7 +1664,7 @@
       "ModuleDesign": 0.052731,
       "Clarity": 0.225188,
       "Hygiene": 0.00972,
-      "Tests": 0.363429
+      "Tests": 0.317863
     },
     "commandments": {
       "11": 0.5755,
@@ -1698,7 +1698,7 @@
       "7": 0.0027,
       "33": 0.0001,
       "34": 0.0069,
-      "26": 0.3634
+      "26": 0.3179
     },
     "statements": 47316
   },
@@ -1707,7 +1707,7 @@
     "sha": "05d821486998a7aa5936556632c03df1004909c0",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 220192,
     "tablets": {
       "Complexity": 0.76516,
@@ -1716,7 +1716,7 @@
       "ModuleDesign": 0.079972,
       "Clarity": 0.306117,
       "Hygiene": 0.015318,
-      "Tests": 0.499917
+      "Tests": 0.481557
     },
     "commandments": {
       "11": 0.5479,
@@ -1750,7 +1750,7 @@
       "7": 0.0031,
       "33": 0.0001,
       "34": 0.0121,
-      "26": 0.4999
+      "26": 0.4816
     },
     "statements": 108550
   },
@@ -1759,7 +1759,7 @@
     "sha": "7af6fc6b66bc32010bd1011d2f335bee4331fddd",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 94243,
     "tablets": {
       "Complexity": 0.591717,
@@ -1768,7 +1768,7 @@
       "ModuleDesign": 0.041857,
       "Clarity": 0.158745,
       "Hygiene": 0.01311,
-      "Tests": 0.279398
+      "Tests": 0.251945
     },
     "commandments": {
       "11": 0.3311,
@@ -1802,7 +1802,7 @@
       "7": 0.009,
       "33": 0.0003,
       "34": 0.0039,
-      "26": 0.2794
+      "26": 0.2519
     },
     "statements": 19925
   },
@@ -1811,7 +1811,7 @@
     "sha": "4f1ef7c45a2ed26a95fb88b8fdb7e4deb33bde4a",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 26154,
     "tablets": {
       "Complexity": 0.436383,
@@ -1820,7 +1820,7 @@
       "ModuleDesign": 0.042062,
       "Clarity": 0.199448,
       "Hygiene": 0.014116,
-      "Tests": 0.134977
+      "Tests": 0.113946
     },
     "commandments": {
       "11": 0.1666,
@@ -1853,7 +1853,7 @@
       "7": 0.0021,
       "33": 0.0031,
       "34": 0.0093,
-      "26": 0.135
+      "26": 0.1139
     },
     "statements": 5801
   },
@@ -1862,7 +1862,7 @@
     "sha": "a679624e979d204fe62bacee815b61ac6c27af54",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 37689,
     "tablets": {
       "Complexity": 0.499931,
@@ -1871,7 +1871,7 @@
       "ModuleDesign": 0.043488,
       "Clarity": 0.147969,
       "Hygiene": 0.00781,
-      "Tests": 0.113289
+      "Tests": 0.032588
     },
     "commandments": {
       "11": 0.2231,
@@ -1905,7 +1905,7 @@
       "7": 0.001,
       "33": 0.0001,
       "34": 0.0067,
-      "26": 0.1133
+      "26": 0.0326
     },
     "statements": 9083
   },
@@ -1914,7 +1914,7 @@
     "sha": "3bea415d91ba2ec2b31ef7feab8dcafb471dc592",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 61420,
     "tablets": {
       "Complexity": 0.632537,
@@ -1923,7 +1923,7 @@
       "ModuleDesign": 0.058384,
       "Clarity": 0.14632,
       "Hygiene": 0.007621,
-      "Tests": 0.40249
+      "Tests": 0.344328
     },
     "commandments": {
       "11": 0.4847,
@@ -1956,7 +1956,7 @@
       "7": 0.0031,
       "33": 0.0006,
       "34": 0.0041,
-      "26": 0.4025
+      "26": 0.3443
     },
     "statements": 18070
   },
@@ -1965,7 +1965,7 @@
     "sha": "b816048bc4c258c8514f42a401de5b8ba4c944fc",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 18553,
     "tablets": {
       "Complexity": 0.47989,
@@ -2016,7 +2016,7 @@
     "sha": "810901eb5506e1f62c0c57bf44c846e9361a78d0",
     "kind": "service",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 43898,
     "tablets": {
       "Complexity": 0.316474,
@@ -2025,7 +2025,7 @@
       "ModuleDesign": 0.025422,
       "Clarity": 0.156641,
       "Hygiene": 0.009857,
-      "Tests": 0.751642
+      "Tests": 0.719274
     },
     "commandments": {
       "11": 0.2178,
@@ -2059,7 +2059,7 @@
       "7": 0.0015,
       "33": 0.0,
       "34": 0.0084,
-      "26": 0.7516
+      "26": 0.7193
     },
     "statements": 21163
   },
@@ -2068,7 +2068,7 @@
     "sha": "5dbdf5a272c6d9401df1da4a53f127ebbd343fa1",
     "kind": "service",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 93651,
     "tablets": {
       "Complexity": 0.779639,
@@ -2077,7 +2077,7 @@
       "ModuleDesign": 0.065651,
       "Clarity": 0.254345,
       "Hygiene": 0.008767,
-      "Tests": 0.275799
+      "Tests": 0.173191
     },
     "commandments": {
       "11": 0.6411,
@@ -2111,7 +2111,7 @@
       "7": 0.0032,
       "33": 0.0003,
       "34": 0.0055,
-      "26": 0.2758
+      "26": 0.1732
     },
     "statements": 25544
   },
@@ -2120,7 +2120,7 @@
     "sha": "44761f131632771281559471d0d62094585e0e2f",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 72993,
     "tablets": {
       "Complexity": 0.384002,
@@ -2129,7 +2129,7 @@
       "ModuleDesign": 0.031614,
       "Clarity": 0.127173,
       "Hygiene": 0.004374,
-      "Tests": 0.43512
+      "Tests": 0.407889
     },
     "commandments": {
       "11": 0.3124,
@@ -2163,7 +2163,7 @@
       "7": 0.0017,
       "33": 0.0002,
       "34": 0.0036,
-      "26": 0.4351
+      "26": 0.4079
     },
     "statements": 13918
   },
@@ -2172,7 +2172,7 @@
     "sha": "58b81f9544b8308298f8296508bef55b21b7d6d3",
     "kind": "service",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 170767,
     "tablets": {
       "Complexity": 0.446238,
@@ -2224,7 +2224,7 @@
     "sha": "fdf6e2b0cdc0dcf30803a728899495cff892306c",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 121796,
     "tablets": {
       "Complexity": 0.471429,
@@ -2233,7 +2233,7 @@
       "ModuleDesign": 0.175328,
       "Clarity": 0.067051,
       "Hygiene": 0.003748,
-      "Tests": 0.165326
+      "Tests": 0.157176
     },
     "commandments": {
       "11": 0.2572,
@@ -2267,7 +2267,7 @@
       "7": 0.0003,
       "33": 0.0001,
       "34": 0.0034,
-      "26": 0.1653
+      "26": 0.1572
     },
     "statements": 18896
   },
@@ -2276,7 +2276,7 @@
     "sha": "038e8218bd802aac20e2f9a4f264000580d22405",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 143345,
     "tablets": {
       "Complexity": 0.637245,
@@ -2285,7 +2285,7 @@
       "ModuleDesign": 0.080458,
       "Clarity": 0.141449,
       "Hygiene": 0.010334,
-      "Tests": 0.732387
+      "Tests": 0.662684
     },
     "commandments": {
       "11": 0.3995,
@@ -2319,7 +2319,7 @@
       "7": 0.0031,
       "33": 0.0,
       "34": 0.0073,
-      "26": 0.7324
+      "26": 0.6627
     },
     "statements": 20085
   },
@@ -2328,7 +2328,7 @@
     "sha": "ec38f00d35d6221f56ae35085ebdde8847607a70",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 43497,
     "tablets": {
       "Complexity": 0.69848,
@@ -2337,7 +2337,7 @@
       "ModuleDesign": 0.028475,
       "Clarity": 0.285615,
       "Hygiene": 0.050085,
-      "Tests": 0.19569
+      "Tests": 0.192834
     },
     "commandments": {
       "11": 0.5666,
@@ -2370,7 +2370,7 @@
       "7": 0.0071,
       "33": 0.0,
       "34": 0.0431,
-      "26": 0.1957
+      "26": 0.1928
     },
     "statements": 11554
   },
@@ -2379,7 +2379,7 @@
     "sha": "d7463139dd906f25b6b1861691a78cecfbfe41e7",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 99125,
     "tablets": {
       "Complexity": 0.452716,
@@ -2388,7 +2388,7 @@
       "ModuleDesign": 0.111957,
       "Clarity": 0.142307,
       "Hygiene": 0.014394,
-      "Tests": 0.217541
+      "Tests": 0.179488
     },
     "commandments": {
       "11": 0.3328,
@@ -2422,7 +2422,7 @@
       "7": 0.0049,
       "33": 0.0001,
       "34": 0.0106,
-      "26": 0.2175
+      "26": 0.1795
     },
     "statements": 21812
   },
@@ -2431,7 +2431,7 @@
     "sha": "1d3598eb6c8276587e2722a768e8eba4ec84f3b5",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 37258,
     "tablets": {
       "Complexity": 0.407231,
@@ -2440,7 +2440,7 @@
       "ModuleDesign": 0.005319,
       "Clarity": 0.208444,
       "Hygiene": 0.00947,
-      "Tests": 0.183843
+      "Tests": 0.099402
     },
     "commandments": {
       "11": 0.3337,
@@ -2473,7 +2473,7 @@
       "7": 0.0015,
       "33": 0.0005,
       "34": 0.0076,
-      "26": 0.1838
+      "26": 0.0994
     },
     "statements": 6016
   },
@@ -2482,7 +2482,7 @@
     "sha": "fc7331288344255f39e55d3a97c3e05518d5a548",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 71459,
     "tablets": {
       "Complexity": 0.506208,
@@ -2491,7 +2491,7 @@
       "ModuleDesign": 0.155504,
       "Clarity": 0.137974,
       "Hygiene": 0.008594,
-      "Tests": 0.130524
+      "Tests": 0.065444
     },
     "commandments": {
       "11": 0.2345,
@@ -2525,7 +2525,7 @@
       "7": 0.0004,
       "33": 0.0,
       "34": 0.0082,
-      "26": 0.1305
+      "26": 0.0654
     },
     "statements": 13691
   },
@@ -2534,7 +2534,7 @@
     "sha": "adabc412a5097ec18ebdb82f2c998a1abf1c292a",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 98134,
     "tablets": {
       "Complexity": 0.680355,
@@ -2543,7 +2543,7 @@
       "ModuleDesign": 0.059689,
       "Clarity": 0.130877,
       "Hygiene": 0.063109,
-      "Tests": 0.054875
+      "Tests": 0.031823
     },
     "commandments": {
       "11": 0.3965,
@@ -2577,7 +2577,7 @@
       "7": 0.0011,
       "33": 0.0,
       "34": 0.0621,
-      "26": 0.0549
+      "26": 0.0318
     },
     "statements": 18697
   },
@@ -2586,7 +2586,7 @@
     "sha": "4ac0106300cd428b26ad4b373cf4a78f55f6b542",
     "kind": "service",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 25411,
     "tablets": {
       "Complexity": 0.612866,
@@ -2595,7 +2595,7 @@
       "ModuleDesign": 0.089629,
       "Clarity": 0.233312,
       "Hygiene": 0.012411,
-      "Tests": 0.772596
+      "Tests": 0.716153
     },
     "commandments": {
       "11": 0.3842,
@@ -2629,7 +2629,7 @@
       "7": 0.0026,
       "33": 0.0,
       "34": 0.0113,
-      "26": 0.7726
+      "26": 0.7162
     },
     "statements": 7955
   },
@@ -2638,7 +2638,7 @@
     "sha": "66c20cd927349e310f25790574f452917f323451",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 33297,
     "tablets": {
       "Complexity": 0.548826,
@@ -2647,7 +2647,7 @@
       "ModuleDesign": 0.056574,
       "Clarity": 0.193573,
       "Hygiene": 0.037555,
-      "Tests": 0.383714
+      "Tests": 0.312244
     },
     "commandments": {
       "11": 0.4012,
@@ -2681,7 +2681,7 @@
       "7": 0.0149,
       "33": 0.0,
       "34": 0.0244,
-      "26": 0.3837
+      "26": 0.3122
     },
     "statements": 11949
   },
@@ -2690,7 +2690,7 @@
     "sha": "1790efc1205590da7e5607623036bb1bca5df8df",
     "kind": "service",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 41472,
     "tablets": {
       "Complexity": 0.631499,
@@ -2699,7 +2699,7 @@
       "ModuleDesign": 0.026074,
       "Clarity": 0.145703,
       "Hygiene": 0.009447,
-      "Tests": 0.036328
+      "Tests": 0.021875
     },
     "commandments": {
       "11": 0.4089,
@@ -2733,7 +2733,7 @@
       "7": 0.0009,
       "33": 0.0004,
       "34": 0.0085,
-      "26": 0.0363
+      "26": 0.0219
     },
     "statements": 10240
   },
@@ -2742,7 +2742,7 @@
     "sha": "33a9c58f57225a81d820ebd47bae653264fcbc59",
     "kind": "service",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 29205,
     "tablets": {
       "Complexity": 0.344666,
@@ -2751,7 +2751,7 @@
       "ModuleDesign": 0.013066,
       "Clarity": 0.099477,
       "Hygiene": 0.007292,
-      "Tests": 0.470906
+      "Tests": 0.312195
     },
     "commandments": {
       "11": 0.2095,
@@ -2784,7 +2784,7 @@
       "7": 0.003,
       "33": 0.0003,
       "34": 0.0045,
-      "26": 0.4709
+      "26": 0.3122
     },
     "statements": 5740
   },
@@ -2793,7 +2793,7 @@
     "sha": "0f47778f551dcd2a104ceecdf407a0f625b9eb8d",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 135735,
     "tablets": {
       "Complexity": 0.730278,
@@ -2802,7 +2802,7 @@
       "ModuleDesign": 0.106193,
       "Clarity": 0.154668,
       "Hygiene": 0.019105,
-      "Tests": 0.1521
+      "Tests": 0.129198
     },
     "commandments": {
       "11": 0.3859,
@@ -2836,7 +2836,7 @@
       "7": 0.0013,
       "33": 0.0001,
       "34": 0.0178,
-      "26": 0.1521
+      "26": 0.1292
     },
     "statements": 9737
   },
@@ -2845,7 +2845,7 @@
     "sha": "c3c8a1f40d787ae9e693de7130454f491589daf9",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 521368,
     "tablets": {
       "Complexity": 0.639143,
@@ -2854,7 +2854,7 @@
       "ModuleDesign": 0.116696,
       "Clarity": 0.119626,
       "Hygiene": 0.017179,
-      "Tests": 0.087536
+      "Tests": 0.054591
     },
     "commandments": {
       "11": 0.3571,
@@ -2888,7 +2888,7 @@
       "7": 0.002,
       "33": 0.0007,
       "34": 0.0151,
-      "26": 0.0875
+      "26": 0.0546
     },
     "statements": 73730
   },
@@ -2897,7 +2897,7 @@
     "sha": "c18f7eb2bd34719f358cc9e1e243b28338a52adf",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 51613,
     "tablets": {
       "Complexity": 0.552477,
@@ -2906,7 +2906,7 @@
       "ModuleDesign": 0.122426,
       "Clarity": 0.110365,
       "Hygiene": 0.021477,
-      "Tests": 0.164069
+      "Tests": 0.138241
     },
     "commandments": {
       "11": 0.2356,
@@ -2940,7 +2940,7 @@
       "7": 0.0067,
       "33": 0.0031,
       "34": 0.0139,
-      "26": 0.1641
+      "26": 0.1382
     },
     "statements": 8789
   },
@@ -2949,7 +2949,7 @@
     "sha": "4718dbbbc89fed3f6b43def03824f9ee57ed623a",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 53413,
     "tablets": {
       "Complexity": 0.460128,
@@ -2958,7 +2958,7 @@
       "ModuleDesign": 0.082058,
       "Clarity": 0.165768,
       "Hygiene": 0.006684,
-      "Tests": 0.054764
+      "Tests": 0.034162
     },
     "commandments": {
       "11": 0.1085,
@@ -2991,7 +2991,7 @@
       "7": 0.0034,
       "33": 0.0003,
       "34": 0.003,
-      "26": 0.0548
+      "26": 0.0342
     },
     "statements": 11504
   },
@@ -3000,7 +3000,7 @@
     "sha": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 27258,
     "tablets": {
       "Complexity": 0.4024,
@@ -3009,7 +3009,7 @@
       "ModuleDesign": 0.079542,
       "Clarity": 0.158739,
       "Hygiene": 0.030588,
-      "Tests": 0.068309
+      "Tests": 0.046074
     },
     "commandments": {
       "11": 0.3105,
@@ -3043,7 +3043,7 @@
       "7": 0.0019,
       "33": 0.007,
       "34": 0.022,
-      "26": 0.0683
+      "26": 0.0461
     },
     "statements": 8725
   },
@@ -3052,7 +3052,7 @@
     "sha": "3a109ccdffe5b2d0e30684a304fbd388e99ce57b",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 32194,
     "tablets": {
       "Complexity": 0.74086,
@@ -3061,7 +3061,7 @@
       "ModuleDesign": 0.096018,
       "Clarity": 0.147456,
       "Hygiene": 0.00376,
-      "Tests": 0.044137
+      "Tests": 0.032633
     },
     "commandments": {
       "11": 0.4887,
@@ -3095,7 +3095,7 @@
       "7": 0.0009,
       "33": 0.0,
       "34": 0.0029,
-      "26": 0.0441
+      "26": 0.0326
     },
     "statements": 9040
   },
@@ -3104,7 +3104,7 @@
     "sha": "8c3143458ca38858ffea258ea1d5f22702f99da2",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 56847,
     "tablets": {
       "Complexity": 0.270043,
@@ -3113,7 +3113,7 @@
       "ModuleDesign": 0.036177,
       "Clarity": 0.181581,
       "Hygiene": 0.002085,
-      "Tests": 0.338464
+      "Tests": 0.239586
     },
     "commandments": {
       "11": 0.1012,
@@ -3147,7 +3147,7 @@
       "7": 0.0005,
       "33": 0.0,
       "34": 0.0016,
-      "26": 0.3385
+      "26": 0.2396
     },
     "statements": 11499
   },
@@ -3156,7 +3156,7 @@
     "sha": "245baf71ad5d7031abc1ecca90e7d52ac833de1e",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 57950,
     "tablets": {
       "Complexity": 0.546879,
@@ -3165,7 +3165,7 @@
       "ModuleDesign": 0.045585,
       "Clarity": 0.092569,
       "Hygiene": 0.011324,
-      "Tests": 0.138596
+      "Tests": 0.10067
     },
     "commandments": {
       "11": 0.2571,
@@ -3199,7 +3199,7 @@
       "7": 0.0021,
       "33": 0.0001,
       "34": 0.0092,
-      "26": 0.1386
+      "26": 0.1007
     },
     "statements": 13579
   },
@@ -3208,7 +3208,7 @@
     "sha": "39807a20b01891689e9d63510f4354d5b2b12b9d",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 103185,
     "tablets": {
       "Complexity": 0.527573,
@@ -3217,7 +3217,7 @@
       "ModuleDesign": 0.092853,
       "Clarity": 0.11499,
       "Hygiene": 0.025449,
-      "Tests": 0.159606
+      "Tests": 0.096816
     },
     "commandments": {
       "11": 0.2023,
@@ -3251,7 +3251,7 @@
       "7": 0.0016,
       "33": 0.0001,
       "34": 0.024,
-      "26": 0.1596
+      "26": 0.0968
     },
     "statements": 14636
   },
@@ -3260,7 +3260,7 @@
     "sha": "3b49f1e0b990fe95f9959047f8bf29cfeac58af4",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 86683,
     "tablets": {
       "Complexity": 0.382667,
@@ -3269,7 +3269,7 @@
       "ModuleDesign": 0.099227,
       "Clarity": 0.073225,
       "Hygiene": 0.018269,
-      "Tests": 0.114436
+      "Tests": 0.058935
     },
     "commandments": {
       "11": 0.1496,
@@ -3303,7 +3303,7 @@
       "7": 0.0055,
       "33": 0.002,
       "34": 0.0116,
-      "26": 0.1144
+      "26": 0.0589
     },
     "statements": 16306
   },
@@ -3312,7 +3312,7 @@
     "sha": "54d5188919e74b70ddff62433a6db384ee51d19a",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 61164,
     "tablets": {
       "Complexity": 0.24184,
@@ -3321,7 +3321,7 @@
       "ModuleDesign": 0.059282,
       "Clarity": 0.11927,
       "Hygiene": 0.007841,
-      "Tests": 0.468838
+      "Tests": 0.340136
     },
     "commandments": {
       "11": 0.059,
@@ -3355,7 +3355,7 @@
       "7": 0.0019,
       "33": 0.0004,
       "34": 0.0061,
-      "26": 0.4688
+      "26": 0.3401
     },
     "statements": 22688
   },
@@ -3364,7 +3364,7 @@
     "sha": "6f5fd041a58faacd3156c79d802c277ef1252dd4",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 223869,
     "tablets": {
       "Complexity": 0.646248,
@@ -3373,7 +3373,7 @@
       "ModuleDesign": 0.118995,
       "Clarity": 0.169753,
       "Hygiene": 0.005657,
-      "Tests": 0.06666
+      "Tests": 0.060621
     },
     "commandments": {
       "11": 0.3535,
@@ -3407,7 +3407,7 @@
       "7": 0.0019,
       "33": 0.0,
       "34": 0.0038,
-      "26": 0.0667
+      "26": 0.0606
     },
     "statements": 29808
   },
@@ -3416,7 +3416,7 @@
     "sha": "5f9ef552fbc3100875c4f247efd93d3d11a95269",
     "kind": "library",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 131153,
     "tablets": {
       "Complexity": 0.699099,
@@ -3425,7 +3425,7 @@
       "ModuleDesign": 0.032657,
       "Clarity": 0.128315,
       "Hygiene": 0.025504,
-      "Tests": 0.168001
+      "Tests": 0.140327
     },
     "commandments": {
       "11": 0.4457,
@@ -3459,7 +3459,7 @@
       "7": 0.0022,
       "33": 0.0013,
       "34": 0.0222,
-      "26": 0.168
+      "26": 0.1403
     },
     "statements": 22476
   },
@@ -3468,7 +3468,7 @@
     "sha": "a0c90b4c3c643b3c7c45f5e4af075219c2a54915",
     "kind": "library",
     "stars": "<1k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 60010,
     "tablets": {
       "Complexity": 0.604857,
@@ -3477,7 +3477,7 @@
       "ModuleDesign": 0.129143,
       "Clarity": 0.088122,
       "Hygiene": 0.008538,
-      "Tests": 0.271388
+      "Tests": 0.003854
     },
     "commandments": {
       "11": 0.3198,
@@ -3511,7 +3511,7 @@
       "7": 0.001,
       "33": 0.0001,
       "34": 0.0075,
-      "26": 0.2714
+      "26": 0.0039
     },
     "statements": 11677
   },
@@ -3520,7 +3520,7 @@
     "sha": "719cbefb370bcee89449d55680969edf23a10931",
     "kind": "library",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 83960,
     "tablets": {
       "Complexity": 0.717876,
@@ -3529,7 +3529,7 @@
       "ModuleDesign": 0.116207,
       "Clarity": 0.18189,
       "Hygiene": 0.01503,
-      "Tests": 0.023447
+      "Tests": 0.0105
     },
     "commandments": {
       "11": 0.4826,
@@ -3563,7 +3563,7 @@
       "7": 0.0017,
       "33": 0.0022,
       "34": 0.0112,
-      "26": 0.0234
+      "26": 0.0105
     },
     "statements": 12667
   },
@@ -3572,7 +3572,7 @@
     "sha": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 48052,
     "tablets": {
       "Complexity": 0.816988,
@@ -3581,7 +3581,7 @@
       "ModuleDesign": 0.039534,
       "Clarity": 0.180995,
       "Hygiene": 0.002011,
-      "Tests": 0.423519
+      "Tests": 0.229586
     },
     "commandments": {
       "11": 0.5685,
@@ -3615,7 +3615,7 @@
       "7": 0.0003,
       "33": 0.0006,
       "34": 0.0011,
-      "26": 0.4235
+      "26": 0.2296
     },
     "statements": 6956
   },
@@ -3624,7 +3624,7 @@
     "sha": "fe17d260a5018470464a20faad309fc0f9f2665c",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 104274,
     "tablets": {
       "Complexity": 0.719102,
@@ -3633,7 +3633,7 @@
       "ModuleDesign": 0.081668,
       "Clarity": 0.088823,
       "Hygiene": 0.006995,
-      "Tests": 0.293116
+      "Tests": 0.258919
     },
     "commandments": {
       "11": 0.3062,
@@ -3667,7 +3667,7 @@
       "7": 0.0006,
       "33": 0.0003,
       "34": 0.0061,
-      "26": 0.2931
+      "26": 0.2589
     },
     "statements": 20265
   },
@@ -3676,7 +3676,7 @@
     "sha": "3e3f1827b91d1c9b11be8fe6a8bcdb59732d2bfe",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 66432,
     "tablets": {
       "Complexity": 0.727889,
@@ -3685,7 +3685,7 @@
       "ModuleDesign": 0.081829,
       "Clarity": 0.167924,
       "Hygiene": 0.00335,
-      "Tests": 0.180724
+      "Tests": 0.167238
     },
     "commandments": {
       "11": 0.502,
@@ -3719,7 +3719,7 @@
       "7": 0.0007,
       "33": 0.0,
       "34": 0.0027,
-      "26": 0.1807
+      "26": 0.1672
     },
     "statements": 13125
   },
@@ -3728,7 +3728,7 @@
     "sha": "6e7a28820e7da1387b16c16faf30a82e56e864ab",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 56541,
     "tablets": {
       "Complexity": 0.523954,
@@ -3737,7 +3737,7 @@
       "ModuleDesign": 0.085936,
       "Clarity": 0.115249,
       "Hygiene": 0.002243,
-      "Tests": 0.16098
+      "Tests": 0.104117
     },
     "commandments": {
       "11": 0.0602,
@@ -3771,7 +3771,7 @@
       "7": 0.0018,
       "33": 0.0005,
       "34": 0.0,
-      "26": 0.161
+      "26": 0.1041
     },
     "statements": 12486
   },
@@ -3780,7 +3780,7 @@
     "sha": "5b604c37c6c67e18e7c3e9aee6c88a8c22b98345",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 14551,
     "tablets": {
       "Complexity": 0.421633,
@@ -3789,7 +3789,7 @@
       "ModuleDesign": 0.053624,
       "Clarity": 0.132468,
       "Hygiene": 0.011673,
-      "Tests": 0.328599
+      "Tests": 0.227228
     },
     "commandments": {
       "11": 0.2452,
@@ -3823,7 +3823,7 @@
       "7": 0.0022,
       "33": 0.0002,
       "34": 0.0092,
-      "26": 0.3286
+      "26": 0.2272
     },
     "statements": 4084
   },
@@ -3832,7 +3832,7 @@
     "sha": "ea511942c7c154cc50ea567546bc503ecac8684c",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 70813,
     "tablets": {
       "Complexity": 0.444471,
@@ -3841,7 +3841,7 @@
       "ModuleDesign": 0.077822,
       "Clarity": 0.159913,
       "Hygiene": 0.010701,
-      "Tests": 0.192021
+      "Tests": 0.044792
     },
     "commandments": {
       "11": 0.2919,
@@ -3875,7 +3875,7 @@
       "7": 0.0021,
       "33": 0.0004,
       "34": 0.0082,
-      "26": 0.192
+      "26": 0.0448
     },
     "statements": 23888
   },
@@ -3884,7 +3884,7 @@
     "sha": "78bf75243d089eaa8b827de6f56e8f8816917c4d",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 220633,
     "tablets": {
       "Complexity": 0.705535,
@@ -3893,7 +3893,7 @@
       "ModuleDesign": 0.04338,
       "Clarity": 0.225129,
       "Hygiene": 0.019707,
-      "Tests": 0.777258
+      "Tests": 0.764644
     },
     "commandments": {
       "11": 0.58,
@@ -3927,7 +3927,7 @@
       "7": 0.0149,
       "33": 0.0001,
       "34": 0.005,
-      "26": 0.7773
+      "26": 0.7646
     },
     "statements": 72061
   },
@@ -3936,7 +3936,7 @@
     "sha": "dc93e4556dbf0eb302af57d75d5e3cec48f2f556",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 28555,
     "tablets": {
       "Complexity": 0.510992,
@@ -3945,7 +3945,7 @@
       "ModuleDesign": 0.032812,
       "Clarity": 0.148412,
       "Hygiene": 0.014007,
-      "Tests": 0.213335
+      "Tests": 0.206212
     },
     "commandments": {
       "11": 0.2537,
@@ -3978,7 +3978,7 @@
       "7": 0.006,
       "33": 0.0,
       "34": 0.0081,
-      "26": 0.2133
+      "26": 0.2062
     },
     "statements": 8564
   },
@@ -3987,7 +3987,7 @@
     "sha": "ffb0e830826b16970334ee6c5dfbf3391295e50f",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 157618,
     "tablets": {
       "Complexity": 0.258856,
@@ -3996,7 +3996,7 @@
       "ModuleDesign": 0.025511,
       "Clarity": 0.22646,
       "Hygiene": 0.002609,
-      "Tests": 0.262868
+      "Tests": 0.256817
     },
     "commandments": {
       "11": 0.1315,
@@ -4029,7 +4029,7 @@
       "7": 0.0009,
       "33": 0.0005,
       "34": 0.0013,
-      "26": 0.2629
+      "26": 0.2568
     },
     "statements": 39826
   },
@@ -4038,7 +4038,7 @@
     "sha": "7d1619c406ef68f142b087e2ef70a2adf6c133c7",
     "kind": "tool",
     "stars": ">10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 48958,
     "tablets": {
       "Complexity": 0.440101,
@@ -4047,7 +4047,7 @@
       "ModuleDesign": 0.09821,
       "Clarity": 0.142707,
       "Hygiene": 0.00927,
-      "Tests": 0.097535
+      "Tests": 0.064349
     },
     "commandments": {
       "11": 0.2362,
@@ -4081,7 +4081,7 @@
       "7": 0.0025,
       "33": 0.0007,
       "34": 0.0061,
-      "26": 0.0975
+      "26": 0.0643
     },
     "statements": 13349
   },
@@ -4090,7 +4090,7 @@
     "sha": "00f5dad619d2e5b306ef7894456af4c74c98ce79",
     "kind": "tool",
     "stars": "1k-10k",
-    "signature": "4ca94f17e750d17c2e8d8a72888be8518f36db740e848b35eb9c908a9e05225a",
+    "signature": "09fdd5b57b16b4a99d4bcca66b3adda96b769592fffb9f9daa631297f67de345",
     "non_blank_loc": 94115,
     "tablets": {
       "Complexity": 0.638058,
@@ -4099,7 +4099,7 @@
       "ModuleDesign": 0.025412,
       "Clarity": 0.187113,
       "Hygiene": 0.007367,
-      "Tests": 0.627806
+      "Tests": 0.613729
     },
     "commandments": {
       "11": 0.4993,
@@ -4133,7 +4133,7 @@
       "7": 0.0014,
       "33": 0.0004,
       "34": 0.0056,
-      "26": 0.6278
+      "26": 0.6137
     },
     "statements": 40847
   }

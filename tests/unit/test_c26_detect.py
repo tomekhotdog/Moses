@@ -167,16 +167,118 @@ def test_a_name_handed_on_by_a_star_import_tests_the_module_that_exports_it(make
     assert _untested(make_codebase, files) == ["pkg/_client.py", "pkg/_models.py", "pkg/_urls.py"]
 
 
-def test_two_hops_of_re_export_do_not_count(make_codebase):
-    # The package hands on `Session` from `api`, which has it from `sessions`:
-    # the test speaks for `api`, not for where `api` found the name.
+RE_EXPORT_CHAIN = {
+    "pkg/__init__.py": "from .mid import f\n",
+    "pkg/mid.py": "from .core import f\n\ndef g():\n    return f()\n",
+    "pkg/core.py": "def f():\n    return 1\n",
+    # a second importer of `core`, so only the chain can speak for it
+    "pkg/other.py": "from .core import f\n\ndef h():\n    return f()\n",
+}
+
+
+def test_a_re_export_chain_is_followed_to_the_module_that_defines_the_name(make_codebase):
+    # The package hands on `f` from `mid`, which has it from `core`: the test
+    # calls the code in `core`. Stopping one hop short sent an agent to write
+    # a direct test of `core` for a function a test already checks.
+    test = "from pkg import f\n\ndef test_f():\n    assert f() == 1\n"
+    assert _untested(make_codebase, {**RE_EXPORT_CHAIN, "tests/test_f.py": test}) == ["pkg/other.py"]
+
+
+def test_a_name_taken_from_a_plain_module_is_followed_too(make_codebase):
+    # Re-export is not a package's privilege: `from pkg.mid import f` runs
+    # `core.f` all the same.
+    test = "from pkg.mid import f\n\ndef test_f():\n    assert f() == 1\n"
+    assert _untested(make_codebase, {**RE_EXPORT_CHAIN, "tests/test_f.py": test}) == ["pkg/other.py"]
+
+
+def test_a_renamed_re_export_is_followed_by_its_original_name(make_codebase):
+    # `from .core import f as run` hands on `run`; in `core` it is `f`.
     files = {
-        "pkg/__init__.py": "from .api import Session\n",
-        "pkg/sessions.py": "class Session:\n    def send(self):\n        return 1\n",
-        "pkg/api.py": "from .sessions import Session\n\ndef get():\n    return Session().send()\n",
-        "tests/test_s.py": "from pkg import Session\n\ndef test_send():\n    assert Session().send() == 1\n",
+        **RE_EXPORT_CHAIN,
+        "pkg/__init__.py": "from .mid import run\n",
+        "pkg/mid.py": "from .core import f as run\n",
     }
-    assert _untested(make_codebase, files) == ["pkg/sessions.py"]
+    test = "from pkg import run\n\ndef test_run():\n    assert run() == 1\n"
+    assert _untested(make_codebase, {**files, "tests/test_run.py": test}) == ["pkg/other.py"]
+
+
+def test_a_cycle_of_re_exports_ends(make_codebase):
+    # Two modules that hand a name to each other must not hang the rule;
+    # both are on the chain the test reaches.
+    files = {
+        "a.py": "from b import f\n\ndef g():\n    return 1\n",
+        "b.py": "from a import f\n\ndef h():\n    return 2\n",
+        # a second importer of `b`, so only the chain can speak for it
+        "c.py": "import b\n" + textwrap.dedent(TWO_FUNCTIONS),
+        "tests/test_a.py": "from a import f, g\n\ndef test_g():\n    assert g() == 1\n",
+    }
+    assert _untested(make_codebase, files) == ["c.py"]
+
+
+# --- a module folds into its sole importer ------------------------------------
+
+SERVICE = {
+    "app.py": "import routes_users\n\ndef create_app():\n    return routes_users.router\n",
+    "routes_users.py": "router = object()\n\ndef list_users():\n    return []\n",
+}
+TEST_OF_APP = "from app import create_app\n\ndef test_app():\n    assert create_app()\n"
+
+
+def test_a_module_only_one_tested_module_imports_is_tested_through_it(make_codebase):
+    # A router wired into the app factory is the app's helper, as a function
+    # only one function uses is (#12's folding): the app's tests run it.
+    # Demanding a direct test of it sent agents to write duplicate tests.
+    assert _untested(make_codebase, {**SERVICE, "tests/test_app.py": TEST_OF_APP}) == []
+
+
+def test_a_chain_of_sole_importers_folds_all_the_way(make_codebase):
+    # app -> a -> b, each the only importer of the next: a facade over a core.
+    files = {
+        "app.py": "import a\n\ndef run():\n    return a.go()\n",
+        "a.py": "import b\n\ndef go():\n    return b.work()\n",
+        "b.py": "def work():\n    return 1\n",
+        "tests/test_app.py": "from app import run\n\ndef test_run():\n    assert run() == 1\n",
+    }
+    assert _untested(make_codebase, files) == []
+
+
+def test_a_module_two_modules_import_is_not_tested_by_one_of_them(make_codebase):
+    # Shared code is no one's helper: the test of `app` says nothing about
+    # what `worker` relies on.
+    files = {
+        "app.py": "import shared\n\ndef run():\n    return shared.f()\n",
+        "worker.py": "import shared\n\ndef work():\n    return shared.f()\n",
+        "shared.py": "def f():\n    return 1\n",
+        "tests/test_app.py": "from app import run\n\ndef test_run():\n    assert run() == 1\n",
+    }
+    assert _untested(make_codebase, files) == ["shared.py", "worker.py"]
+
+
+def test_the_helper_of_an_untested_module_stays_untested(make_codebase):
+    # Folding passes on a test; it does not invent one.
+    files = {**SERVICE, "other.py": TWO_FUNCTIONS,
+             "tests/test_other.py": "from other import add\n\ndef test_add():\n    assert add(1, 2) == 3\n"}
+    assert _untested(make_codebase, files) == ["app.py", "routes_users.py"]
+
+
+def test_a_package_init_is_no_importer_to_fold_into(make_codebase):
+    # Every module a package gathers has its `__init__` as importer; folding
+    # into it would make `import pkg` test the whole package.
+    files = {
+        "pkg/__init__.py": "from . import sub\n",
+        "pkg/sub.py": TWO_FUNCTIONS,
+        "tests/test_pkg.py": "import pkg\n\ndef test_pkg():\n    assert pkg\n",
+    }
+    assert _untested(make_codebase, files) == ["pkg/sub.py"]
+
+
+def test_an_idle_test_file_folds_nothing_in(make_codebase):
+    # A test file whose tests assert nothing speaks for nothing it imports,
+    # nor for what those modules import.
+    idle = "from app import create_app\n\ndef test_app():\n    create_app()\n"
+    files = {**SERVICE, "other.py": TWO_FUNCTIONS, "tests/test_app.py": idle,
+             "tests/test_other.py": "from other import add\n\ndef test_add():\n    assert add(1, 2) == 3\n"}
+    assert _untested(make_codebase, files) == ["app.py", "routes_users.py"]
 
 
 def test_importing_the_top_package_does_not_test_everything_it_imports(make_codebase):

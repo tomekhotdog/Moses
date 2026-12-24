@@ -208,6 +208,22 @@ def test_c26_detect_importing_every_module_is_a_known_residual(codebase_from_fil
     assert _tests_tablet(cb).flagged_share == 0.0
 
 
+SOLE_IMPORTER_APP = "import mod\nimport other\n\n\ndef main():\n    return mod, other\n"
+SMOKE_TEST_OF_APP = "import app\n\n\ndef test_app_imports():\n    assert app.main()\n"
+
+
+def test_c26_detect_a_smoke_test_of_the_app_is_a_known_residual(codebase_from_files):
+    # ACCEPTED RESIDUAL: a module folds into its sole importer, so one asserting
+    # smoke test of `app` clears every module only `app` imports (and the
+    # modules only they import). The same shape as the `assert True` residual
+    # above, through one import instead of many; #20 Mutation (with --deep) is
+    # the backstop. A module two modules import does not fold.
+    cb = codebase_from_files({"mod.py": UNTESTED_SOURCE, "other.py": UNTESTED_SOURCE,
+                              "app.py": SOLE_IMPORTER_APP, "test_app.py": SMOKE_TEST_OF_APP})
+    assert TestHealth().detect(cb, C26Config()) == []  # the dodge works
+    assert _tests_tablet(cb).flagged_share == 0.0
+
+
 def test_c26_detect_a_test_without_an_assertion_is_still_flagged(codebase_from_files):
     # CLOSED: importing a module is not testing it when the test asserts nothing.
     lazy = IMPORT_EVERYTHING.replace("assert True", "mod.business_logic(order=None)")

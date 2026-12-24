@@ -193,7 +193,8 @@ non-obvious things worth remembering.
   that imports every module and asserts `True` clears the Tablet. Known
   misses: modules loaded by dotted strings (django's locale formats, db
   backends, management commands) and names re-exported through a
-  sub-package.
+  sub-package. (Amended 2026-12-24: re-exports are followed to the end and a
+  module folds into its sole importer; see Rule implementation.)
 - **[decision] A test asserts through helpers (2026-12-11).** `no_assertions`
   accepts a call to a test-file helper that asserts or is named `check*`;
   with `check*` alone, 8 of flask's 10 and 259 of django's 615 hits were
@@ -449,6 +450,30 @@ non-obvious things worth remembering.
   an AI-generated service repository, 19 of its 28 Hygiene Violations were
   these. Only `ast.TypeAlias` was added; module-level calls (`print(…)`,
   `app.run()`) stay work.
+- **[decision] #26 folds a module into its sole importer (2026-12-24).** In a
+  pilot campaign on an AI-generated service repository, 6 of 107 pull
+  requests added direct tests for modules a route or a facade already
+  exercised, because `untested_module` counted a module as tested only when a
+  test imported it, or took a name from a package `__init__` that imported it
+  from that module, one hop only: Moses sent the agent to do busywork. Now,
+  once the directly tested set is known and until nothing changes, a source
+  module whose run-time importers (source modules other than package
+  `__init__` files) are exactly one tested module is tested: a module only
+  one module uses is its helper, as #12 folds a helper used by one function.
+  Package `__init__` files are not importers, so `import pkg` still tests the
+  package alone; idle test files still seed nothing. Re-exports are followed
+  to the end: a name a test takes from any module is chased, by its original
+  name and cycle-safe, through every module that imports it from another,
+  and every module on the chain is tested (this settles the "names
+  re-exported through a sub-package" miss of the Tests Tablet decision).
+  Accepted residual, pinned: one asserting smoke test of `app` clears every
+  module only `app` imports. Known miss: a module source code reaches only by
+  taking a name through a package has no importer but the `__init__`, and
+  does not fold. Rejected: full transitive closure (one import of the app
+  would clear every module); reading a coverage file (an artefact outside the
+  tree, easy to forge, and not deterministic from the source); matching
+  wiring calls only (`include_router`, `register_blueprint`: narrower, and
+  misses the facade case).
 - **Memoise parsed ASTs on the SourceFile, not on `id()`.** Object ids get
   recycled, which caused cross-run cache collisions. Store the tree as an
   attribute on the SourceFile instead.

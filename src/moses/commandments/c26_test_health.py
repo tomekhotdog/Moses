@@ -7,23 +7,29 @@ Codebase must never grade well: zero tests is measured, with every module
 flagged, never ``not_measured`` (spec invariant 6). ``None`` only for a
 Codebase with no file.
 
-- ``untested_module``: a source module that no asserting test imports; the
+- ``untested_module``: a source module that no asserting test reaches; the
   Span is the module, from line 1 to the end of its last statement, since no
-  test speaks for any statement of it. A test imports a module when one of
-  its imports reaches it (inside test functions and fixtures too, and
-  ``importlib.import_module("literal")``; not under ``if TYPE_CHECKING:``),
-  or when it takes from a package a name that the package's ``__init__``
-  imports from that module, by name or by ``*``: ``from requests import
-  Session``, or ``requests.Session`` after ``import requests``, tests
-  ``requests.sessions``. One hop only: a name the ``__init__`` has from a
-  module that has it from a third is charged to the second, and importing
-  the top package tests nothing but it. A test file whose tests all lack
-  assertions runs what it imports but checks nothing, so its imports speak
-  for nothing; a test file without tests (``conftest.py``, helpers) serves
-  the tests that use it, and counts. A package ``__init__`` of imports and
-  ``__all__`` alone, ``__main__.py`` and ``conftest.py`` have nothing to
-  test, unless the Codebase has no test at all: then every module is
-  flagged and the share is 1.0 (design invariant 6).
+  test speaks for any statement of it. A test reaches a module when one of
+  its imports does (inside test functions and fixtures too, and
+  ``importlib.import_module("literal")``; not under ``if TYPE_CHECKING:``);
+  when it takes from a module a name that module imports from another, by
+  name or by ``*``: the name is followed, re-export by re-export (by its
+  original name, cycle-safe), to the module that defines it, and every
+  module on the way is reached, so ``from requests import Session``, or
+  ``requests.Session`` after ``import requests``, tests
+  ``requests.sessions``; and when its only importer is reached. A module
+  that one source module alone imports at run time is that module's helper
+  (a router wired into the app factory, a core behind one facade), as a
+  helper used by one function folds into it under #12; this repeats until
+  nothing changes. Package ``__init__`` files are no importers: importing a
+  package tests nothing but it, and a module two modules import is reached
+  only on its own. A test file whose tests all lack assertions runs what it
+  imports but checks nothing, so its imports speak for nothing, nor for
+  what those modules import; a test file without tests (``conftest.py``,
+  helpers) serves the tests that use it, and counts. A package ``__init__``
+  of imports and ``__all__`` alone, ``__main__.py`` and ``conftest.py`` have
+  nothing to test, unless the Codebase has no test at all: then every
+  module is flagged and the share is 1.0 (design invariant 6).
 - ``no_assertions``: a test (a function whose name starts with ``test``, at
   the top of a test file or in a class there, not a fixture) with no
   ``assert``, no call to an ``assert*`` function or method, to
@@ -35,16 +41,21 @@ Codebase with no file.
   ``common_test(app)`` and the like.
 
 What is flagged and may be argued with: a smoke test that asserts only that
-nothing raised, and a module tested only through a module that imports it.
-What is missed: helpers are matched by name, so a test calling a function
-that shares its name with an asserting helper elsewhere in the tests counts
-as asserting. A test of ``assert True`` that imports every module clears
-them all: an accepted residual, pinned in ``test_adversarial_gaming.py``.
+nothing raised, and a module several modules import, tested only through one
+of them. What is missed: helpers are matched by name, so a test calling a
+function that shares its name with an asserting helper elsewhere in the
+tests counts as asserting; a module that source code reaches only by taking
+a name through a package has no importer but the ``__init__``, and does not
+fold. Accepted residuals, pinned in ``test_adversarial_gaming.py``: a test
+of ``assert True`` that imports every module clears them all, and one
+asserting smoke test of an application clears every module only the
+application imports.
 """
 
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..models import Violation
@@ -63,6 +74,9 @@ class RuleConfig:
 
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NOTHING_TO_TEST = frozenset({"__main__.py", "conftest.py"})
+# Where a module has a name from: (the rooted module, the name there), the
+# name ``None`` when it is that module itself (``from pkg import sub``).
+ReExport = tuple[str, str | None]
 
 
 def _tests_of(tree: ast.Module) -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
@@ -246,37 +260,92 @@ def _star_exports(tree: ast.Module | None) -> set[str]:
     return {name for name in names if not name.startswith("_")}
 
 
-def _handed_on(module: str, listed, names: ModuleNames) -> dict[str, str]:
-    """The names a package's ``__init__`` imports from modules of the
-    Codebase, each with the (rooted) module it has it from."""
+def _handed_on(module: str, listed, names: ModuleNames) -> dict[str, ReExport]:
+    """The names a module imports from other modules of the Codebase, each
+    with the (rooted) module it has it from and the name it has there:
+    ``None`` when the name is that module itself (``from pkg import sub``)."""
     known = names.spelled
-    handed: dict[str, str] = {}
+    handed: dict[str, ReExport] = {}
     for node, _targets in listed:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.asname and alias.name in known:
-                    handed.setdefault(alias.asname, known[alias.name])
+                    handed.setdefault(alias.asname, (known[alias.name], None))
             continue
         origin = names.origin(node, module)
         for alias in node.names:
             if alias.name == "*" and origin in known:
                 for name in _star_exports(parse_file(names.modules[known[origin]])):
-                    handed.setdefault(name, known[origin])
+                    handed.setdefault(name, (known[origin], name))
             if origin is None or alias.name == "*":
                 continue
             full = f"{origin}.{alias.name}"
-            owner = known[full] if full in known else known[origin] if origin in known else None
-            if owner:
-                handed.setdefault(alias.asname or alias.name, owner)
+            local = alias.asname or alias.name
+            if full in known:
+                handed.setdefault(local, (known[full], None))
+            elif origin in known:
+                handed.setdefault(local, (known[origin], alias.name))
     return handed
 
 
+def _re_export_chain(
+    module: str, name: str, handed_on: Callable[[str], dict[str, ReExport]]
+) -> set[str]:
+    """The set of modules ``name``, taken from ``module``, passes through on
+    its way from the module that defines it, ``module`` and the definer
+    included. ``handed_on(m)`` is ``_handed_on`` for ``m``."""
+    chain = {module}
+    here, current = module, name
+    while current is not None:
+        here, current = handed_on(here).get(current, (here, None))
+        if here in chain:  # defined here, or a cycle of re-exports
+            break
+        chain.add(here)
+    return chain
+
+
+def _importers(names: ModuleNames, imports: dict) -> dict[str, set[str]]:
+    """Each module, with the source modules that import it at run time.
+    Package ``__init__`` files are left out: every module a package gathers
+    has its ``__init__`` as importer, and importing the package must test
+    nothing but the package."""
+    found: dict[str, set[str]] = {}
+    for importer, listed in imports.items():
+        source = names.modules[importer]
+        if source.is_test or is_package_file(source):
+            continue
+        for _node, targets in listed:
+            for target in targets:
+                found.setdefault(target, set()).add(importer)
+    return found
+
+
+def _fold_into_sole_importers(tested: set[str], names: ModuleNames, imports: dict) -> set[str]:
+    """``tested`` with every module whose one importer is tested: a
+    module only one module uses is that module's helper, as a function only
+    one function uses folds into it (#12). Repeated until nothing changes."""
+    importers = _importers(names, imports)
+    tested = set(tested)
+    grown = True
+    while grown:
+        more = {
+            module
+            for module, by in importers.items()
+            if module not in tested and len(by) == 1 and by <= tested
+        }
+        tested |= more
+        grown = bool(more)
+    return tested
+
+
 def _tested(names: ModuleNames, imports: dict, idle: set[str]) -> set[str]:
-    """The modules the test files import, directly or by one hop of
-    re-export through a package's ``__init__``. A test file in ``idle`` has
-    tests and none of them asserts: it runs what it imports but checks
-    nothing, so its imports speak for nothing. A test file without tests
-    (``conftest.py``, helpers) serves the tests that use it, and counts."""
+    """The modules the test files speak for: those they import; those a name
+    they take passes through, re-export by re-export, to the module that
+    defines it; then those whose one importer is tested. A test file in
+    ``idle`` has tests and none of them asserts: it runs what it imports but
+    checks nothing, so its imports speak for nothing. A test file without
+    tests (``conftest.py``, helpers) serves the tests that use it, and
+    counts."""
     tested: set[str] = set()
     taken: set[tuple[str, str]] = set()
     for name, source in names.modules.items():
@@ -285,13 +354,16 @@ def _tested(names: ModuleNames, imports: dict, idle: set[str]) -> set[str]:
             reached, pairs = _imported_names(name, tree, imports[name], names)
             tested |= reached
             taken |= pairs
-    packages = {name for name, source in names.modules.items() if is_package_file(source)}
-    handed_on = {package: _handed_on(package, imports[package], names) for package in packages}
-    for package, name in taken:
-        owner = handed_on.get(package, {}).get(name)
-        if owner:
-            tested.add(owner)
-    return tested
+    handed: dict[str, dict[str, ReExport]] = {}
+
+    def handed_on(module: str) -> dict[str, ReExport]:
+        if module not in handed:
+            handed[module] = _handed_on(module, imports[module], names)
+        return handed[module]
+
+    for module, name in sorted(taken):
+        tested |= _re_export_chain(module, name, handed_on)
+    return _fold_into_sole_importers(tested, names, imports)
 
 
 def _assertion_free(tests, trees) -> list[Violation]:
