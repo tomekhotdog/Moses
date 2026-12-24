@@ -131,6 +131,9 @@ moses headroom .                        # modules and classes one change away fr
   `[tool.moses]`, rename files into test paths or delete tests to raise a
   Score. The strict Score, the Delta and the Loop's invariants are built to
   catch exactly that.
+- After a campaign, switch on the stock linter rules it left at zero
+  findings ([`docs/guides/lock-in.md`](docs/guides/lock-in.md)), so the
+  gains stay when Moses is not in the loop.
 - A Delta that is "not comparable" means the two Verdicts were made
   differently (version, Benchmark, configuration or scope); fix that rather
   than passing `--force`.
