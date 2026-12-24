@@ -6,10 +6,9 @@ Housekeeping violations per kLOC across non-test files. Five deterministic detec
 Everyday hygiene is what makes a codebase trustworthy: PEP 257 makes docstrings the contract of every public function and class, Slatkin's *Effective Python* shows why context managers and immutable defaults prevent whole bug classes, and McConnell treats this kind of routine housekeeping as the cheapest defect prevention there is. None of it requires judgment — which is exactly why a deterministic oracle can police it.
 
 ## Target Shape
-Module-level public functions and classes documented; every `open()` (and lock `acquire()`) inside a `with` block; module top level limited to imports, definitions, constants, and guards; every import used; no `eval`/`exec`, `shell=True`, or mutable default arguments.
+Every `open()` (and lock `acquire()`) inside a `with` block; module top level limited to imports, definitions, constants, and guards; every import used; no `eval`/`exec`, `shell=True`, or mutable default arguments.
 
 ## Violation Shape
-- `missing_docstring` — a module-level public function/class with no docstring (private modules and TinyType-family classes — dataclass/Enum/NamedTuple/Protocol/Exception — are exempt).
 - `resource_unsafe` — an `open(...)` call or `.acquire()` lock call not used as a `with` context manager, so cleanup depends on the garbage collector.
 - `import_side_effect` — a module-level statement that runs work at import time (anything beyond imports, defs, assignments, `type` aliases, asserts, docstrings, and the `__name__`/`TYPE_CHECKING`/try-import idioms).
 - `unused_import` — an imported name never referenced (skipped for `__init__.py`, star-import files, and `__future__` directives).
