@@ -312,6 +312,72 @@ def test_compare_of_files_that_are_not_verdicts_exits_2(tmp_path):
     assert "schema_version 1" in _compare(before, old_schema).output
 
 
+# A dead public wrapper that only forwards to the private method doing the
+# work, and the one test that called it. `app` serves through `run`.
+POLL_RUNNER = '''\
+"""Polls each source once."""
+
+
+class PollRunner:
+    """One poll over the sources it was given."""
+
+    def __init__(self, sources: list[str]) -> None:
+        self._sources = sources
+
+    def run(self) -> list[str]:
+        """The distinct sources one poll saw, sorted."""
+        return sorted(self._poll_all_inner())
+
+    def poll_all_inner(self) -> list[str]:
+        return self._poll_all_inner()
+
+    def _poll_all_inner(self) -> list[str]:
+        return list(dict.fromkeys(source.strip() for source in self._sources))
+'''
+
+POLL_SERVICE = {
+    "pkg/__init__.py": "",
+    "pkg/poll_runner.py": POLL_RUNNER,
+    "pkg/app.py": (
+        "from pkg.poll_runner import PollRunner\n\n\n"
+        "def serve(sources: list[str]) -> int:\n"
+        '    """How many distinct sources one poll saw."""\n'
+        "    return len(PollRunner(sources).run())\n"
+    ),
+    "tests/test_app.py": (
+        "from pkg.app import serve\n\n\n"
+        "def test_serve_counts_distinct_sources():\n"
+        '    assert serve(["a", "a ", "b"]) == 2\n'
+    ),
+    "tests/test_wrapper.py": (
+        "from pkg.poll_runner import PollRunner\n\n\n"
+        "def test_poll_all_inner_dedupes():\n"
+        '    assert PollRunner(["a", "a"]).poll_all_inner() == ["a"]\n'
+    ),
+}
+
+
+def test_compare_of_deleting_a_dead_wrapper_and_its_test_exits_0(tmp_path):
+    # Deleting dead code makes nothing worse: the gate a campaign ran under
+    # must let it through. The deleted test was the only one importing the
+    # module, but the module's sole importer, `app`, is tested, so the module
+    # stays tested; the wrapper's pass-through is fixed.
+    root = tmp_path / "p"
+    for name, source in POLL_SERVICE.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(source, encoding="utf-8")
+    before, after = tmp_path / "before.json", tmp_path / "after.json"
+    _judged(root, before)
+    (root / "tests" / "test_wrapper.py").unlink()
+    wrapper = "    def poll_all_inner(self) -> list[str]:\n        return self._poll_all_inner()\n\n"
+    (root / "pkg" / "poll_runner.py").write_text(POLL_RUNNER.replace(wrapper, ""), encoding="utf-8")
+    _judged(root, after)
+    result = _compare(before, after)
+    assert result.exit_code == 0, result.output
+    assert "New: 0" in result.output
+    assert "#3 pass_through pkg/poll_runner.py" in result.output
+
+
 def test_judge_writes_html(tmp_path, fixtures_dir):
     out = tmp_path / "report.html"
     CliRunner().invoke(

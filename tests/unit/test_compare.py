@@ -636,3 +636,178 @@ def test_the_held_score_is_saved_and_shown(tmp_path):
     assert first.startswith(f"Score {before.to_dict()['score']:g} -> ")
     assert f"   held {delta.held_score.before:g} -> {delta.held_score.after:g}" in first
     assert "   strict " in first
+
+
+# --- deleting dead code makes nothing worse -----------------------------------
+
+# A service-shaped package: `app` serves through `PollRunner.run`, and
+# `poll_all_inner` is a dead public wrapper that only forwards to the private
+# method doing the work. A campaign could not delete six such wrappers under
+# the compare gate; deleting one, with the test that called it, must pass.
+POLL_RUNNER = '''\
+"""Polls each source once."""
+
+
+class PollRunner:
+    """One poll over the sources it was given."""
+
+    def __init__(self, sources: list[str]) -> None:
+        self._sources = sources
+
+    def run(self) -> list[str]:
+        """The distinct sources one poll saw, sorted."""
+        return sorted(self._poll_all_inner())
+
+    def poll_all_inner(self) -> list[str]:
+        return self._poll_all_inner()
+
+    def _poll_all_inner(self) -> list[str]:
+        seen: list[str] = []
+        for source in self._sources:
+            cleaned = self._clean(source)
+            if cleaned not in seen:
+                seen.append(cleaned)
+        return seen
+
+    def _clean(self, source: str) -> str:
+        return source.strip().lower()
+'''
+
+DEAD_WRAPPER = '''\
+    def poll_all_inner(self) -> list[str]:
+        return self._poll_all_inner()
+
+'''
+
+POLL_RUNNER_WITHOUT_WRAPPER = POLL_RUNNER.replace(DEAD_WRAPPER, "")
+
+APP = '''\
+"""The service: how many distinct sources one poll saw."""
+
+from pkg.poll_runner import PollRunner
+
+
+def serve(sources: list[str]) -> int:
+    """How many distinct sources one poll saw."""
+    return len(PollRunner(sources).run())
+'''
+
+TEST_APP = '''\
+from pkg.app import serve
+
+
+def test_serve_counts_distinct_sources():
+    assert serve(["a", "A ", "b"]) == 2
+'''
+
+TEST_WRAPPER = '''\
+from pkg.poll_runner import PollRunner
+
+
+def test_poll_all_inner_dedupes():
+    assert PollRunner(["a", "a", "b"]).poll_all_inner() == ["a", "b"]
+'''
+
+TEST_RUN = '''\
+from pkg.poll_runner import PollRunner
+
+
+def test_run_dedupes():
+    assert PollRunner(["b", "a", "a"]).run() == ["a", "b"]
+'''
+
+
+def _service(root, files: dict[str, str]) -> Verdict:
+    """The tree ``root`` holding exactly ``files`` (relative path -> source)
+    under ``pkg/`` and ``tests/``, judged."""
+    for folder in ("pkg", "tests"):
+        for stale in (root / folder).glob("*.py"):
+            stale.unlink()
+    for name, source in {"pkg/__init__.py": "", **files}.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(source, encoding="utf-8")
+    return judge(root)
+
+
+def _assert_nothing_worse(delta: Delta) -> None:
+    # What the compare gate passes: no Violation gained, no Tablet that fell
+    # while flagging more, and a HeldScore that did not fall. The Score
+    # itself may fall: the population shrank.
+    assert delta.comparable
+    assert delta.new == [], _keys(delta.new)
+    assert delta.worse_tablets == []
+    assert not delta.regressed
+    assert delta.held_score.after >= delta.held_score.before
+
+
+@pytest.mark.parametrize(
+    "kept_tests",
+    [
+        pytest.param({"tests/test_run.py": TEST_RUN}, id="another_test_still_imports_the_module"),
+        pytest.param({}, id="the_modules_sole_importer_is_tested"),
+    ],
+)
+def test_deleting_a_dead_wrapper_and_its_test_makes_nothing_worse(tmp_path, kept_tests):
+    # Deleting dead code makes nothing worse. The wrapper's pass-through is
+    # fixed; the test that called it goes with it. Whether another test still
+    # imports the module or only the tested `app` does (#26: a module one
+    # module alone imports is tested through it), the module stays tested,
+    # so a gate that failed this would make dead wrappers undeletable.
+    common = {"pkg/app.py": APP, "tests/test_app.py": TEST_APP, **kept_tests}
+    before = _service(tmp_path, {"pkg/poll_runner.py": POLL_RUNNER, "tests/test_wrapper.py": TEST_WRAPPER, **common})
+    after = _service(tmp_path, {"pkg/poll_runner.py": POLL_RUNNER_WITHOUT_WRAPPER, **common})
+    delta = compare(before, after)
+    _assert_nothing_worse(delta)
+    assert (3, "pass_through", "PollRunner.poll_all_inner") in _keys(delta.fixed)
+
+
+APP_THROUGH_THE_PRIVATE_PATH = APP.replace(".run()", "._poll_all_inner()")
+
+
+def test_deleting_the_last_public_method_anything_used_makes_nothing_worse(tmp_path):
+    # Deleting dead code makes nothing worse, even when the wrapper was the
+    # last public method anything called: the class keeps its private
+    # members, used internally and by `app`, and loses only a forwarder.
+    runner = POLL_RUNNER.replace(
+        '''    def run(self) -> list[str]:
+        """The distinct sources one poll saw, sorted."""
+        return sorted(self._poll_all_inner())
+
+''',
+        "",
+    )
+    common = {"pkg/app.py": APP_THROUGH_THE_PRIVATE_PATH, "tests/test_app.py": TEST_APP}
+    before = _service(tmp_path, {"pkg/poll_runner.py": runner, "tests/test_wrapper.py": TEST_WRAPPER, **common})
+    after = _service(tmp_path, {"pkg/poll_runner.py": runner.replace(DEAD_WRAPPER, ""), **common})
+    delta = compare(before, after)
+    _assert_nothing_worse(delta)
+    assert _keys(delta.fixed) == [(3, "pass_through", "PollRunner.poll_all_inner")]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#30 counts a pass-through as a named method: deleting the wrapper "
+    "reveals a TinyClass it hid, a new Violation and a worse ModuleDesign",
+)
+def test_deleting_a_pass_through_that_hid_a_tiny_class_makes_nothing_worse(tmp_path):
+    # Deleting dead code makes nothing worse. Here the class keeps one named
+    # method besides its storing `__init__`: a TinyClass (#30) after the
+    # deletion, and as much of one before it, since the wrapper only forwards
+    # to that method. #30 counts the forwarder as a second method, so the
+    # smell reads as born by the deletion: `new` holds a tiny_class and
+    # ModuleDesign flags the whole class, though the HeldScore rose.
+    runner = POLL_RUNNER.replace(
+        '''    def run(self) -> list[str]:
+        """The distinct sources one poll saw, sorted."""
+        return sorted(self._poll_all_inner())
+
+''',
+        "",
+    ).replace("cleaned = self._clean(source)", "cleaned = source.strip().lower()")
+    runner = runner[: runner.index("\n    def _clean")] + "\n"
+    common = {"pkg/app.py": APP_THROUGH_THE_PRIVATE_PATH, "tests/test_app.py": TEST_APP}
+    before = _service(tmp_path, {"pkg/poll_runner.py": runner, "tests/test_wrapper.py": TEST_WRAPPER, **common})
+    after = _service(tmp_path, {"pkg/poll_runner.py": runner.replace(DEAD_WRAPPER, ""), **common})
+    delta = compare(before, after)
+    assert delta.held_score.after > delta.held_score.before
+    _assert_nothing_worse(delta)
